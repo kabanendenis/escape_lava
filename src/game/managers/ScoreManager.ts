@@ -15,6 +15,10 @@ export class ScoreManager {
     this.isRunning = true;
   }
 
+  resume(): void {
+    this.isRunning = true;
+  }
+
   stop(): void {
     this.isRunning = false;
   }
@@ -29,8 +33,8 @@ export class ScoreManager {
     return this.currentTime;
   }
 
-  getFormattedTime(): string {
-    return formatTime(this.currentTime);
+  getFormattedTime(includeTenths = false): string {
+    return formatTime(this.currentTime, includeTenths);
   }
 
   saveScore(): boolean {

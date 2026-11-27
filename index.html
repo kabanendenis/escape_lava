@@ -3,20 +3,33 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/vite.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <title>Escape Lava - Побег от Лавы</title>
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+    />
+    <title>Escape Lava 2.0</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Russo+One&family=Rubik:wght@500;700;800&family=JetBrains+Mono:wght@700&display=swap"
+      rel="stylesheet"
+    />
     <style>
       * {
         margin: 0;
         padding: 0;
         box-sizing: border-box;
       }
-      html, body {
+      html,
+      body {
         width: 100%;
         height: 100%;
         overflow: hidden;
-        background-color: #1a1a2e;
         overscroll-behavior: none;
+      }
+      body {
+        background: radial-gradient(circle at 50% 20%, #26101f 0, #180b19 42%, #0b0612 100%);
+        font-family: Rubik, system-ui, sans-serif;
       }
       #game-container {
         width: 100%;
@@ -27,29 +40,130 @@
         position: fixed;
         inset: 0;
       }
-      #launch-counter {
-        position: fixed;
-        top: 12px;
-        left: 12px;
-        z-index: 10;
-        padding: 6px 10px;
-        border-radius: 8px;
-        background: rgba(0, 0, 0, 0.55);
-        color: #fff;
-        font-family: system-ui, -apple-system, sans-serif;
-        font-size: 14px;
-        letter-spacing: 0.2px;
-        user-select: none;
-      }
       canvas {
         display: block;
         touch-action: none;
+        border-radius: 10px;
+        box-shadow:
+          0 0 0 1px rgba(255, 112, 67, 0.22),
+          0 0 34px rgba(255, 61, 0, 0.16),
+          0 0 90px rgba(56, 189, 248, 0.08);
+      }
+      #launch-counter {
+        position: fixed;
+        bottom: 10px;
+        right: 12px;
+        z-index: 10;
+        padding: 5px 10px;
+        border-radius: 999px;
+        background: rgba(8, 10, 20, 0.62);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        color: #cbd5e1;
+        font:
+          500 12px Rubik,
+          system-ui,
+          sans-serif;
+        opacity: 0.72;
+        user-select: none;
+        backdrop-filter: blur(8px);
+      }
+      #name-modal {
+        position: fixed;
+        inset: 0;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        background: rgba(4, 6, 14, 0.68);
+        z-index: 50;
+        backdrop-filter: blur(5px);
+      }
+      #name-modal.open {
+        display: flex;
+      }
+      .name-card {
+        width: min(390px, 92vw);
+        padding: 28px;
+        border-radius: 22px;
+        background: linear-gradient(145deg, rgba(15, 23, 42, 0.94), rgba(31, 12, 24, 0.94));
+        border: 1px solid rgba(56, 189, 248, 0.42);
+        box-shadow:
+          0 0 34px rgba(255, 87, 34, 0.24),
+          inset 0 0 28px rgba(56, 189, 248, 0.06);
+        text-align: center;
+      }
+      .name-card h2 {
+        font:
+          400 25px 'Russo One',
+          sans-serif;
+        color: #fff7ed;
+        letter-spacing: 1px;
+        text-shadow: 0 0 14px #ff5722;
+      }
+      .name-card p {
+        margin: 10px 0 16px;
+        color: #fdba74;
+      }
+      .name-card input {
+        width: 100%;
+        padding: 13px 15px;
+        border-radius: 12px;
+        border: 1px solid rgba(125, 211, 252, 0.45);
+        outline: none;
+        background: rgba(2, 6, 23, 0.78);
+        color: white;
+        text-align: center;
+        font:
+          700 20px Rubik,
+          sans-serif;
+      }
+      .name-card input:focus {
+        box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.18);
+      }
+      #name-error {
+        min-height: 20px;
+        margin: 8px 0 4px;
+        color: #fb7185;
+        font-size: 13px;
+      }
+      .name-actions {
+        display: flex;
+        gap: 10px;
+        justify-content: center;
+      }
+      .name-actions button {
+        border: 0;
+        border-radius: 12px;
+        padding: 11px 17px;
+        color: white;
+        font:
+          800 14px Rubik,
+          sans-serif;
+        cursor: pointer;
+      }
+      .name-save {
+        background: linear-gradient(180deg, #ff8a2a, #f43f05);
+        box-shadow: 0 0 16px rgba(255, 87, 34, 0.35);
+      }
+      .name-skip {
+        background: rgba(71, 85, 105, 0.7);
       }
     </style>
   </head>
   <body>
     <div id="game-container"></div>
     <div id="launch-counter" aria-live="polite">Запуски: ...</div>
+    <div id="name-modal" role="dialog" aria-modal="true">
+      <div class="name-card">
+        <h2>РЕКОРД В ТОП 10!</h2>
+        <p>Введи ник для таблицы лидеров</p>
+        <input id="name-input" maxlength="12" placeholder="Твой ник..." autocomplete="off" />
+        <div id="name-error"></div>
+        <div class="name-actions">
+          <button id="name-save" class="name-save">Сохранить</button
+          ><button id="name-skip" class="name-skip">Пропустить</button>
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

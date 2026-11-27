@@ -1,13 +1,50 @@
 import Phaser from 'phaser';
-import { SCENES, GAME_WIDTH, GAME_HEIGHT, FLOOR_HEIGHT, TILE_SIZE, PLAYER, LAVA, CAMERA } from '../config';
-import { DIFFICULTIES } from '../config/DifficultyConfig';
-import { DifficultyLevel, DifficultySettings, GameData, GameState } from '../types';
-import { ScoreManager } from '../managers';
+import {
+  ACHIEVEMENTS,
+  CAMERA,
+  DIFFICULTIES,
+  FLOOR_HEIGHT,
+  GAME_HEIGHT,
+  GAME_WIDTH,
+  LAVA,
+  POWERUP,
+  SCENES,
+  TILE_SIZE,
+  getBiomeForFloor,
+} from '../config';
+import {
+  AchievementId,
+  DifficultyLevel,
+  DifficultySettings,
+  GameData,
+  GameMode,
+  GameState,
+  GhostSample,
+  PowerUpKind,
+} from '../types';
+import { ScoreManager, soundEngine } from '../managers';
 import { Player } from '../entities/Player';
 import { Lava } from '../entities/Lava';
 import { LevelGenerator } from '../systems/LevelGenerator';
+import { EffectsManager } from '../systems/EffectsManager';
+import { ParallaxBackground } from '../systems/ParallaxBackground';
 import { HUD } from '../ui/HUD';
 import { TouchControls } from '../ui/TouchControls';
+import {
+  SeededRandom,
+  addCoins,
+  getDailyBestTime,
+  getDailyDateKey,
+  getGhost,
+  getSelectedSkin,
+  hashStringToSeed,
+  saveDailyBestTime,
+  saveEndlessBestFloor,
+  saveGhost,
+  unlockAchievement,
+} from '../utils';
+
+type InputState = { left: boolean; right: boolean; jump: boolean; up: boolean; down: boolean };
 
 export class GameScene extends Phaser.Scene {
   private player!: Player;
@@ -16,21 +53,49 @@ export class GameScene extends Phaser.Scene {
   private hud!: HUD;
   private touchControls!: TouchControls;
   private scoreManager!: ScoreManager;
+  private effects!: EffectsManager;
+  private parallax!: ParallaxBackground;
 
   private difficulty!: DifficultyLevel;
   private difficultySettings!: DifficultySettings;
+  private mode: GameMode = 'CLASSIC';
   private gameState: GameState = GameState.PLAYING;
+  private rng?: SeededRandom;
 
   private platforms!: Phaser.Physics.Arcade.StaticGroup;
+  private movingPlatforms!: Phaser.Physics.Arcade.Group;
   private ladders!: Phaser.Physics.Arcade.StaticGroup;
   private portals!: Phaser.Physics.Arcade.Group;
   private heartPickups!: Phaser.Physics.Arcade.Group;
   private coins!: Phaser.Physics.Arcade.Group;
-  private finishLine!: Phaser.GameObjects.Image;
+  private powerUps!: Phaser.Physics.Arcade.Group;
+  private fireballs!: Phaser.Physics.Arcade.Group;
+  private finishLine?: Phaser.GameObjects.Image;
 
   private isPaused = false;
   private pauseOverlay!: Phaser.GameObjects.Container;
+  private keys: Record<string, Phaser.Input.Keyboard.Key> = {};
+  private cursors?: Phaser.Types.Input.Keyboard.CursorKeys;
+
   private coinCount = 0;
+  private comboCount = 0;
+  private maxCombo = 0;
+  private comboBonusCoins = 0;
+  private lastCoinTime = -99999;
+  private maxFloor = 1;
+  private currentBiomeId = '';
+  private biomeBanner?: Phaser.GameObjects.Text;
+  private countdownText?: Phaser.GameObjects.Text;
+  private lastCountdownSecond = -1;
+  private countdownGoTimer = 0;
+  private standingMovingPlatform?: Phaser.Physics.Arcade.Sprite;
+  private fireballTimer = 5200;
+  private fireballWarning?: Phaser.GameObjects.Text;
+  private ghostSamples: GhostSample[] = [];
+  private recordedGhost: GhostSample[] = [];
+  private ghostSprite?: Phaser.GameObjects.Sprite;
+  private ghostRecordTimer = 0;
+  private runFinished = false;
 
   constructor() {
     super({ key: SCENES.GAME });
@@ -38,14 +103,41 @@ export class GameScene extends Phaser.Scene {
 
   init(data: GameData): void {
     this.difficulty = data.difficulty || DifficultyLevel.NORMAL;
-    this.difficultySettings = DIFFICULTIES[this.difficulty];
+    this.mode = data.mode ?? 'CLASSIC';
+    const normal = DIFFICULTIES[DifficultyLevel.NORMAL];
+    if (this.mode === 'DAILY') {
+      this.difficulty = DifficultyLevel.NORMAL;
+      this.difficultySettings = { ...normal, targetFloors: 40 };
+      this.rng = new SeededRandom(hashStringToSeed(getDailyDateKey()));
+    } else if (this.mode === 'ENDLESS') {
+      this.difficultySettings = { ...normal, hearts: 5, lavaSpeed: 24, targetFloors: 999999 };
+      this.rng = new SeededRandom(Date.now() % 2147483647);
+    } else {
+      this.difficultySettings = DIFFICULTIES[this.difficulty];
+      this.rng = undefined;
+    }
     this.gameState = GameState.PLAYING;
     this.isPaused = false;
     this.coinCount = 0;
+    this.comboCount = 0;
+    this.maxCombo = 0;
+    this.comboBonusCoins = 0;
+    this.lastCoinTime = -99999;
+    this.maxFloor = 1;
+    this.currentBiomeId = '';
+    this.lastCountdownSecond = -1;
+    this.countdownGoTimer = 0;
+    this.fireballTimer = 5200;
+    this.ghostSamples = [];
+    this.recordedGhost = [];
+    this.ghostRecordTimer = 0;
+    this.runFinished = false;
+    this.standingMovingPlatform = undefined;
   }
 
   create(): void {
-    this.createBackground();
+    this.effects = new EffectsManager(this);
+    this.parallax = new ParallaxBackground(this);
     this.createGroups();
     this.createLevelGenerator();
     this.createPlayer();
@@ -57,50 +149,54 @@ export class GameScene extends Phaser.Scene {
     this.createTouchControls();
     this.createPauseOverlay();
     this.setupInput();
+    this.createCountdownText();
+    this.setupGhost();
 
     this.scoreManager = new ScoreManager(this.difficulty);
     this.scoreManager.start();
-  }
-
-  private createBackground(): void {
-    const totalHeight = this.difficultySettings.targetFloors * FLOOR_HEIGHT + GAME_HEIGHT;
-    const bg = this.add.tileSprite(
-      0,
-      -totalHeight + GAME_HEIGHT,
-      GAME_WIDTH,
-      totalHeight,
-      'background'
-    );
-    bg.setOrigin(0, 0);
-    bg.setScrollFactor(0.5);
+    soundEngine.startMusic();
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      soundEngine.stopMusic();
+      soundEngine.setPaused(false);
+    });
   }
 
   private createGroups(): void {
     this.platforms = this.physics.add.staticGroup();
+    this.movingPlatforms = this.physics.add.group();
     this.ladders = this.physics.add.staticGroup();
     this.portals = this.physics.add.group();
     this.heartPickups = this.physics.add.group();
     this.coins = this.physics.add.group();
+    this.powerUps = this.physics.add.group();
+    this.fireballs = this.physics.add.group();
   }
 
   private createLevelGenerator(): void {
     this.levelGenerator = new LevelGenerator(
       this,
       this.platforms,
+      this.movingPlatforms,
       this.ladders,
       this.portals,
       this.heartPickups,
       this.coins,
-      this.difficultySettings
+      this.powerUps,
+      this.difficultySettings,
+      { mode: this.mode, rng: this.rng }
     );
     this.levelGenerator.generateInitialLevel();
   }
 
   private createPlayer(): void {
-    const startX = GAME_WIDTH / 2;
-    const startY = GAME_HEIGHT - 100;
-
-    this.player = new Player(this, startX, startY, this.difficultySettings.hearts);
+    this.player = new Player(
+      this,
+      GAME_WIDTH / 2,
+      GAME_HEIGHT - TILE_SIZE - 20.94,
+      this.difficultySettings.hearts,
+      getSelectedSkin(),
+      this.effects
+    );
   }
 
   private createLava(): void {
@@ -108,41 +204,51 @@ export class GameScene extends Phaser.Scene {
       this,
       GAME_HEIGHT + LAVA.HEIGHT,
       this.difficultySettings.lavaSpeed,
-      this.difficultySettings.lavaColor
+      this.difficultySettings.lavaColor,
+      4000
     );
   }
 
   private createFinishLine(): void {
+    if (this.mode === 'ENDLESS') {
+      return;
+    }
     const finishY = -(this.difficultySettings.targetFloors * FLOOR_HEIGHT - GAME_HEIGHT / 2);
-    this.finishLine = this.add.image(GAME_WIDTH / 2, finishY, 'finish_line');
+    this.finishLine = this.add.image(GAME_WIDTH / 2, finishY, 'finish_gate');
     this.finishLine.setOrigin(0.5, 1);
   }
 
   private setupCamera(): void {
-    const totalHeight = this.difficultySettings.targetFloors * FLOOR_HEIGHT + GAME_HEIGHT;
-
-    // Set physics world bounds to match the level size
-    this.physics.world.setBounds(0, -totalHeight + GAME_HEIGHT, GAME_WIDTH, totalHeight);
-
-    this.cameras.main.setBounds(0, -totalHeight + GAME_HEIGHT, GAME_WIDTH, totalHeight);
+    const topY =
+      this.mode === 'ENDLESS'
+        ? -600000
+        : -(this.difficultySettings.targetFloors * FLOOR_HEIGHT) - 200;
+    const height = GAME_HEIGHT - topY;
+    this.physics.world.setBounds(0, topY, GAME_WIDTH, height + 200);
+    this.cameras.main.setBounds(0, topY, GAME_WIDTH, height);
     this.cameras.main.startFollow(this.player, true, CAMERA.LERP_X, CAMERA.LERP_Y);
     this.cameras.main.setDeadzone(CAMERA.DEADZONE_WIDTH, CAMERA.DEADZONE_HEIGHT);
     this.cameras.main.setFollowOffset(0, CAMERA.LOOK_AHEAD_Y);
   }
 
   private setupCollisions(): void {
-    this.physics.add.collider(this.player, this.platforms);
-
-    this.physics.add.overlap(
+    this.physics.add.collider(
       this.player,
-      this.ladders,
-      (_player, ladder) => {
-        this.player.setNearLadder(ladder as Phaser.Physics.Arcade.Sprite);
-      },
+      this.platforms,
+      this.handlePlatformCollision.bind(this) as Phaser.Types.Physics.Arcade.ArcadePhysicsCallback,
       undefined,
       this
     );
-
+    this.physics.add.collider(
+      this.player,
+      this.movingPlatforms,
+      this.handlePlatformCollision.bind(this) as Phaser.Types.Physics.Arcade.ArcadePhysicsCallback,
+      undefined,
+      this
+    );
+    this.physics.add.overlap(this.player, this.ladders, (_player, ladder) => {
+      this.player.setNearLadder(ladder as Phaser.Physics.Arcade.Sprite);
+    });
     this.physics.add.overlap(
       this.player,
       this.portals,
@@ -150,7 +256,6 @@ export class GameScene extends Phaser.Scene {
       undefined,
       this
     );
-
     this.physics.add.overlap(
       this.player,
       this.heartPickups,
@@ -158,7 +263,6 @@ export class GameScene extends Phaser.Scene {
       undefined,
       this
     );
-
     this.physics.add.overlap(
       this.player,
       this.coins,
@@ -166,45 +270,192 @@ export class GameScene extends Phaser.Scene {
       undefined,
       this
     );
+    this.physics.add.overlap(
+      this.player,
+      this.powerUps,
+      this.handlePowerUpPickup.bind(this) as Phaser.Types.Physics.Arcade.ArcadePhysicsCallback,
+      undefined,
+      this
+    );
+    this.physics.add.overlap(
+      this.player,
+      this.fireballs,
+      this.handleFireballHit.bind(this) as Phaser.Types.Physics.Arcade.ArcadePhysicsCallback,
+      undefined,
+      this
+    );
+  }
+
+  private handlePlatformCollision(
+    _player: Phaser.GameObjects.GameObject,
+    platformObject: Phaser.GameObjects.GameObject
+  ): void {
+    const platform = platformObject as Phaser.Physics.Arcade.Sprite;
+    const playerBody = this.player.body as Phaser.Physics.Arcade.Body;
+    if (!playerBody.touching.down) {
+      return;
+    }
+    const kind = platform.getData('kind') as string | undefined;
+    if (kind === 'moving') {
+      this.standingMovingPlatform = platform;
+    } else if (kind === 'bouncy') {
+      const cooldown = (platform.getData('bounceCooldown') as number | undefined) ?? 0;
+      if (this.time.now >= cooldown) {
+        platform.setData('bounceCooldown', this.time.now + 450);
+        this.player.bounce();
+        this.effects.spawnFloatingText(platform.x, platform.y - 38, 'БАТУТ!', '#4ade80', 19);
+        this.tweens.add({
+          targets: platform,
+          scaleY: 0.72,
+          duration: 80,
+          yoyo: true,
+          ease: 'Quad.easeOut',
+        });
+      }
+    } else if (kind === 'crumbling' && !platform.getData('crumbling')) {
+      platform.setData('crumbling', true);
+      const origX = platform.x;
+      soundEngine.playCrumble();
+      this.tweens.add({
+        targets: platform,
+        x: origX + 3,
+        duration: 45,
+        yoyo: true,
+        repeat: 9,
+      });
+      this.time.delayedCall(550, () => {
+        if (!this.scene.isActive() || !platform.active) return;
+        this.effects.spawnCrumbleDebris(platform.x, platform.y, platform.displayWidth);
+        platform.disableBody(true, true);
+        this.time.delayedCall(3200, () => {
+          if (!this.scene.isActive() || !platform.scene) return;
+          platform.setX(origX);
+          platform.enableBody(false, origX, platform.y, true, true);
+          platform.refreshBody();
+          const body = platform.body as Phaser.Physics.Arcade.StaticBody;
+          body.checkCollision.up = true;
+          body.checkCollision.down = false;
+          body.checkCollision.left = false;
+          body.checkCollision.right = false;
+          platform.setData('crumbling', false);
+          platform.setAlpha(1);
+        });
+      });
+    }
   }
 
   private handlePortalCollision(
     _player: Phaser.GameObjects.GameObject,
-    portal: Phaser.GameObjects.GameObject
+    portalObject: Phaser.GameObjects.GameObject
   ): void {
-    const portalSprite = portal as Phaser.Physics.Arcade.Sprite;
-    const targetY = portalSprite.getData('targetY') as number;
-    const targetX = portalSprite.getData('targetX') as number;
-
-    if (targetY !== undefined && !this.player.isInPortalCooldown()) {
-      this.player.teleport(targetX || this.player.x, targetY);
-      this.playSound('portal');
+    const portal = portalObject as Phaser.Physics.Arcade.Sprite;
+    const targetY = portal.getData('targetY') as number | undefined;
+    const targetX = portal.getData('targetX') as number | undefined;
+    if (targetY === undefined || this.player.isInPortalCooldown()) {
+      return;
     }
+    this.effects.spawnPortalWarp(portal.x, portal.y, 0x38bdf8);
+    this.player.teleport(targetX ?? this.player.x, targetY);
+    this.effects.spawnPortalWarp(this.player.x, this.player.y, 0xff2a6d);
+    soundEngine.playPortal();
   }
 
   private handleHeartPickup(
     _player: Phaser.GameObjects.GameObject,
-    heart: Phaser.GameObjects.GameObject
+    heartObject: Phaser.GameObjects.GameObject
   ): void {
-    const heartSprite = heart as Phaser.Physics.Arcade.Sprite;
+    const heart = heartObject as Phaser.Physics.Arcade.Sprite;
     this.player.heal(1);
-    heartSprite.destroy();
-    this.playSound('pickup');
+    this.effects.spawnPickupBurst(heart.x, heart.y, 0xfb7185, 10);
+    this.effects.spawnFloatingText(heart.x, heart.y - 20, '+♥', '#fb7185', 21);
+    heart.destroy();
+    soundEngine.playHeart();
   }
 
   private handleCoinPickup(
     _player: Phaser.GameObjects.GameObject,
-    coin: Phaser.GameObjects.GameObject
+    coinObject: Phaser.GameObjects.GameObject
   ): void {
-    const coinSprite = coin as Phaser.Physics.Arcade.Sprite;
+    const coin = coinObject as Phaser.Physics.Arcade.Sprite;
+    const now = this.time.now;
+    this.comboCount = now - this.lastCoinTime <= 2500 ? this.comboCount + 1 : 1;
+    this.lastCoinTime = now;
+    this.maxCombo = Math.max(this.maxCombo, this.comboCount);
     this.coinCount += 1;
-    coinSprite.destroy();
+    if (this.comboCount >= 3 && this.comboCount % 3 === 0) {
+      this.comboBonusCoins += 1;
+      this.effects.spawnFloatingText(
+        coin.x,
+        coin.y - 25,
+        `КОМБО x${this.comboCount}!`,
+        '#facc15',
+        18
+      );
+    }
+    this.effects.spawnPickupBurst(coin.x, coin.y, 0xffd166, 7);
+    coin.destroy();
     this.lava.applySlow(1000);
-    this.playSound('pickup');
+    soundEngine.playCoin(this.comboCount);
+  }
+
+  private handlePowerUpPickup(
+    _player: Phaser.GameObjects.GameObject,
+    powerObject: Phaser.GameObjects.GameObject
+  ): void {
+    const powerUp = powerObject as Phaser.Physics.Arcade.Sprite;
+    const kind = powerUp.getData('kind') as PowerUpKind;
+    if (kind === 'shield') {
+      this.player.grantShield();
+      this.effects.spawnFloatingText(powerUp.x, powerUp.y - 24, 'ЩИТ!', '#67e8f9');
+    } else if (kind === 'magnet') {
+      this.player.grantMagnet(POWERUP.MAGNET_DURATION_MS);
+      this.effects.spawnFloatingText(powerUp.x, powerUp.y - 24, 'МАГНИТ!', '#f0abfc');
+    } else {
+      this.lava.applyFreeze(POWERUP.FREEZE_DURATION_MS);
+      this.effects.spawnFloatingText(powerUp.x, powerUp.y - 24, 'ЗАМОРОЗКА!', '#a5f3fc');
+    }
+    this.effects.spawnPickupBurst(
+      powerUp.x,
+      powerUp.y,
+      kind === 'shield' ? 0x67e8f9 : kind === 'magnet' ? 0xf0abfc : 0xa5f3fc,
+      12
+    );
+    soundEngine.playPowerUp(kind);
+    powerUp.destroy();
+  }
+
+  private handleFireballHit(
+    _player: Phaser.GameObjects.GameObject,
+    fireballObject: Phaser.GameObjects.GameObject
+  ): void {
+    const fireball = fireballObject as Phaser.Physics.Arcade.Sprite;
+    if (!fireball.active) return;
+    fireball.destroy();
+    if (!this.player.canTakeDamage()) return;
+    const hadShield = this.player.hasActiveShield();
+    this.player.takeDamage(this.difficultySettings.damagePerHit);
+    if (!hadShield) {
+      this.player.knockback();
+      this.effects.flashDamage();
+      this.effects.triggerHitStop();
+      soundEngine.playHurt();
+    }
   }
 
   private createHUD(): void {
-    this.hud = new HUD(this, this.difficultySettings.hearts);
+    this.hud = new HUD(this, this.difficultySettings.hearts, {
+      onTogglePause: () => this.togglePause(),
+      onToggleSound: () => {
+        soundEngine.setSoundMuted(!soundEngine.isSoundMuted());
+        this.hud.setAudioLabels(soundEngine.isSoundMuted(), soundEngine.isMusicMuted());
+      },
+      onToggleMusic: () => {
+        soundEngine.setMusicMuted(!soundEngine.isMusicMuted());
+        if (!soundEngine.isMusicMuted()) soundEngine.startMusic();
+        this.hud.setAudioLabels(soundEngine.isSoundMuted(), soundEngine.isMusicMuted());
+      },
+    });
+    this.hud.setAudioLabels(soundEngine.isSoundMuted(), soundEngine.isMusicMuted());
   }
 
   private createTouchControls(): void {
@@ -212,180 +463,543 @@ export class GameScene extends Phaser.Scene {
   }
 
   private createPauseOverlay(): void {
-    this.pauseOverlay = this.add.container(GAME_WIDTH / 2, GAME_HEIGHT / 2);
-    this.pauseOverlay.setScrollFactor(0);
-    this.pauseOverlay.setDepth(1000);
-    this.pauseOverlay.setVisible(false);
-
-    const bg = this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.7);
-
-    const pauseText = this.add.text(0, -60, 'ПАУЗА', {
-      fontFamily: 'Arial Black, Arial',
-      fontSize: '48px',
-      color: '#ffffff',
+    this.pauseOverlay = this.add
+      .container(GAME_WIDTH / 2, GAME_HEIGHT / 2)
+      .setScrollFactor(0)
+      .setDepth(1000)
+      .setVisible(false);
+    const dim = this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x030712, 0.72);
+    const card = this.add.graphics();
+    card.fillStyle(0x0b1220, 0.9).fillRoundedRect(-155, -165, 310, 330, 24);
+    card.lineStyle(2, 0x38bdf8, 0.32).strokeRoundedRect(-155, -165, 310, 330, 24);
+    card.lineStyle(1, 0xff8a2a, 0.35).strokeRoundedRect(-147, -157, 294, 314, 19);
+    const pauseText = this.add
+      .text(0, -126, 'ПАУЗА', {
+        fontFamily: 'Russo One, Arial Black, Arial',
+        fontSize: '39px',
+        color: '#fff7ed',
+        stroke: '#050814',
+        strokeThickness: 5,
+      })
+      .setOrigin(0.5);
+    const resumeBtn = this.createPauseButton(0, -54, 'Продолжить', () => this.togglePause());
+    const restartBtn = this.createPauseButton(0, 4, 'Заново', () => this.restartGame());
+    const menuBtn = this.createPauseButton(0, 62, 'Меню', () => this.goToMenu());
+    const soundBtn = this.createPauseButton(-48, 124, 'Звук', () => {
+      soundEngine.setSoundMuted(!soundEngine.isSoundMuted());
+      this.hud.setAudioLabels(soundEngine.isSoundMuted(), soundEngine.isMusicMuted());
     });
-    pauseText.setOrigin(0.5);
-
-    const resumeBtn = this.createPauseButton(0, 20, 'Продолжить', () => this.togglePause());
-    const restartBtn = this.createPauseButton(0, 80, 'Заново', () => this.restartGame());
-    const menuBtn = this.createPauseButton(0, 140, 'Меню', () => this.goToMenu());
-
-    this.pauseOverlay.add([bg, pauseText, resumeBtn, restartBtn, menuBtn]);
+    soundBtn.setScale(0.72);
+    const musicBtn = this.createPauseButton(52, 124, 'Музыка', () => {
+      soundEngine.setMusicMuted(!soundEngine.isMusicMuted());
+      if (!soundEngine.isMusicMuted()) soundEngine.startMusic();
+      this.hud.setAudioLabels(soundEngine.isSoundMuted(), soundEngine.isMusicMuted());
+    });
+    musicBtn.setScale(0.72);
+    this.pauseOverlay.add([
+      dim,
+      card,
+      pauseText,
+      resumeBtn,
+      restartBtn,
+      menuBtn,
+      soundBtn,
+      musicBtn,
+    ]);
   }
 
-  private createPauseButton(x: number, y: number, text: string, callback: () => void): Phaser.GameObjects.Container {
+  private createPauseButton(
+    x: number,
+    y: number,
+    text: string,
+    callback: () => void
+  ): Phaser.GameObjects.Container {
     const btn = this.add.container(x, y);
-
-    const bg = this.add.image(0, 0, 'button');
-    bg.setDisplaySize(180, 45);
-
-    const btnText = this.add.text(0, 0, text, {
-      fontFamily: 'Arial',
-      fontSize: '20px',
-      color: '#ffffff',
-    });
-    btnText.setOrigin(0.5);
-
+    const bg = this.add.image(0, 0, 'button').setDisplaySize(180, 45);
+    const btnText = this.add
+      .text(0, 0, text, { fontFamily: 'Arial', fontSize: '20px', color: '#ffffff' })
+      .setOrigin(0.5);
     btn.add([bg, btnText]);
     btn.setSize(180, 45);
     btn.setInteractive();
-
-    btn.on('pointerover', () => bg.setTexture('button_hover'));
+    btn.on('pointerover', () => {
+      bg.setTexture('button_hover');
+      soundEngine.playUiHover();
+    });
     btn.on('pointerout', () => bg.setTexture('button'));
-    btn.on('pointerdown', callback);
-
+    btn.on('pointerdown', () => {
+      soundEngine.playUiClick();
+      callback();
+    });
     return btn;
   }
 
   private setupInput(): void {
+    this.cursors = this.input.keyboard?.createCursorKeys();
+    const extra = this.input.keyboard?.addKeys('W,A,S,D,R') as
+      | Record<string, Phaser.Input.Keyboard.Key>
+      | undefined;
+    this.keys = extra ?? {};
     this.input.keyboard?.on('keydown-ESC', () => this.togglePause());
     this.input.keyboard?.on('keydown-P', () => this.togglePause());
+    this.input.keyboard?.on('keydown-R', () => {
+      if (this.gameState === GameState.PLAYING) this.restartGame();
+    });
+    const unlock = () => {
+      soundEngine.unlock();
+      soundEngine.startMusic();
+    };
+    this.input.once('pointerdown', unlock);
+    this.input.keyboard?.once('keydown', unlock);
+  }
+
+  private createCountdownText(): void {
+    this.countdownText = this.add
+      .text(GAME_WIDTH / 2, GAME_HEIGHT * 0.34, '', {
+        fontFamily: 'Arial Black, Arial',
+        fontSize: '56px',
+        color: '#fff7ed',
+        stroke: '#7c2d12',
+        strokeThickness: 8,
+      })
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(920);
+  }
+
+  private setupGhost(): void {
+    if (this.mode !== 'CLASSIC') {
+      return;
+    }
+    this.ghostSamples = getGhost(this.difficulty) ?? [];
+    if (this.ghostSamples.length > 1) {
+      this.ghostSprite = this.add.sprite(
+        this.player.x,
+        this.player.y,
+        `skin_${this.player.getSkinId()}_idle_0`
+      );
+      this.ghostSprite.setTint(0x93c5fd).setAlpha(0.32).setDepth(90);
+    }
   }
 
   private togglePause(): void {
+    if (this.gameState !== GameState.PLAYING) return;
     this.isPaused = !this.isPaused;
     this.pauseOverlay.setVisible(this.isPaused);
-
+    soundEngine.setPaused(this.isPaused);
     if (this.isPaused) {
       this.physics.pause();
       this.scoreManager.stop();
     } else {
       this.physics.resume();
-      this.scoreManager.start();
+      this.scoreManager.resume();
     }
   }
 
   private restartGame(): void {
-    this.scene.restart({ difficulty: this.difficulty } as GameData);
+    soundEngine.playUiClick();
+    this.scene.restart({ difficulty: this.difficulty, mode: this.mode } as GameData);
   }
 
   private goToMenu(): void {
     this.scene.start(SCENES.MENU);
   }
 
-  private playSound(key: string): void {
-    if (this.cache.audio.exists(key)) {
-      this.sound.play(key);
-    }
-  }
-
-  update(_time: number, delta: number): void {
+  update(time: number, delta: number): void {
     if (this.isPaused || this.gameState !== GameState.PLAYING) {
       return;
     }
 
     this.scoreManager.update(delta);
-
     const input = this.getInput();
     this.player.handleInput(input);
     this.player.update(delta);
-
+    this.resolvePlatformLandings();
     this.lava.update(delta);
+    this.updateMovingPlatforms(delta);
+    this.updateCountdown();
+    this.updateComboTimeout();
+    this.updateMagnet();
+    this.updateFireballs(delta);
+    this.updateGhost(delta);
+    this.recordGhost(delta);
 
+    this.levelGenerator.update(this.cameras.main.scrollY);
     this.checkLavaCollision();
     this.checkWinCondition();
     this.checkLoseCondition();
 
-    this.levelGenerator.update(this.cameras.main.scrollY);
+    const floor = this.getCurrentFloor();
+    this.maxFloor = Math.max(this.maxFloor, floor);
+    this.updateEndlessSpeed();
+    this.updateBiomeBanner(floor);
 
-    this.hud.update(
-      this.player.getHealth(),
-      this.player.getMaxHealth(),
-      this.scoreManager.getFormattedTime(),
-      this.getCurrentFloor(),
-      this.difficultySettings.targetFloors,
-      this.coinCount
-    );
+    const lavaDistance = Math.max(0, this.lava.getY() - this.player.y);
+    const danger = Phaser.Math.Clamp(1 - lavaDistance / GAME_HEIGHT, 0, 1);
+    this.effects.updateDangerVignette(danger, time);
+    soundEngine.setDangerLevel(danger);
+    this.parallax.update(this.cameras.main.scrollY, floor, delta);
 
+    const finishY = -(this.difficultySettings.targetFloors * FLOOR_HEIGHT - GAME_HEIGHT / 2);
+    this.hud.update({
+      health: this.player.getHealth(),
+      maxHealth: this.player.getMaxHealth(),
+      timeText: this.scoreManager.getFormattedTime(true),
+      floor,
+      targetFloors: this.difficultySettings.targetFloors,
+      isEndless: this.mode === 'ENDLESS',
+      biomeName: getBiomeForFloor(floor).nameRu,
+      coins: this.coinCount,
+      combo: this.comboCount,
+      hasShield: this.player.hasActiveShield(),
+      magnetMs: this.player.getMagnetRemaining(),
+      freezeMs: this.lava.getFreezeRemaining(),
+      playerY: this.player.y,
+      lavaY: this.lava.getY(),
+      finishY:
+        this.mode === 'ENDLESS' ? GAME_HEIGHT - 100 - (this.maxFloor + 20) * FLOOR_HEIGHT : finishY,
+      startY: GAME_HEIGHT - 100,
+      lavaFrozen: this.lava.isFrozen(),
+    });
     this.player.clearNearLadder();
   }
 
-  private getInput(): { left: boolean; right: boolean; jump: boolean; up: boolean; down: boolean } {
-    const cursors = this.input.keyboard?.createCursorKeys();
+  private getInput(): InputState {
     const touchInput = this.touchControls.getInput();
-
+    const pad = this.input.gamepad?.getPad(0);
+    const key = (name: string) => this.keys[name]?.isDown ?? false;
     return {
-      left: cursors?.left.isDown || touchInput.left,
-      right: cursors?.right.isDown || touchInput.right,
-      jump: cursors?.space?.isDown || cursors?.up.isDown || touchInput.jump,
-      up: cursors?.up.isDown || touchInput.up,
-      down: cursors?.down.isDown || touchInput.down,
+      left: !!this.cursors?.left.isDown || key('A') || !!pad?.left || touchInput.left,
+      right: !!this.cursors?.right.isDown || key('D') || !!pad?.right || touchInput.right,
+      jump:
+        !!this.cursors?.space?.isDown ||
+        !!this.cursors?.up.isDown ||
+        key('W') ||
+        !!pad?.A ||
+        touchInput.jump,
+      up: !!this.cursors?.up.isDown || key('W') || !!pad?.up || touchInput.up,
+      down: !!this.cursors?.down.isDown || key('S') || !!pad?.down || touchInput.down,
     };
   }
 
+  private resolvePlatformLandings(): void {
+    const body = this.player.body as Phaser.Physics.Arcade.Body;
+    if (!body.allowGravity || body.velocity.y < 0) {
+      this.player.updatePreviousBottom();
+      return;
+    }
+    const previousBottom = this.player.getPreviousBottom();
+    const resolveGroup = (
+      group: Phaser.Physics.Arcade.Group | Phaser.Physics.Arcade.StaticGroup
+    ) => {
+      for (const child of group.getChildren()) {
+        const platform = child as Phaser.Physics.Arcade.Sprite;
+        if (!platform.active) continue;
+        const platformBody = platform.body as
+          | Phaser.Physics.Arcade.Body
+          | Phaser.Physics.Arcade.StaticBody;
+        const top = platformBody.y;
+        const horizontalOverlap =
+          body.x + body.width > platformBody.x && body.x < platformBody.x + platformBody.width;
+        if (!horizontalOverlap || previousBottom > top + 4 || body.y + body.height < top) continue;
+        const overlap = body.y + body.height - top;
+        if (overlap < 0) continue;
+        this.player.y -= overlap;
+        body.y -= overlap;
+        body.setVelocityY(0);
+        body.blocked.down = true;
+        body.touching.down = true;
+        this.handlePlatformCollision(this.player, platform);
+        this.player.updatePreviousBottom();
+        return;
+      }
+    };
+    resolveGroup(this.platforms);
+    resolveGroup(this.movingPlatforms);
+    this.player.updatePreviousBottom();
+  }
+
+  private updateMovingPlatforms(_delta: number): void {
+    for (const child of this.movingPlatforms.getChildren()) {
+      const platform = child as Phaser.Physics.Arcade.Sprite;
+      const body = platform.body as Phaser.Physics.Arcade.Body;
+      const minX = platform.getData('minX') as number;
+      const maxX = platform.getData('maxX') as number;
+      const speed = platform.getData('moveSpeed') as number;
+      let direction = platform.getData('direction') as number;
+      if (platform.x <= minX) direction = 1;
+      if (platform.x >= maxX) direction = -1;
+      platform.setData('direction', direction);
+      body.setVelocityX(speed * direction);
+      const prevX = platform.getData('prevX') as number;
+      const deltaX = platform.x - prevX;
+      platform.setData('prevX', platform.x);
+      if (this.standingMovingPlatform === platform && deltaX !== 0) {
+        this.player.x += deltaX;
+      }
+    }
+    this.standingMovingPlatform = undefined;
+  }
+
+  private updateCountdown(): void {
+    if (!this.countdownText) return;
+    const seconds = this.lava.getCountdownSeconds();
+    if (seconds > 0) {
+      this.countdownText.setText(String(seconds));
+      if (seconds !== this.lastCountdownSecond) {
+        this.lastCountdownSecond = seconds;
+        soundEngine.playCountdown(false);
+        this.countdownText.setScale(1.25);
+        this.tweens.add({ targets: this.countdownText, scale: 1, duration: 240 });
+      }
+    } else if (this.countdownGoTimer === 0 && this.lastCountdownSecond !== 0) {
+      this.lastCountdownSecond = 0;
+      this.countdownGoTimer = 900;
+      this.countdownText.setText('ЛАВА ПОШЛА!');
+      soundEngine.playCountdown(true);
+    } else if (this.countdownGoTimer > 0) {
+      this.countdownGoTimer -= this.game.loop.delta;
+      if (this.countdownGoTimer <= 0) {
+        this.countdownText.setText('');
+      }
+    }
+  }
+
+  private updateComboTimeout(): void {
+    if (this.comboCount > 0 && this.time.now - this.lastCoinTime > 2500) {
+      this.comboCount = 0;
+    }
+  }
+
+  private updateMagnet(): void {
+    if (this.player.getMagnetRemaining() <= 0) return;
+    for (const child of this.coins.getChildren()) {
+      const coin = child as Phaser.Physics.Arcade.Sprite;
+      const dx = this.player.x - coin.x;
+      const dy = this.player.y - coin.y;
+      const distance = Math.hypot(dx, dy);
+      if (distance > 4 && distance < POWERUP.MAGNET_RADIUS) {
+        const pull = 11 * (1 - distance / POWERUP.MAGNET_RADIUS) + 2;
+        coin.x += (dx / distance) * pull;
+        coin.y += (dy / distance) * pull;
+      }
+    }
+  }
+
+  private updateFireballs(delta: number): void {
+    const hardMode =
+      this.mode !== 'CLASSIC' ||
+      this.difficulty === DifficultyLevel.NORMAL ||
+      this.difficulty === DifficultyLevel.HARD ||
+      this.difficulty === DifficultyLevel.HARDCORE;
+    const eligible = hardMode && this.lava.isStarted() && this.getCurrentFloor() >= 6;
+    for (const child of this.fireballs.getChildren()) {
+      const fireball = child as Phaser.Physics.Arcade.Sprite;
+      if (
+        fireball.y > this.cameras.main.scrollY + GAME_HEIGHT + 120 ||
+        fireball.y < this.cameras.main.scrollY - 180
+      ) {
+        fireball.destroy();
+      }
+    }
+    if (!eligible) return;
+    this.fireballTimer -= delta;
+    if (this.fireballTimer > 0) return;
+    this.fireballTimer = Phaser.Math.Between(5000, 7500);
+    this.showFireballWarning();
+  }
+
+  private showFireballWarning(): void {
+    const x = Phaser.Math.Between(90, GAME_WIDTH - 90);
+    this.fireballWarning?.destroy();
+    this.fireballWarning = this.add
+      .text(x, GAME_HEIGHT - 36, '!', {
+        fontFamily: 'Arial Black, Arial',
+        fontSize: '42px',
+        color: '#ffedd5',
+        stroke: '#dc2626',
+        strokeThickness: 8,
+      })
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(930);
+    this.tweens.add({
+      targets: this.fireballWarning,
+      scale: 1.35,
+      duration: 130,
+      yoyo: true,
+      repeat: 5,
+    });
+    this.time.delayedCall(850, () => {
+      this.fireballWarning?.destroy();
+      this.fireballWarning = undefined;
+      if (!this.scene.isActive() || this.gameState !== GameState.PLAYING) return;
+      const fireball = this.fireballs.create(
+        x,
+        this.lava.getY() - 24,
+        'fireball'
+      ) as Phaser.Physics.Arcade.Sprite;
+      const body = fireball.body as Phaser.Physics.Arcade.Body;
+      body.setAllowGravity(true);
+      body.setGravityY(650);
+      body.setVelocity(Phaser.Math.Between(-55, 55), -Phaser.Math.Between(490, 590));
+      fireball.setBlendMode(Phaser.BlendModes.ADD);
+    });
+  }
+
+  private updateEndlessSpeed(): void {
+    if (this.mode !== 'ENDLESS') return;
+    this.lava.setSpeed(Math.min(78, 24 + this.maxFloor * 0.55));
+  }
+
+  private updateBiomeBanner(floor: number): void {
+    const biome = getBiomeForFloor(floor);
+    if (this.currentBiomeId === biome.id) return;
+    const isTransition = this.currentBiomeId !== '';
+    this.currentBiomeId = biome.id;
+    if (!isTransition) return;
+    this.biomeBanner?.destroy();
+    this.biomeBanner = this.add
+      .text(GAME_WIDTH / 2, 92, biome.nameRu.toUpperCase(), {
+        fontFamily: 'Arial Black, Arial',
+        fontSize: '27px',
+        color: '#fff7ed',
+        stroke: '#090510',
+        strokeThickness: 6,
+      })
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(940)
+      .setAlpha(0);
+    this.tweens.add({
+      targets: this.biomeBanner,
+      alpha: 1,
+      y: 112,
+      duration: 280,
+      ease: 'Back.easeOut',
+    });
+    this.tweens.add({
+      targets: this.biomeBanner,
+      alpha: 0,
+      delay: 1900,
+      duration: 420,
+      onComplete: () => this.biomeBanner?.destroy(),
+    });
+  }
+
+  private updateGhost(_delta: number): void {
+    if (!this.ghostSprite || this.ghostSamples.length < 2) return;
+    const timeMs = this.scoreManager.getCurrentTime();
+    let index = 0;
+    while (index < this.ghostSamples.length - 2 && this.ghostSamples[index + 1].t < timeMs) index++;
+    const a = this.ghostSamples[index];
+    const b = this.ghostSamples[Math.min(index + 1, this.ghostSamples.length - 1)];
+    const span = Math.max(1, b.t - a.t);
+    const t = Phaser.Math.Clamp((timeMs - a.t) / span, 0, 1);
+    this.ghostSprite.setPosition(Phaser.Math.Linear(a.x, b.x, t), Phaser.Math.Linear(a.y, b.y, t));
+  }
+
+  private recordGhost(delta: number): void {
+    if (this.mode !== 'CLASSIC' || this.recordedGhost.length >= 2500) return;
+    this.ghostRecordTimer -= delta;
+    if (this.ghostRecordTimer <= 0) {
+      this.ghostRecordTimer = 120;
+      this.recordedGhost.push({
+        t: this.scoreManager.getCurrentTime(),
+        x: this.player.x,
+        y: this.player.y,
+      });
+    }
+  }
+
   private checkLavaCollision(): void {
-    if (this.player.y > this.lava.getY() - LAVA.HEIGHT / 2) {
-      if (this.player.canTakeDamage()) {
-        this.player.takeDamage(this.difficultySettings.damagePerHit);
+    if (this.player.y + 18 > this.lava.getY() && this.player.canTakeDamage()) {
+      const hadShield = this.player.hasActiveShield();
+      this.player.takeDamage(this.difficultySettings.damagePerHit);
+      if (!hadShield) {
         this.player.knockback();
-        this.playSound('hurt');
-        this.cameras.main.shake(100, 0.01);
+        this.effects.flashDamage();
+        this.effects.triggerHitStop();
+        soundEngine.playHurt();
       }
     }
   }
 
   private checkWinCondition(): void {
+    if (this.mode === 'ENDLESS' || this.runFinished) return;
     const finishY = -(this.difficultySettings.targetFloors * FLOOR_HEIGHT - GAME_HEIGHT / 2);
     if (this.player.y < finishY) {
-      this.gameState = GameState.WIN;
-      this.scoreManager.stop();
-      const isNewRecord = this.scoreManager.saveScore();
-      this.playSound('win');
-
-      const gameData: GameData = {
-        difficulty: this.difficulty,
-        finalTime: this.scoreManager.getCurrentTime(),
-        won: true,
-      };
-
-      this.time.delayedCall(500, () => {
-        this.scene.start(SCENES.RESULT, { ...gameData, isNewRecord });
-      });
+      this.finishRun(true);
     }
   }
 
   private checkLoseCondition(): void {
-    if (this.player.getHealth() <= 0) {
-      this.gameState = GameState.LOSE;
-      this.scoreManager.stop();
-      this.playSound('lose');
-
-      const gameData: GameData = {
-        difficulty: this.difficulty,
-        finalTime: this.scoreManager.getCurrentTime(),
-        won: false,
-      };
-
-      this.time.delayedCall(500, () => {
-        this.scene.start(SCENES.RESULT, gameData);
-      });
+    if (!this.runFinished && this.player.getHealth() <= 0) {
+      this.finishRun(false);
     }
   }
 
+  private finishRun(won: boolean): void {
+    this.runFinished = true;
+    this.gameState = won ? GameState.WIN : GameState.LOSE;
+    this.scoreManager.stop();
+    soundEngine.stopMusic();
+    if (won) soundEngine.playWin();
+    else soundEngine.playLose();
+
+    const finalTime = this.scoreManager.getCurrentTime();
+    let isNewRecord = false;
+    if (won && this.mode === 'CLASSIC') {
+      isNewRecord = this.scoreManager.saveScore();
+      if (isNewRecord && this.recordedGhost.length > 1)
+        saveGhost(this.difficulty, this.recordedGhost);
+    } else if (won && this.mode === 'DAILY') {
+      const key = getDailyDateKey();
+      const before = getDailyBestTime(key);
+      isNewRecord = saveDailyBestTime(key, finalTime) || before === null;
+    } else if (this.mode === 'ENDLESS') {
+      isNewRecord = saveEndlessBestFloor(this.maxFloor);
+    }
+
+    addCoins(this.coinCount + this.comboBonusCoins);
+    const newlyUnlockedAchievements: AchievementId[] = [];
+    const checks: Array<[AchievementId, boolean]> = [
+      ['first_win', won],
+      ['untouchable', won && !this.player.hasTakenDamage()],
+      ['coin_collector', this.coinCount >= 20],
+      ['combo_master', this.maxCombo >= 8],
+      ['sky_climber', this.maxFloor >= 100],
+      [
+        'hardcore_win',
+        won && this.mode === 'CLASSIC' && this.difficulty === DifficultyLevel.HARDCORE,
+      ],
+    ];
+    for (const [id, passed] of checks) {
+      if (passed && unlockAchievement(id)) {
+        const definition = ACHIEVEMENTS.find((achievement) => achievement.id === id);
+        if (definition) addCoins(definition.rewardCoins);
+        newlyUnlockedAchievements.push(id);
+      }
+    }
+
+    const gameData: GameData = {
+      difficulty: this.difficulty,
+      mode: this.mode,
+      finalTime,
+      won,
+      coinsCollected: this.coinCount,
+      comboBonusCoins: this.comboBonusCoins,
+      maxCombo: this.maxCombo,
+      maxFloor: this.maxFloor,
+      tookDamage: this.player.hasTakenDamage(),
+      isNewRecord,
+      newlyUnlockedAchievements,
+    };
+    this.time.delayedCall(650, () => this.scene.start(SCENES.RESULT, gameData));
+  }
+
   private getCurrentFloor(): number {
-    const playerY = this.player.y;
     const startY = GAME_HEIGHT - 100;
-    const floor = Math.floor((startY - playerY) / FLOOR_HEIGHT) + 1;
-    return Math.max(1, floor);
+    return Math.max(1, Math.floor((startY - this.player.y) / FLOOR_HEIGHT) + 1);
   }
 }

@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { BootScene, MenuScene, GameScene, ResultScene } from './scenes';
+import { BootScene, MenuScene, GameScene, ResultScene, ShopScene } from './scenes';
 import { GAME_WIDTH, GAME_HEIGHT, COLORS } from './config/GameConstants';
 
 export const gameConfig: Phaser.Types.Core.GameConfig = {
@@ -22,6 +22,9 @@ export const gameConfig: Phaser.Types.Core.GameConfig = {
     expandParent: true,
     fullscreenTarget: 'game-container',
   },
+  input: {
+    gamepad: true,
+  },
   physics: {
     default: 'arcade',
     arcade: {
@@ -33,5 +36,5 @@ export const gameConfig: Phaser.Types.Core.GameConfig = {
     pixelArt: false,
     antialias: true,
   },
-  scene: [BootScene, MenuScene, GameScene, ResultScene],
+  scene: [BootScene, MenuScene, GameScene, ResultScene, ShopScene],
 };

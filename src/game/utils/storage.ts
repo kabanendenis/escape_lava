@@ -1,14 +1,54 @@
-import { DifficultyLevel, HighScores, HighScoreEntry } from '../types';
+import {
+  AchievementId,
+  DifficultyLevel,
+  GhostSample,
+  HighScoreEntry,
+  HighScores,
+  SkinId,
+} from '../types';
 
 const STORAGE_KEY = 'escape_lava_data';
-const CURRENT_VERSION = 1;
+const CURRENT_VERSION = 2;
 
 function getDefaultData(): HighScores {
   return {
     version: CURRENT_VERSION,
     scores: {},
+    endlessBestFloor: 0,
+    dailyBestTimes: {},
+    coins: 0,
+    unlockedSkins: ['cyber'],
+    selectedSkin: 'cyber',
+    achievements: [],
+    soundMuted: false,
+    musicMuted: false,
+    ghosts: {},
     tutorialShown: false,
     playerName: '',
+  };
+}
+
+function normalizeData(data: Partial<HighScores>): HighScores {
+  const defaults = getDefaultData();
+  return {
+    ...defaults,
+    ...data,
+    version: CURRENT_VERSION,
+    scores: data.scores ?? defaults.scores,
+    endlessBestFloor: data.endlessBestFloor ?? defaults.endlessBestFloor,
+    dailyBestTimes: data.dailyBestTimes ?? defaults.dailyBestTimes,
+    coins: data.coins ?? defaults.coins,
+    unlockedSkins:
+      data.unlockedSkins && data.unlockedSkins.length > 0
+        ? data.unlockedSkins
+        : defaults.unlockedSkins,
+    selectedSkin: data.selectedSkin ?? defaults.selectedSkin,
+    achievements: data.achievements ?? defaults.achievements,
+    soundMuted: data.soundMuted ?? defaults.soundMuted,
+    musicMuted: data.musicMuted ?? defaults.musicMuted,
+    ghosts: data.ghosts ?? defaults.ghosts,
+    tutorialShown: data.tutorialShown ?? defaults.tutorialShown,
+    playerName: data.playerName ?? defaults.playerName,
   };
 }
 
@@ -18,11 +58,19 @@ export function loadGameData(): HighScores {
     if (!data) {
       return getDefaultData();
     }
-    const parsed = JSON.parse(data) as HighScores;
+
+    const parsed = JSON.parse(data) as Partial<HighScores>;
+    if (parsed.version === 1) {
+      return normalizeData({
+        scores: parsed.scores,
+        tutorialShown: parsed.tutorialShown,
+        playerName: parsed.playerName,
+      });
+    }
     if (parsed.version !== CURRENT_VERSION) {
       return getDefaultData();
     }
-    return parsed;
+    return normalizeData(parsed);
   } catch {
     return getDefaultData();
   }
@@ -30,7 +78,7 @@ export function loadGameData(): HighScores {
 
 export function saveGameData(data: HighScores): void {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...data, version: CURRENT_VERSION }));
   } catch {
     console.warn('Failed to save game data to localStorage');
   }
@@ -77,9 +125,128 @@ export function setPlayerName(name: string): void {
   saveGameData(data);
 }
 
-export function formatTime(ms: number): string {
+export function getCoinBank(): number {
+  return loadGameData().coins;
+}
+
+export function addCoins(amount: number): number {
+  const data = loadGameData();
+  data.coins = Math.max(0, data.coins + Math.floor(amount));
+  saveGameData(data);
+  return data.coins;
+}
+
+export function spendCoins(amount: number): boolean {
+  const data = loadGameData();
+  const cost = Math.max(0, Math.floor(amount));
+  if (data.coins < cost) {
+    return false;
+  }
+  data.coins -= cost;
+  saveGameData(data);
+  return true;
+}
+
+export function getUnlockedSkins(): SkinId[] {
+  return [...loadGameData().unlockedSkins];
+}
+
+export function unlockSkin(id: SkinId): boolean {
+  const data = loadGameData();
+  if (data.unlockedSkins.includes(id)) {
+    return false;
+  }
+  data.unlockedSkins.push(id);
+  saveGameData(data);
+  return true;
+}
+
+export function getSelectedSkin(): SkinId {
+  return loadGameData().selectedSkin;
+}
+
+export function setSelectedSkin(id: SkinId): void {
+  const data = loadGameData();
+  data.selectedSkin = id;
+  if (!data.unlockedSkins.includes(id)) {
+    data.unlockedSkins.push(id);
+  }
+  saveGameData(data);
+}
+
+export function getEndlessBestFloor(): number {
+  return loadGameData().endlessBestFloor;
+}
+
+export function saveEndlessBestFloor(floor: number): boolean {
+  const data = loadGameData();
+  if (floor <= data.endlessBestFloor) {
+    return false;
+  }
+  data.endlessBestFloor = Math.floor(floor);
+  saveGameData(data);
+  return true;
+}
+
+export function getDailyBestTime(dateKey: string): number | null {
+  return loadGameData().dailyBestTimes[dateKey] ?? null;
+}
+
+export function saveDailyBestTime(dateKey: string, time: number): boolean {
+  const data = loadGameData();
+  const existing = data.dailyBestTimes[dateKey];
+  if (existing !== undefined && time >= existing) {
+    return false;
+  }
+  data.dailyBestTimes[dateKey] = time;
+  saveGameData(data);
+  return true;
+}
+
+export function getAchievements(): AchievementId[] {
+  return [...loadGameData().achievements];
+}
+
+export function unlockAchievement(id: AchievementId): boolean {
+  const data = loadGameData();
+  if (data.achievements.includes(id)) {
+    return false;
+  }
+  data.achievements.push(id);
+  saveGameData(data);
+  return true;
+}
+
+export function getAudioPrefs(): { soundMuted: boolean; musicMuted: boolean } {
+  const data = loadGameData();
+  return { soundMuted: data.soundMuted, musicMuted: data.musicMuted };
+}
+
+export function setAudioPrefs(soundMuted: boolean, musicMuted: boolean): void {
+  const data = loadGameData();
+  data.soundMuted = soundMuted;
+  data.musicMuted = musicMuted;
+  saveGameData(data);
+}
+
+export function getGhost(difficulty: DifficultyLevel): GhostSample[] | null {
+  return loadGameData().ghosts[difficulty] ?? null;
+}
+
+export function saveGhost(difficulty: DifficultyLevel, samples: GhostSample[]): void {
+  const data = loadGameData();
+  data.ghosts[difficulty] = samples.map((sample) => ({ ...sample }));
+  saveGameData(data);
+}
+
+export function formatTime(ms: number, includeTenths = false): string {
   const totalSeconds = Math.floor(ms / 1000);
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = totalSeconds % 60;
-  return `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+  const base = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+  if (!includeTenths) {
+    return base;
+  }
+  const tenths = Math.floor((ms % 1000) / 100);
+  return `${base}.${tenths}`;
 }

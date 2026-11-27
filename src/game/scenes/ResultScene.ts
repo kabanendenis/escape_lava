@@ -1,299 +1,286 @@
 ﻿import Phaser from 'phaser';
-import { SCENES, GAME_WIDTH, GAME_HEIGHT } from '../config';
-import { DIFFICULTIES } from '../config/DifficultyConfig';
-import { DifficultyLevel, GameData } from '../types';
-import { formatTime, getHighScore, getPlayerName, setPlayerName } from '../utils';
-import { fetchLeaderboard, LeaderboardEntry, submitScore } from '../../telemetry/leaderboard';
-
-interface ResultData extends GameData {
-  isNewRecord?: boolean;
-}
+import { ACHIEVEMENTS, DIFFICULTIES, GAME_HEIGHT, GAME_WIDTH, SCENES } from '../config';
+import { soundEngine } from '../managers';
+import { DifficultyLevel, GameData, GameMode } from '../types';
+import {
+  fetchLeaderboardWithSource,
+  LeaderboardEntry,
+  submitScore,
+} from '../../telemetry/leaderboard';
+import { promptPlayerNameModal } from '../ui';
+import {
+  formatTime,
+  getCoinBank,
+  getDailyBestTime,
+  getDailyDateKey,
+  getEndlessBestFloor,
+  getPlayerName,
+  setPlayerName,
+} from '../utils';
 
 export class ResultScene extends Phaser.Scene {
-  private difficulty!: DifficultyLevel;
-  private finalTime!: number;
-  private won!: boolean;
-  private isNewRecord!: boolean;
-  private leaderboardText?: Phaser.GameObjects.Text;
+  private resultData!: GameData;
+  private leaderboardText!: Phaser.GameObjects.Text;
+  private leaderboardTitle!: Phaser.GameObjects.Text;
+  private promptedForScore = false;
+  private modalOpen = false;
 
   constructor() {
     super({ key: SCENES.RESULT });
   }
 
-  init(data: ResultData): void {
-    this.difficulty = data.difficulty || DifficultyLevel.NORMAL;
-    this.finalTime = data.finalTime || 0;
-    this.won = data.won || false;
-    this.isNewRecord = data.isNewRecord || false;
+  init(data: GameData): void {
+    this.resultData = data;
+    this.resultData.difficulty ??= DifficultyLevel.NORMAL;
+    this.resultData.mode ??= 'CLASSIC';
+    this.resultData.finalTime ??= 0;
+    this.resultData.won ??= false;
+    this.modalOpen = false;
+    this.promptedForScore = false;
   }
 
   create(): void {
     this.createBackground();
-    this.createContent();
-    this.createLeaderboardSection();
-    this.createButtons();
+    this.createSummary();
+    this.createActions();
+    this.createRightPanel();
     void this.loadLeaderboard();
+    this.input.keyboard?.on('keydown-ENTER', () => this.retry());
+    this.input.keyboard?.on('keydown-R', () => this.retry());
+  }
+
+  private text(
+    x: number,
+    y: number,
+    value: string,
+    size: number,
+    color = '#ffffff',
+    font = 'Rubik'
+  ): Phaser.GameObjects.Text {
+    return this.add.text(x, y, value, {
+      fontFamily: `${font}, Arial, sans-serif`,
+      fontSize: `${size}px`,
+      color,
+      fontStyle: '700',
+      stroke: '#050814',
+      strokeThickness: 3,
+    });
+  }
+
+  private glass(x: number, y: number, width: number, height: number): Phaser.GameObjects.Graphics {
+    const g = this.add.graphics();
+    g.fillStyle(0x0b1220, 0.76).fillRoundedRect(x, y, width, height, 22);
+    g.lineStyle(2, this.resultData.won ? 0x67e8f9 : 0xff5e1a, 0.3).strokeRoundedRect(
+      x,
+      y,
+      width,
+      height,
+      22
+    );
+    return g;
   }
 
   private createBackground(): void {
-    const bg = this.add.tileSprite(0, 0, GAME_WIDTH * 2, GAME_HEIGHT * 2, 'background');
-    bg.setOrigin(0, 0);
-    bg.setTint(this.won ? 0x224422 : 0x442222);
-
-    const overlay = this.add.rectangle(
-      GAME_WIDTH / 2,
-      GAME_HEIGHT / 2,
+    const g = this.add.graphics();
+    g.fillGradientStyle(0x26101f, 0x180b19, 0x0b0612, 0x0b0612, 1).fillRect(
+      0,
+      0,
       GAME_WIDTH,
-      GAME_HEIGHT,
-      0x000000,
-      0.6
+      GAME_HEIGHT
     );
-    overlay.setOrigin(0.5);
+    const celebratory = this.resultData.won || this.resultData.isNewRecord;
+    this.add.particles(GAME_WIDTH / 2, celebratory ? 80 : GAME_HEIGHT + 20, 'particle_spark', {
+      x: { min: -GAME_WIDTH / 2, max: GAME_WIDTH / 2 },
+      y: celebratory ? { min: -50, max: 150 } : { min: -20, max: 30 },
+      speedY: celebratory ? { min: 35, max: 130 } : { min: -45, max: -12 },
+      speedX: { min: -35, max: 35 },
+      scale: { start: celebratory ? 0.8 : 0.22, end: 0 },
+      alpha: { start: 0.75, end: 0 },
+      lifespan: celebratory ? 1900 : 4300,
+      frequency: celebratory ? 90 : 150,
+      tint: celebratory ? [0xffd166, 0x67e8f9] : 0xff7a29,
+      blendMode: Phaser.BlendModes.ADD,
+    });
   }
 
-  private createContent(): void {
-    const settings = DIFFICULTIES[this.difficulty];
+  private modeName(): string {
+    if (this.resultData.mode === 'DAILY') return 'Забег дня';
+    if (this.resultData.mode === 'ENDLESS') return 'Бесконечный';
+    return DIFFICULTIES[this.resultData.difficulty].nameRu;
+  }
 
-    const titleText = this.won ? 'ПОБЕДА!' : 'ПОРАЖЕНИЕ';
-    const titleColor = this.won ? '#00ff00' : '#ff3300';
-
-    const title = this.add.text(GAME_WIDTH / 2, 100, titleText, {
-      fontFamily: 'Arial Black, Arial',
-      fontSize: '56px',
-      color: titleColor,
-      stroke: '#000000',
-      strokeThickness: 6,
-    });
-    title.setOrigin(0.5);
-
-    if (this.won) {
-      this.createWinAnimation(title);
+  private createSummary(): void {
+    this.glass(34, 42, 548, 482);
+    let title = 'ПОРАЖЕНИЕ';
+    let color = '#fb7185';
+    if (this.resultData.mode === 'ENDLESS') {
+      title = 'БЕСКОНЕЧНЫЙ ЗАБЕГ';
+      color = '#d8b4fe';
     }
+    if (this.resultData.won) {
+      title = 'ПОБЕДА!';
+      color = '#4ade80';
+    }
+    if (this.resultData.isNewRecord) {
+      title = 'НОВЫЙ РЕКОРД!';
+      color = '#ffd166';
+    }
+    const heading = this.text(308, 68, title, 39, color, 'Russo One').setOrigin(0.5, 0);
+    this.tweens.add({ targets: heading, scale: 1.04, duration: 650, yoyo: true, repeat: -1 });
+    this.text(
+      308,
+      126,
+      `${this.modeName()}${this.resultData.mode === 'CLASSIC' ? ' • Классика' : ''}`,
+      15,
+      '#94a3b8',
+      'Russo One'
+    ).setOrigin(0.5, 0);
 
-    const difficultyText = this.add.text(
-      GAME_WIDTH / 2,
-      170,
-      `Сложность: ${settings.nameRu}`,
-      {
-        fontFamily: 'Arial',
-        fontSize: '24px',
-        color: '#aaaaaa',
-      }
-    );
-    difficultyText.setOrigin(0.5);
-
-    const timeLabel = this.add.text(GAME_WIDTH / 2, 230, 'Время:', {
-      fontFamily: 'Arial',
-      fontSize: '20px',
-      color: '#888888',
+    const rows: Array<[string, string, string]> = [
+      ['Время', formatTime(this.resultData.finalTime ?? 0, true), '#67e8f9'],
+      ['Этаж', `${this.resultData.maxFloor ?? 1}`, '#fff7ed'],
+      [
+        'Монеты',
+        `+${this.resultData.coinsCollected ?? 0}  бонус +${this.resultData.comboBonusCoins ?? 0}`,
+        '#ffd166',
+      ],
+      ['Макс. комбо', `x${this.resultData.maxCombo ?? 0}`, '#f0abfc'],
+      ['Банк', `🪙 ${getCoinBank()}`, '#ffd166'],
+    ];
+    rows.forEach(([label, value, rowColor], index) => {
+      const y = 168 + index * 44;
+      this.text(78, y, label, 15, '#94a3b8');
+      this.text(520, y - 4, value, 20, rowColor, 'JetBrains Mono').setOrigin(1, 0);
     });
-    timeLabel.setOrigin(0.5);
 
-    const timeText = this.add.text(GAME_WIDTH / 2, 270, formatTime(this.finalTime), {
-      fontFamily: 'Arial Black, Arial',
-      fontSize: '48px',
-      color: '#ffffff',
-      stroke: '#000000',
-      strokeThickness: 4,
-    });
-    timeText.setOrigin(0.5);
-
-    if (this.isNewRecord) {
-      const recordText = this.add.text(GAME_WIDTH / 2, 320, 'НОВЫЙ РЕКОРД!', {
-        fontFamily: 'Arial Black, Arial',
-        fontSize: '28px',
-        color: '#ffcc00',
-        stroke: '#000000',
-        strokeThickness: 3,
-      });
-      recordText.setOrigin(0.5);
-
-      this.tweens.add({
-        targets: recordText,
-        scale: { from: 1, to: 1.1 },
-        duration: 500,
-        yoyo: true,
-        repeat: -1,
-      });
-    } else if (this.won) {
-      const bestScore = getHighScore(this.difficulty);
-      if (bestScore) {
-        const bestText = this.add.text(
-          GAME_WIDTH / 2,
-          320,
-          `Лучшее время: ${formatTime(bestScore.time)}`,
-          {
-            fontFamily: 'Arial',
-            fontSize: '20px',
-            color: '#888888',
-          }
+    const unlocked = this.resultData.newlyUnlockedAchievements ?? [];
+    if (unlocked.length) {
+      this.text(78, 417, 'ДОСТИЖЕНИЯ:', 13, '#4ade80', 'Russo One');
+      unlocked.forEach((id, index) => {
+        const achievement = ACHIEVEMENTS.find((item) => item.id === id);
+        if (!achievement) return;
+        const badge = this.text(
+          78 + index * 190,
+          445,
+          `${achievement.icon} ${achievement.nameRu}  +${achievement.rewardCoins}🪙`,
+          12,
+          '#fde68a'
         );
-        bestText.setOrigin(0.5);
-      }
-    }
-  }
-
-  private createLeaderboardSection(): void {
-    const panelWidth = 300;
-    const panelHeight = 320;
-    const panelX = GAME_WIDTH - panelWidth / 2 - 20;
-    const panelY = 170;
-
-    const panel = this.add.rectangle(
-      panelX,
-      panelY + panelHeight / 2,
-      panelWidth,
-      panelHeight,
-      0x000000,
-      0.35,
-    );
-    panel.setOrigin(0.5);
-
-    const title = this.add.text(panelX, panelY + 8, 'ТОП 10', {
-      fontFamily: 'Arial Black, Arial',
-      fontSize: '22px',
-      color: '#ffffff',
-    });
-    title.setOrigin(0.5, 0);
-
-    this.leaderboardText = this.add.text(
-      panelX - panelWidth / 2 + 16,
-      panelY + 46,
-      'Загрузка...',
-      {
-        fontFamily: 'Arial',
-        fontSize: '18px',
-        color: '#ffffff',
-        lineSpacing: 6,
-      },
-    );
-  }
-
-  private createWinAnimation(title: Phaser.GameObjects.Text): void {
-    this.tweens.add({
-      targets: title,
-      scale: { from: 0.5, to: 1 },
-      duration: 500,
-      ease: 'Back.easeOut',
-    });
-
-    for (let i = 0; i < 20; i++) {
-      const x = Phaser.Math.Between(100, GAME_WIDTH - 100);
-      const delay = Phaser.Math.Between(0, 1000);
-
-      this.time.delayedCall(delay, () => {
-        const particle = this.add.circle(x, GAME_HEIGHT + 50, 8, 0xffcc00);
-        this.tweens.add({
-          targets: particle,
-          y: -50,
-          alpha: { from: 1, to: 0 },
-          duration: 2000,
-          ease: 'Sine.easeOut',
-          onComplete: () => particle.destroy(),
-        });
+        this.tweens.add({ targets: badge, alpha: 0.55, duration: 520, yoyo: true, repeat: -1 });
       });
     }
+  }
+
+  private createActions(): void {
+    const actions: Array<[string, number, () => void]> = [
+      ['ЗАНОВО', 132, () => this.retry()],
+      ['МАГАЗИН', 308, () => this.scene.start(SCENES.SHOP)],
+      ['МЕНЮ', 484, () => this.scene.start(SCENES.MENU)],
+    ];
+    actions.forEach(([label, x, callback]) => {
+      const y = 485;
+      const bg = this.add.graphics();
+      bg.fillStyle(0x07111f, 0.82).fillRoundedRect(x - 68, y - 20, 136, 42, 15);
+      bg.lineStyle(1.5, label === 'ЗАНОВО' ? 0xffb703 : 0x7dd3fc, 0.42).strokeRoundedRect(
+        x - 68,
+        y - 20,
+        136,
+        42,
+        15
+      );
+      const button = this.text(
+        x,
+        y - 12,
+        label,
+        16,
+        label === 'ЗАНОВО' ? '#ffb703' : '#bae6fd',
+        'Russo One'
+      ).setOrigin(0.5, 0);
+      button.setInteractive({ useHandCursor: true }).on('pointerdown', () => {
+        soundEngine.playUiClick();
+        callback();
+      });
+    });
+  }
+
+  private createRightPanel(): void {
+    this.glass(610, 92, 314, 420);
+    const title = this.resultData.mode === 'CLASSIC' ? 'ТОП 10' : 'РЕКОРДЫ';
+    this.leaderboardTitle = this.text(767, 116, title, 23, '#ffd166', 'Russo One').setOrigin(
+      0.5,
+      0
+    );
+    this.leaderboardText = this.text(634, 164, 'Загрузка...', 14, '#cbd5e1', 'JetBrains Mono');
   }
 
   private async loadLeaderboard(): Promise<void> {
-    const entries = await fetchLeaderboard(this.difficulty, 10);
-    this.updateLeaderboardText(entries);
-
-    if (!this.shouldPromptForName(entries)) return;
-
-    const name = this.promptForName();
-    if (!name) return;
-
-    const submitted = await submitScore(name, this.finalTime, this.difficulty);
-    if (!submitted) return;
-
-    const refreshed = await fetchLeaderboard(this.difficulty, 10);
-    this.updateLeaderboardText(refreshed);
-  }
-
-  private shouldPromptForName(entries: LeaderboardEntry[]): boolean {
-    if (!this.won) return false;
-    if (this.finalTime <= 0) return false;
-    if (entries.length < 10) return true;
-    return this.finalTime < entries[entries.length - 1].timeMs;
-  }
-
-  private promptForName(): string | null {
-    const savedName = getPlayerName();
-    const raw = window.prompt(
-      'Введите имя (A-Z, 0-9, _), 3-12 символов:',
-      savedName,
-    );
-
-    if (!raw) return null;
-
-    const sanitized = raw.trim().replace(/[^A-Za-z0-9_]/g, '').slice(0, 12);
-    if (sanitized.length < 3) {
-      window.alert('Нужно 3-12 символов: A-Z, 0-9 или _.');
-      return null;
-    }
-
-    setPlayerName(sanitized);
-    return sanitized;
-  }
-
-  private updateLeaderboardText(entries: LeaderboardEntry[]): void {
-    if (!this.leaderboardText) return;
-
-    if (entries.length === 0) {
-      this.leaderboardText.setText('Пока нет результатов');
+    if (this.resultData.mode === 'DAILY') {
+      const best = getDailyBestTime(getDailyDateKey());
+      this.leaderboardText.setText(
+        `Забег дня\n\nЛучшее время сегодня:\n${best ? formatTime(best, true) : '--:--'}`
+      );
       return;
     }
+    if (this.resultData.mode === 'ENDLESS') {
+      this.leaderboardText.setText(
+        `Бесконечный режим\n\nЛучший этаж:\n${getEndlessBestFloor()}\n\nТекущий этаж:\n${this.resultData.maxFloor ?? 1}`
+      );
+      return;
+    }
+    const result = await fetchLeaderboardWithSource(this.resultData.difficulty, 10);
+    if (!this.scene.isActive()) return;
+    this.leaderboardTitle.setText(result.source === 'remote' ? 'ТОП 10' : 'ТОП 10 • ЛОКАЛЬНО');
+    this.renderLeaderboard(result.entries);
+    const finalTime = this.resultData.finalTime ?? 0;
+    const qualifies =
+      this.resultData.won &&
+      this.resultData.mode === 'CLASSIC' &&
+      finalTime > 0 &&
+      (result.entries.length < 10 || finalTime < result.entries[result.entries.length - 1].timeMs);
+    if (qualifies && !this.promptedForScore) {
+      this.promptedForScore = true;
+      void this.promptAndSubmit();
+    }
+  }
 
-    const lines = entries.map(
-      (entry, index) => `${index + 1}. ${entry.name} - ${formatTime(entry.timeMs)}`,
+  private renderLeaderboard(rows: LeaderboardEntry[]): void {
+    if (!rows.length) {
+      this.leaderboardText.setText('Пока нет записей\nили таблица недоступна.');
+      return;
+    }
+    const medals = ['🥇', '🥈', '🥉'];
+    this.leaderboardText.setText(
+      rows
+        .map(
+          (row, index) =>
+            `${medals[index] ?? `${index + 1}.`} ${row.name.padEnd(12, ' ')} ${formatTime(row.timeMs, true)}`
+        )
+        .join('\n')
     );
-    this.leaderboardText.setText(lines.join('\n'));
   }
 
-  private createButtons(): void {
-    const buttonY = 420;
-    const buttonSpacing = 70;
-
-    this.createButton(GAME_WIDTH / 2, buttonY, 'Заново', () => this.restartGame());
-    this.createButton(GAME_WIDTH / 2, buttonY + buttonSpacing, 'Меню', () => this.goToMenu());
+  private async promptAndSubmit(): Promise<void> {
+    this.modalOpen = true;
+    const name = await promptPlayerNameModal(getPlayerName());
+    this.modalOpen = false;
+    if (!name || !this.scene.isActive()) return;
+    setPlayerName(name);
+    const submitted = await submitScore(
+      name,
+      this.resultData.finalTime ?? 0,
+      this.resultData.difficulty
+    );
+    if (submitted) {
+      soundEngine.playUiClick();
+      void this.loadLeaderboard();
+    }
   }
 
-  private createButton(x: number, y: number, text: string, callback: () => void): void {
-    const container = this.add.container(x, y);
-
-    const bg = this.add.image(0, 0, 'button');
-    bg.setDisplaySize(200, 50);
-
-    const btnText = this.add.text(0, 0, text, {
-      fontFamily: 'Arial',
-      fontSize: '22px',
-      color: '#ffffff',
+  private retry(): void {
+    if (this.modalOpen) return;
+    this.scene.start(SCENES.GAME, {
+      difficulty: this.resultData.difficulty,
+      mode: this.resultData.mode as GameMode,
     });
-    btnText.setOrigin(0.5);
-
-    container.add([bg, btnText]);
-    container.setSize(200, 50);
-    container.setInteractive();
-
-    container.on('pointerover', () => {
-      bg.setTexture('button_hover');
-      container.setScale(1.05);
-    });
-
-    container.on('pointerout', () => {
-      bg.setTexture('button');
-      container.setScale(1);
-    });
-
-    container.on('pointerdown', callback);
-  }
-
-  private restartGame(): void {
-    this.scene.start(SCENES.GAME, { difficulty: this.difficulty } as GameData);
-  }
-
-  private goToMenu(): void {
-    this.scene.start(SCENES.MENU);
   }
 }

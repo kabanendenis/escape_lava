@@ -1,7 +1,22 @@
 import Phaser from 'phaser';
-import { GAME_WIDTH, GAME_HEIGHT, TILE_SIZE, FLOOR_HEIGHT, PLAYER } from '../config';
-import { DifficultySettings, LevelPattern, PatternElement } from '../types';
-import { clamp, lerp, randomInt, weightedRandom } from '../utils';
+import {
+  GAME_WIDTH,
+  GAME_HEIGHT,
+  TILE_SIZE,
+  FLOOR_HEIGHT,
+  PLAYER,
+  WALL_THICKNESS,
+  getBiomeForFloor,
+} from '../config';
+import {
+  DifficultySettings,
+  GameMode,
+  LevelPattern,
+  PatternElement,
+  PlatformKind,
+  PowerUpKind,
+} from '../types';
+import { clamp, lerp, SeededRandom } from '../utils';
 import { allPatterns } from '../../level_patterns';
 import {
   calculateJumpArc,
@@ -51,11 +66,17 @@ type PlacedPlatform = JumpPlatform;
 export class LevelGenerator {
   private scene: Phaser.Scene;
   private platforms: Phaser.Physics.Arcade.StaticGroup;
+  private movingPlatforms: Phaser.Physics.Arcade.Group;
   private ladders: Phaser.Physics.Arcade.StaticGroup;
   private portals: Phaser.Physics.Arcade.Group;
   private heartPickups: Phaser.Physics.Arcade.Group;
   private coins: Phaser.Physics.Arcade.Group;
+  private powerUps: Phaser.Physics.Arcade.Group;
   private difficultySettings: DifficultySettings;
+  private mode: GameMode;
+  private rng: SeededRandom;
+  private lastPathKind: PlatformKind = 'normal';
+  private sectionsSincePowerUp = 99;
 
   private generatedHeight = 0;
   private lastPlatformX = GAME_WIDTH / 2;
@@ -68,19 +89,38 @@ export class LevelGenerator {
   constructor(
     scene: Phaser.Scene,
     platforms: Phaser.Physics.Arcade.StaticGroup,
+    movingPlatforms: Phaser.Physics.Arcade.Group,
     ladders: Phaser.Physics.Arcade.StaticGroup,
     portals: Phaser.Physics.Arcade.Group,
     heartPickups: Phaser.Physics.Arcade.Group,
     coins: Phaser.Physics.Arcade.Group,
-    difficultySettings: DifficultySettings
+    powerUps: Phaser.Physics.Arcade.Group,
+    difficultySettings: DifficultySettings,
+    options: { mode: GameMode; rng?: SeededRandom }
   ) {
     this.scene = scene;
     this.platforms = platforms;
+    this.movingPlatforms = movingPlatforms;
     this.ladders = ladders;
     this.portals = portals;
     this.heartPickups = heartPickups;
     this.coins = coins;
+    this.powerUps = powerUps;
     this.difficultySettings = difficultySettings;
+    this.mode = options.mode;
+    this.rng = options.rng ?? new SeededRandom((Date.now() % 2147483647) + 1);
+  }
+
+  private random(): number {
+    return this.rng.next();
+  }
+
+  private randomInt(min: number, max: number): number {
+    return this.rng.int(min, max);
+  }
+
+  private randomWeighted<T>(items: T[], weights: number[]): T {
+    return this.rng.weighted(items, weights);
   }
 
   generateInitialLevel(): void {
@@ -94,11 +134,17 @@ export class LevelGenerator {
 
   private createStartingArea(): void {
     const groundY = GAME_HEIGHT - TILE_SIZE / 2;
-    for (let x = 0; x < GAME_WIDTH; x += TILE_SIZE) {
-      this.addPlatform(x + TILE_SIZE / 2, groundY, 1);
-    }
+    const ground = this.platforms.create(
+      GAME_WIDTH / 2,
+      groundY,
+      'plat_ground'
+    ) as Phaser.Physics.Arcade.Sprite;
+    ground.setDisplaySize(GAME_WIDTH, TILE_SIZE);
+    ground.refreshBody();
+    ground.setData('kind', 'ground');
+    ground.setData('width', Math.ceil(GAME_WIDTH / TILE_SIZE));
 
-    const firstY = GAME_HEIGHT - TILE_SIZE * 3;
+    const firstY = GAME_HEIGHT - 116;
     const firstPlatform = this.addPlatform(GAME_WIDTH / 2, firstY, 5);
 
     this.generatedHeight = GAME_HEIGHT - firstPlatform.y;
@@ -110,9 +156,12 @@ export class LevelGenerator {
 
   generateNextSection(): void {
     const candidate = this.findNextPathPlatform();
+    const pathKind = candidate ? this.choosePathKind(candidate.y, candidate.width) : 'normal';
     const placedPath = candidate
-      ? this.addPlatform(candidate.x, candidate.y, candidate.width)
+      ? this.addPlatform(candidate.x, candidate.y, candidate.width, pathKind)
       : this.forcePlacePathPlatform();
+    this.lastPathKind = pathKind;
+    this.sectionsSincePowerUp += 1;
 
     this.pathPlatforms.push(placedPath);
     if (this.pathPlatforms.length > MAX_PATH_HISTORY) {
@@ -124,7 +173,7 @@ export class LevelGenerator {
     this.lastPlatformWidth = placedPath.width;
     this.generatedHeight = Math.max(this.generatedHeight, GAME_HEIGHT - placedPath.y);
 
-    if (Math.random() < this.difficultySettings.heartSpawnChance) {
+    if (this.random() < this.difficultySettings.heartSpawnChance) {
       this.createHeartPickup(placedPath.x, placedPath.y - TILE_SIZE * 1.5);
     }
 
@@ -132,8 +181,9 @@ export class LevelGenerator {
     this.trySpawnLadder(placedPath);
     this.trySpawnCoin(placedPath);
     this.trySpawnPortal(placedPath);
+    this.trySpawnPowerUp(placedPath);
 
-    if (Math.random() < PATTERN_CHANCE) {
+    if (this.random() < PATTERN_CHANCE) {
       this.tryPlacePattern();
     }
   }
@@ -193,7 +243,7 @@ export class LevelGenerator {
 
     const challenge = this.getDifficultyFactor();
     const maxExtras = Math.max(0, Math.round(lerp(1, 0, challenge)));
-    const extraCount = randomInt(0, maxExtras);
+    const extraCount = this.randomInt(0, maxExtras);
 
     for (let i = 0; i < extraCount; i++) {
       // Recheck density after each platform
@@ -217,18 +267,20 @@ export class LevelGenerator {
 
   private tryPlaceDecorPlatform(anchor: PlacedPlatform): void {
     for (let attempt = 0; attempt < MAX_DECOR_ATTEMPTS; attempt++) {
-      const width = randomInt(2, Math.max(2, this.getPlatformWidth() - 1));
-      // Increased vertical spacing: 3-5 tiles instead of 1-3
-      const verticalSteps = randomInt(3, 5);
+      let width = this.randomInt(2, Math.max(2, this.getPlatformWidth() - 1));
+      const verticalSteps = this.randomInt(3, 5);
       const y = anchor.y - verticalSteps * TILE_SIZE;
+      const kind = this.chooseDecorKind(y);
+      if (kind === 'moving') {
+        width = this.randomInt(3, 4);
+      } else if (kind !== 'normal' && width > 4) {
+        continue;
+      }
 
       // Increased horizontal spacing: 4-8 tiles instead of 2-6
-      const horizontalSteps = randomInt(4, 8);
-      const direction = Math.random() > 0.5 ? 1 : -1;
-      const x = this.clampPlatformX(
-        anchor.x + horizontalSteps * TILE_SIZE * direction,
-        width
-      );
+      const horizontalSteps = this.randomInt(4, 8);
+      const direction = this.random() > 0.5 ? 1 : -1;
+      const x = this.clampPlatformX(anchor.x + horizontalSteps * TILE_SIZE * direction, width);
 
       const candidate = this.buildPlatformData(x, y, width);
 
@@ -241,7 +293,7 @@ export class LevelGenerator {
         continue;
       }
 
-      this.addPlatform(candidate.x, candidate.y, candidate.width);
+      this.addPlatform(candidate.x, candidate.y, candidate.width, kind);
       return;
     }
   }
@@ -283,21 +335,21 @@ export class LevelGenerator {
     const minStepInt = Math.round(Math.min(minStep, maxStep));
     const maxStepInt = Math.round(Math.max(minStep, maxStep));
 
-    return randomInt(minStepInt, Math.max(minStepInt, maxStepInt));
+    return this.randomInt(minStepInt, Math.max(minStepInt, maxStepInt));
   }
 
   private pickHorizontalOffset(): number {
     const challenge = this.getDifficultyFactor();
     const keepDirChance = lerp(0.75, 0.55, challenge);
-    if (Math.random() > keepDirChance) {
+    if (this.random() > keepDirChance) {
       this.pathDirection *= -1;
     }
 
     const minTiles = Math.round(lerp(1, 2, challenge));
     const maxTiles = Math.round(lerp(3, 5, challenge));
-    const allowVertical = Math.random() < lerp(0.25, 0.05, challenge);
+    const allowVertical = this.random() < lerp(0.25, 0.05, challenge);
 
-    const offsetTiles = allowVertical ? 0 : randomInt(minTiles, maxTiles);
+    const offsetTiles = allowVertical ? 0 : this.randomInt(minTiles, maxTiles);
     return offsetTiles * TILE_SIZE * this.pathDirection;
   }
 
@@ -447,12 +499,12 @@ export class LevelGenerator {
     const hardRatio = weights.hard / (weights.easy + weights.medium + weights.hard + 0.001);
 
     if (hardRatio > 0.4) {
-      return randomInt(2, 3);
+      return this.randomInt(2, 3);
     } else if (hardRatio > 0.2) {
-      return randomInt(3, 4);
+      return this.randomInt(3, 4);
     }
 
-    return randomInt(4, 6);
+    return this.randomInt(4, 6);
   }
 
   private clampPlatformX(x: number, width: number): number {
@@ -472,11 +524,78 @@ export class LevelGenerator {
     };
   }
 
-  private addPlatform(x: number, y: number, width: number): PlacedPlatform {
+  private floorForY(y: number): number {
+    const startY = GAME_HEIGHT - 100;
+    return Math.max(1, Math.floor((startY - y) / FLOOR_HEIGHT) + 1);
+  }
+
+  private choosePathKind(y: number, width: number): PlatformKind {
+    const floor = this.floorForY(y);
+    if (width < 2 || width > 4) {
+      return 'normal';
+    }
+    if (floor >= 4 && this.lastPathKind !== 'crumbling' && this.random() < 0.13) {
+      return 'crumbling';
+    }
+    if (floor >= 3 && this.random() < 0.09) {
+      return 'bouncy';
+    }
+    return 'normal';
+  }
+
+  private chooseDecorKind(y: number): PlatformKind {
+    const floor = this.floorForY(y);
+    const roll = this.random();
+    if (floor >= 6 && roll < 0.12) {
+      return 'moving';
+    }
+    if (floor >= 4 && roll < 0.25) {
+      return 'crumbling';
+    }
+    if (floor >= 3 && roll < 0.34) {
+      return 'bouncy';
+    }
+    return 'normal';
+  }
+
+  private platformTexture(y: number, width: number, kind: PlatformKind): string {
+    const clampedWidth = clamp(Math.round(width), 1, 6);
+    if (kind === 'normal') {
+      return `plat_${getBiomeForFloor(this.floorForY(y)).id}_w${clampedWidth}`;
+    }
+    return `plat_${kind === 'crumbling' ? 'crumble' : kind}_w${clamp(Math.round(width), 2, 4)}`;
+  }
+
+  private setOneWayCollision(
+    body: Phaser.Physics.Arcade.Body | Phaser.Physics.Arcade.StaticBody
+  ): void {
+    body.checkCollision.up = true;
+    body.checkCollision.down = false;
+    body.checkCollision.left = false;
+    body.checkCollision.right = false;
+  }
+
+  private addPlatform(
+    x: number,
+    y: number,
+    width: number,
+    kind: PlatformKind = 'normal'
+  ): PlacedPlatform {
+    if (kind === 'moving') {
+      return this.addMovingPlatform(x, y, Math.max(3, Math.min(4, width)));
+    }
+
     const widthPx = width * TILE_SIZE;
-    const platform = this.platforms.create(x, y, 'platform') as Phaser.Physics.Arcade.Sprite;
+    const texture = this.platformTexture(y, width, kind);
+    const platform = this.platforms.create(x, y, texture) as Phaser.Physics.Arcade.Sprite;
     platform.setDisplaySize(widthPx, TILE_SIZE);
     platform.refreshBody();
+    platform.setData('kind', kind);
+    platform.setData('width', width);
+    platform.setData('crumbling', false);
+
+    const body = platform.body as Phaser.Physics.Arcade.StaticBody;
+    this.setOneWayCollision(body);
 
     const data = {
       x,
@@ -487,11 +606,47 @@ export class LevelGenerator {
     };
 
     this.recentPlatforms.push(data);
-
     if (this.recentPlatforms.length > MAX_PLATFORM_HISTORY) {
       this.recentPlatforms.shift();
     }
+    return data;
+  }
 
+  private addMovingPlatform(x: number, y: number, width: number): PlacedPlatform {
+    const widthPx = width * TILE_SIZE;
+    const texture = this.platformTexture(y, width, 'moving');
+    const platform = this.movingPlatforms.create(x, y, texture) as Phaser.Physics.Arcade.Sprite;
+    platform.setDisplaySize(widthPx, TILE_SIZE);
+    platform.setData('kind', 'moving');
+    platform.setData('width', width);
+
+    const body = platform.body as Phaser.Physics.Arcade.Body;
+    body.setAllowGravity(false);
+    body.setImmovable(true);
+    body.setSize(widthPx, TILE_SIZE);
+    this.setOneWayCollision(body);
+
+    const margin = WALL_THICKNESS + widthPx / 2 + 8;
+    const range = TILE_SIZE * this.randomInt(2, 4);
+    const minX = clamp(x - range, margin, GAME_WIDTH - margin);
+    const maxX = clamp(x + range, margin, GAME_WIDTH - margin);
+    platform.setData('moveSpeed', this.randomInt(45, 76));
+    platform.setData('minX', minX);
+    platform.setData('maxX', Math.max(minX + 8, maxX));
+    platform.setData('direction', this.random() > 0.5 ? 1 : -1);
+    platform.setData('prevX', x);
+
+    const data = {
+      x,
+      y,
+      width,
+      left: x - widthPx / 2,
+      right: x + widthPx / 2,
+    };
+    this.recentPlatforms.push(data);
+    if (this.recentPlatforms.length > MAX_PLATFORM_HISTORY) {
+      this.recentPlatforms.shift();
+    }
     return data;
   }
 
@@ -499,14 +654,14 @@ export class LevelGenerator {
     const weights = this.difficultySettings.patternWeights;
     const categories = ['easy', 'medium', 'hard', 'special'] as const;
     const categoryWeights = categories.map((c) => weights[c]);
-    const selectedCategory = weightedRandom([...categories], categoryWeights);
+    const selectedCategory = this.randomWeighted([...categories], categoryWeights);
 
     const patternsInCategory = allPatterns.filter((p) => p.difficulty === selectedCategory);
     if (patternsInCategory.length === 0) {
       return null;
     }
 
-    return patternsInCategory[randomInt(0, patternsInCategory.length - 1)];
+    return patternsInCategory[this.randomInt(0, patternsInCategory.length - 1)];
   }
 
   private tryPlacePattern(): void {
@@ -583,7 +738,11 @@ export class LevelGenerator {
     }
     const centerY = y - ladderHeightPx / 2;
 
-    const ladder = this.ladders.create(adjustedX, centerY, 'ladder') as Phaser.Physics.Arcade.Sprite;
+    const ladder = this.ladders.create(
+      adjustedX,
+      centerY,
+      'ladder'
+    ) as Phaser.Physics.Arcade.Sprite;
     ladder.setDisplaySize(TILE_SIZE, ladderHeightPx);
     ladder.refreshBody();
 
@@ -594,16 +753,31 @@ export class LevelGenerator {
 
   private createPortal(x: number, y: number): void {
     const targetY = y - FLOOR_HEIGHT * 3;
-    const portal = this.portals.create(x, y, 'portal') as Phaser.Physics.Arcade.Sprite;
-    portal.setData('targetX', x);
-    portal.setData('targetY', targetY);
+    let targetX = this.clampPlatformX(x, 3);
+    const offsets = [0, TILE_SIZE * 2, -TILE_SIZE * 2, TILE_SIZE * 4, -TILE_SIZE * 4];
+    for (const offset of offsets) {
+      const candidateX = this.clampPlatformX(x + offset, 3);
+      const candidate = this.buildPlatformData(candidateX, targetY, 3);
+      if (!this.overlapsExisting(candidate)) {
+        targetX = candidateX;
+        break;
+      }
+    }
+
+    this.addPlatform(targetX, targetY, 3, 'normal');
+    const portal = this.portals.create(x, y, 'portal_in') as Phaser.Physics.Arcade.Sprite;
+    portal.setData('targetX', targetX);
+    portal.setData('targetY', targetY - TILE_SIZE);
 
     const body = portal.body as Phaser.Physics.Arcade.Body;
     body.setAllowGravity(false);
     body.setImmovable(true);
 
+    const out = this.scene.add.image(targetX, targetY - 58, 'portal_out');
+    out.setDepth(40);
+    portal.setData('outVisual', out);
     this.scene.tweens.add({
-      targets: portal,
+      targets: [portal, out],
       scaleX: { from: 0.9, to: 1.1 },
       scaleY: { from: 1.1, to: 0.9 },
       duration: 1500,
@@ -631,10 +805,11 @@ export class LevelGenerator {
   }
 
   private createCoin(x: number, y: number): void {
-    const coin = this.coins.create(x, y, 'coin') as Phaser.Physics.Arcade.Sprite;
+    const coin = this.coins.create(x, y, 'coin_0') as Phaser.Physics.Arcade.Sprite;
     const body = coin.body as Phaser.Physics.Arcade.Body;
     body.setAllowGravity(false);
     body.setImmovable(true);
+    coin.play('coin_spin');
 
     this.scene.tweens.add({
       targets: coin,
@@ -649,11 +824,11 @@ export class LevelGenerator {
   private trySpawnLadder(anchor: PlacedPlatform): void {
     const challenge = this.getDifficultyFactor();
     const ladderChance = lerp(BASE_LADDER_CHANCE, MIN_LADDER_CHANCE, challenge);
-    if (Math.random() > ladderChance) {
+    if (this.random() > ladderChance) {
       return;
     }
 
-    const height = randomInt(2, 4);
+    const height = this.randomInt(2, 4);
     const bottomY = anchor.y - TILE_SIZE / 2;
     const ladderHeightPx = height * TILE_SIZE;
     const topY = bottomY - ladderHeightPx;
@@ -675,7 +850,7 @@ export class LevelGenerator {
   }
 
   private trySpawnCoin(anchor: PlacedPlatform): void {
-    if (Math.random() > COIN_CHANCE) {
+    if (this.random() > COIN_CHANCE) {
       return;
     }
 
@@ -686,13 +861,40 @@ export class LevelGenerator {
       const x = this.clampPlatformX(anchor.x + offset, 1);
       if (this.isCoinClear(x, y)) {
         this.createCoin(x, y);
+        if (this.random() < 0.3) {
+          this.createCoin(this.clampPlatformX(x - TILE_SIZE, 1), y + 10);
+          this.createCoin(this.clampPlatformX(x + TILE_SIZE, 1), y + 10);
+        }
         return;
       }
     }
   }
 
+  private trySpawnPowerUp(anchor: PlacedPlatform): void {
+    if (this.sectionsSincePowerUp < 4 || this.random() > 0.06) {
+      return;
+    }
+    this.sectionsSincePowerUp = 0;
+    const kind = this.randomWeighted<PowerUpKind>(['shield', 'magnet', 'freeze'], [1, 1, 1]);
+    const x = this.clampPlatformX(anchor.x + this.randomInt(-2, 2) * TILE_SIZE, 1);
+    const y = anchor.y - TILE_SIZE * 2.1;
+    const powerUp = this.powerUps.create(x, y, `powerup_${kind}`) as Phaser.Physics.Arcade.Sprite;
+    powerUp.setData('kind', kind);
+    const body = powerUp.body as Phaser.Physics.Arcade.Body;
+    body.setAllowGravity(false);
+    body.setImmovable(true);
+    this.scene.tweens.add({
+      targets: powerUp,
+      y: y - 7,
+      duration: 950,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut',
+    });
+  }
+
   private trySpawnPortal(anchor: PlacedPlatform): void {
-    if (Math.random() > PORTAL_CHANCE) {
+    if (this.random() > PORTAL_CHANCE) {
       return;
     }
 
@@ -719,7 +921,15 @@ export class LevelGenerator {
   }
 
   private findClearLadderX(x: number, topY: number, bottomY: number): number | null {
-    const offsets = [0, TILE_SIZE, -TILE_SIZE, TILE_SIZE * 2, -TILE_SIZE * 2, TILE_SIZE * 3, -TILE_SIZE * 3];
+    const offsets = [
+      0,
+      TILE_SIZE,
+      -TILE_SIZE,
+      TILE_SIZE * 2,
+      -TILE_SIZE * 2,
+      TILE_SIZE * 3,
+      -TILE_SIZE * 3,
+    ];
     for (const offset of offsets) {
       const candidateX = this.clampPlatformX(x + offset, 1);
       if (this.isLadderClear(candidateX, topY, bottomY)) {
@@ -765,7 +975,7 @@ export class LevelGenerator {
   }
 
   private cleanup(cameraY: number): void {
-    const cleanupThreshold = cameraY + GAME_HEIGHT * 2;
+    const cleanupThreshold = cameraY + GAME_HEIGHT * (this.mode === 'ENDLESS' ? 1.6 : 2);
 
     this.recentPlatforms = this.recentPlatforms.filter((p) => p.y <= cleanupThreshold);
     this.pathPlatforms = this.pathPlatforms.filter((p) => p.y <= cleanupThreshold);
@@ -777,9 +987,21 @@ export class LevelGenerator {
     };
 
     this.platforms.getChildren().forEach((p) => destroyIfBelow(p as Phaser.Physics.Arcade.Sprite));
+    this.movingPlatforms
+      .getChildren()
+      .forEach((p) => destroyIfBelow(p as Phaser.Physics.Arcade.Sprite));
     this.ladders.getChildren().forEach((l) => destroyIfBelow(l as Phaser.Physics.Arcade.Sprite));
-    this.portals.getChildren().forEach((p) => destroyIfBelow(p as Phaser.Physics.Arcade.Sprite));
-    this.heartPickups.getChildren().forEach((h) => destroyIfBelow(h as Phaser.Physics.Arcade.Sprite));
+    this.portals.getChildren().forEach((p) => {
+      const portal = p as Phaser.Physics.Arcade.Sprite;
+      if (portal.y > cleanupThreshold) {
+        (portal.getData('outVisual') as Phaser.GameObjects.Image | undefined)?.destroy();
+        portal.destroy();
+      }
+    });
+    this.heartPickups
+      .getChildren()
+      .forEach((h) => destroyIfBelow(h as Phaser.Physics.Arcade.Sprite));
     this.coins.getChildren().forEach((c) => destroyIfBelow(c as Phaser.Physics.Arcade.Sprite));
+    this.powerUps.getChildren().forEach((c) => destroyIfBelow(c as Phaser.Physics.Arcade.Sprite));
   }
 }

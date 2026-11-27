@@ -14,11 +14,11 @@ export interface Point {
 }
 
 export interface Platform {
-  x: number;      // center x
-  y: number;      // center y (top of platform)
-  width: number;  // in tiles
-  left: number;   // left edge
-  right: number;  // right edge
+  x: number; // center x
+  y: number; // center y (top of platform)
+  width: number; // in tiles
+  left: number; // left edge
+  right: number; // right edge
 }
 
 export interface JumpArc {
@@ -65,18 +65,14 @@ export function calculateJumpArc(
 
   // Calculate trajectory
   const horizontalDistance = Math.abs(dx);
-  const direction = dx > 0 ? 1 : -1;
-
-  // Time to cover horizontal distance
-  const totalTime = horizontalDistance / MOVE_SPEED;
-
   // Calculate peak height needed
   // For going up: need enough height to clear the destination
   // For going down: just a normal arc
 
-  const peakY = dy > 0
-    ? fromY - (dy + TILE_SIZE) // need to go above destination
-    : fromY - MAX_JUMP_HEIGHT_THEORETICAL * 0.6; // normal jump peak
+  const peakY =
+    dy > 0
+      ? fromY - (dy + TILE_SIZE) // need to go above destination
+      : fromY - MAX_JUMP_HEIGHT_THEORETICAL * 0.6; // normal jump peak
 
   // Generate arc points for collision detection
   const points: Point[] = [];
@@ -112,7 +108,7 @@ export function calculateJumpArc(
     endX: toX,
     endY: toY,
     peakY,
-    points
+    points,
   };
 }
 
@@ -169,9 +165,7 @@ export function jumpArcBlockedBy(
   for (const point of arc.points) {
     for (const platform of platforms) {
       // Skip the platforms we're jumping from/to
-      if (ignorePlatform &&
-          platform.x === ignorePlatform.x &&
-          platform.y === ignorePlatform.y) {
+      if (ignorePlatform && platform.x === ignorePlatform.x && platform.y === ignorePlatform.y) {
         continue;
       }
 
@@ -239,7 +233,7 @@ export function canReachPlatform(
   // Try all offsets, couldn't find a clear path
   return {
     reachable: false,
-    blockedBy: undefined
+    blockedBy: undefined,
   };
 }
 
@@ -251,7 +245,7 @@ export function findReachablePlatforms(
   candidates: Platform[],
   allPlatforms: Platform[]
 ): Platform[] {
-  return candidates.filter(to => {
+  return candidates.filter((to) => {
     if (to === from) return false;
     return canReachPlatform(from, to, allPlatforms).reachable;
   });
@@ -274,7 +268,7 @@ export function validateLevelPath(
   const sorted = [...platforms].sort((a, b) => b.y - a.y);
 
   // Find starting platforms (closest to startY)
-  const startPlatforms = sorted.filter(p => Math.abs(p.y - startY) < TILE_SIZE * 3);
+  const startPlatforms = sorted.filter((p) => Math.abs(p.y - startY) < TILE_SIZE * 3);
   if (startPlatforms.length === 0) {
     return { valid: false, unreachablePlatforms: platforms };
   }
@@ -302,14 +296,14 @@ export function validateLevelPath(
   }
 
   // Find unreachable platforms
-  const unreachablePlatforms = platforms.filter(p => !reachable.has(p));
+  const unreachablePlatforms = platforms.filter((p) => !reachable.has(p));
 
   // Check if we can reach the end
-  const endReached = sorted.some(p => reachable.has(p) && p.y <= endY + TILE_SIZE * 3);
+  const endReached = sorted.some((p) => reachable.has(p) && p.y <= endY + TILE_SIZE * 3);
 
   return {
     valid: endReached,
-    unreachablePlatforms
+    unreachablePlatforms,
   };
 }
 
@@ -319,11 +313,9 @@ export function validateLevelPath(
 export function findNonBlockingPosition(
   newPlatform: { x: number; y: number; width: number },
   existingPlatforms: Platform[],
-  fromPlatform: Platform
+  _fromPlatform: Platform
 ): { x: number; y: number } | null {
   const platformWidthPx = newPlatform.width * TILE_SIZE;
-  const minGap = TILE_SIZE * 2;
-
   // Try different X positions
   const attempts = [
     newPlatform.x,
@@ -340,7 +332,7 @@ export function findNonBlockingPosition(
       y: newPlatform.y,
       width: newPlatform.width,
       left: tryX - platformWidthPx / 2,
-      right: tryX + platformWidthPx / 2
+      right: tryX + platformWidthPx / 2,
     };
 
     // Check if any jump arc from below is blocked
