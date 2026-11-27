@@ -1,4 +1,4 @@
-import { PowerUpKind } from '../types';
+import { ArmorTier, PowerUpKind } from '../types';
 import { getAudioPrefs, setAudioPrefs } from '../utils';
 
 interface MusicNote {
@@ -204,6 +204,44 @@ export class SoundEngine {
   playBuy(): void {
     this.playCoin(5);
     this.tone(880, 0.18, 'sine', 0.08, 0.09, 1174);
+  }
+
+  playSwordSwing(): void {
+    this.noise(0.09, 0.09, 2400);
+    this.tone(760, 0.07, 'sawtooth', 0.055, 0, 260);
+  }
+
+  playZombieStomp(): void {
+    this.tone(210, 0.12, 'square', 0.13, 0, 92);
+    this.tone(92, 0.08, 'triangle', 0.1, 0.04, 58);
+    this.noise(0.09, 0.1, 650, 0.015);
+  }
+
+  playZombieDefeat(): void {
+    this.tone(330, 0.09, 'square', 0.1, 0, 620);
+    this.tone(620, 0.13, 'square', 0.08, 0.07, 180);
+    this.noise(0.14, 0.09, 1500, 0.02);
+  }
+
+  playArmorHit(tier: ArmorTier): void {
+    if (tier === 'paper') {
+      this.noise(0.08, 0.11, 3200);
+      this.tone(520, 0.05, 'triangle', 0.04, 0, 390);
+    } else if (tier === 'copper' || tier === 'iron') {
+      this.tone(
+        tier === 'copper' ? 420 : 520,
+        0.12,
+        'square',
+        0.1,
+        0,
+        tier === 'copper' ? 260 : 340
+      );
+      this.noise(0.08, 0.07, 2100);
+    } else {
+      this.tone(880, 0.15, 'sine', 0.1, 0, 1320);
+      this.tone(1320, 0.12, 'sine', 0.065, 0.04, 1760);
+      this.noise(0.05, 0.035, 4200);
+    }
   }
 
   startMusic(): void {

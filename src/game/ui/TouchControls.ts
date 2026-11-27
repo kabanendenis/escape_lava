@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH } from '../config';
+import { UI_TEXT_RESOLUTION } from './uiHelpers';
 
 interface TouchInput {
   left: boolean;
@@ -7,6 +8,7 @@ interface TouchInput {
   jump: boolean;
   up: boolean;
   down: boolean;
+  attack: boolean;
 }
 
 interface NeonButton {
@@ -23,11 +25,12 @@ export class TouchControls extends Phaser.GameObjects.Container {
     jump: false,
     up: false,
     down: false,
+    attack: false,
   };
   private buttons: NeonButton[] = [];
   private isTouchDevice: boolean;
 
-  constructor(scene: Phaser.Scene) {
+  constructor(scene: Phaser.Scene, hasWeapon = false) {
     super(scene, 0, 0);
     this.isTouchDevice = scene.sys.game.device.input.touch || navigator.maxTouchPoints > 0;
     scene.add.existing(this);
@@ -35,6 +38,7 @@ export class TouchControls extends Phaser.GameObjects.Container {
     this.createButton(70, GAME_HEIGHT - 74, '◀', 'left');
     this.createButton(170, GAME_HEIGHT - 74, '▶', 'right');
     this.createButton(GAME_WIDTH - 82, GAME_HEIGHT - 82, '▲', 'jump');
+    if (hasWeapon) this.createButton(GAME_WIDTH - 170, GAME_HEIGHT - 82, '⚔', 'attack');
     this.setVisible(this.isTouchDevice);
   }
 
@@ -45,6 +49,7 @@ export class TouchControls extends Phaser.GameObjects.Container {
     const text = this.scene.add
       .text(0, -1, label, {
         fontFamily: 'Rubik, Arial, sans-serif',
+        resolution: UI_TEXT_RESOLUTION,
         fontSize: '31px',
         color: '#e0f2fe',
         stroke: '#06111f',

@@ -8,7 +8,7 @@ import {
 } from '../types';
 
 const STORAGE_KEY = 'escape_lava_data';
-const CURRENT_VERSION = 2;
+const CURRENT_VERSION = 3;
 
 function getDefaultData(): HighScores {
   return {
@@ -25,6 +25,11 @@ function getDefaultData(): HighScores {
     ghosts: {},
     tutorialShown: false,
     playerName: '',
+    unlockedArmors: ['none'],
+    selectedArmor: 'none',
+    unlockedWeapons: ['none'],
+    selectedWeapon: 'none',
+    customLevels: [],
   };
 }
 
@@ -49,6 +54,11 @@ function normalizeData(data: Partial<HighScores>): HighScores {
     ghosts: data.ghosts ?? defaults.ghosts,
     tutorialShown: data.tutorialShown ?? defaults.tutorialShown,
     playerName: data.playerName ?? defaults.playerName,
+    unlockedArmors: data.unlockedArmors?.length ? data.unlockedArmors : defaults.unlockedArmors,
+    selectedArmor: data.selectedArmor ?? defaults.selectedArmor,
+    unlockedWeapons: data.unlockedWeapons?.length ? data.unlockedWeapons : defaults.unlockedWeapons,
+    selectedWeapon: data.selectedWeapon ?? defaults.selectedWeapon,
+    customLevels: data.customLevels ?? defaults.customLevels,
   };
 }
 
@@ -60,12 +70,8 @@ export function loadGameData(): HighScores {
     }
 
     const parsed = JSON.parse(data) as Partial<HighScores>;
-    if (parsed.version === 1) {
-      return normalizeData({
-        scores: parsed.scores,
-        tutorialShown: parsed.tutorialShown,
-        playerName: parsed.playerName,
-      });
+    if (parsed.version === 1 || parsed.version === 2) {
+      return normalizeData(parsed);
     }
     if (parsed.version !== CURRENT_VERSION) {
       return getDefaultData();
@@ -249,4 +255,50 @@ export function formatTime(ms: number, includeTenths = false): string {
   }
   const tenths = Math.floor((ms % 1000) / 100);
   return `${base}.${tenths}`;
+}
+
+export function getUnlockedArmors() {
+  return loadGameData().unlockedArmors;
+}
+export function unlockArmor(id: HighScores['selectedArmor']): void {
+  const d = loadGameData();
+  if (!d.unlockedArmors.includes(id)) d.unlockedArmors.push(id);
+  saveGameData(d);
+}
+export function getSelectedArmor() {
+  return loadGameData().selectedArmor;
+}
+export function setSelectedArmor(id: HighScores['selectedArmor']): void {
+  const d = loadGameData();
+  d.selectedArmor = id;
+  saveGameData(d);
+}
+export function getUnlockedWeapons() {
+  return loadGameData().unlockedWeapons;
+}
+export function unlockWeapon(id: HighScores['selectedWeapon']): void {
+  const d = loadGameData();
+  if (!d.unlockedWeapons.includes(id)) d.unlockedWeapons.push(id);
+  saveGameData(d);
+}
+export function getSelectedWeapon() {
+  return loadGameData().selectedWeapon;
+}
+export function setSelectedWeapon(id: HighScores['selectedWeapon']): void {
+  const d = loadGameData();
+  d.selectedWeapon = id;
+  saveGameData(d);
+}
+export function getCustomLevels() {
+  return loadGameData().customLevels;
+}
+export function saveCustomLevel(level: HighScores['customLevels'][number]): void {
+  const d = loadGameData();
+  d.customLevels = [...d.customLevels.filter((x) => x.id !== level.id), level];
+  saveGameData(d);
+}
+export function deleteCustomLevel(id: string): void {
+  const d = loadGameData();
+  d.customLevels = d.customLevels.filter((x) => x.id !== id);
+  saveGameData(d);
 }

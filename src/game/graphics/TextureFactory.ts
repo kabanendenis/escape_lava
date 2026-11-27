@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { BIOMES, GAME_WIDTH, SKINS } from '../config';
+import { ARMORS, BIOMES, GAME_HEIGHT, GAME_WIDTH, SKINS, WEAPONS } from '../config';
 import { BiomeDefinition, SkinDefinition } from '../types';
 
 type SkinPose = 'idle' | 'run' | 'jump' | 'fall' | 'flip' | 'wall' | 'climb';
@@ -1208,11 +1208,246 @@ function generateLegacyTextures(scene: Phaser.Scene): void {
   );
 }
 
+function drawZombieFrame(frame: number): HTMLCanvasElement {
+  return makeCanvas(36, 48, (ctx) => {
+    const step = frame % 2 === 0 ? 1 : -1;
+    ctx.imageSmoothingEnabled = false;
+    const outline = '#101827',
+      skin = '#3fae52',
+      skinDark = '#23773a',
+      shirt = '#1f9ea8',
+      pants = '#273c8f';
+    ctx.fillStyle = outline;
+    ctx.fillRect(7, 2, 22, 20);
+    ctx.fillStyle = skin;
+    ctx.fillRect(8, 3, 20, 18);
+    ctx.fillStyle = skinDark;
+    ctx.fillRect(8, 16, 20, 5);
+    ctx.fillStyle = '#07111f';
+    ctx.fillRect(13, 9, 4, 4);
+    ctx.fillRect(22, 9, 4, 4);
+    ctx.fillStyle = '#14532d';
+    ctx.fillRect(17, 15, 6, 2);
+    ctx.fillStyle = outline;
+    ctx.fillRect(9, 22, 18, 14);
+    ctx.fillStyle = shirt;
+    ctx.fillRect(10, 23, 16, 12);
+    ctx.fillStyle = '#67e8f9';
+    ctx.fillRect(11, 24, 14, 2);
+    ctx.fillStyle = outline;
+    ctx.fillRect(2, 24, 8, 5);
+    ctx.fillRect(26, 24, 8, 5);
+    ctx.fillStyle = skin;
+    ctx.fillRect(1, 25, 8, 3);
+    ctx.fillRect(27, 25, 8, 3);
+    ctx.fillStyle = pants;
+    ctx.fillRect(11, 36, 6, 9);
+    ctx.fillRect(20, 36, 6, 9);
+    ctx.fillStyle = outline;
+    ctx.fillRect(10 + step, 44, 8, 3);
+    ctx.fillRect(19 - step, 44, 8, 3);
+  });
+}
+
+function drawArmorIcon(colorHex: string, trimColor: string): HTMLCanvasElement {
+  return makeCanvas(40, 40, (ctx) => {
+    ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = 'rgba(2,6,23,0.55)';
+    ctx.fillRect(4, 3, 32, 34);
+    ctx.fillStyle = trimColor;
+    ctx.fillRect(11, 4, 18, 9);
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(13, 7, 14, 4);
+    ctx.fillStyle = colorHex;
+    ctx.fillRect(12, 5, 16, 7);
+    ctx.fillRect(9, 16, 22, 17);
+    ctx.fillRect(5, 17, 5, 12);
+    ctx.fillRect(30, 17, 5, 12);
+    ctx.fillStyle = trimColor;
+    ctx.fillRect(10, 17, 20, 3);
+    ctx.fillRect(18, 20, 4, 12);
+    ctx.fillStyle = 'rgba(255,255,255,0.42)';
+    ctx.fillRect(11, 18, 3, 12);
+  });
+}
+
+function drawArmorHelmet(colorHex: string, trimColor: string): HTMLCanvasElement {
+  return makeCanvas(26, 14, (ctx) => {
+    ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(2, 2, 22, 11);
+    ctx.fillStyle = colorHex;
+    ctx.fillRect(3, 1, 20, 8);
+    ctx.fillRect(5, 8, 16, 4);
+    ctx.fillStyle = trimColor;
+    ctx.fillRect(4, 2, 18, 2);
+    ctx.fillRect(12, 5, 2, 7);
+  });
+}
+
+function drawSword(colorHex: string): HTMLCanvasElement {
+  return makeCanvas(36, 36, (ctx) => {
+    ctx.imageSmoothingEnabled = false;
+    ctx.translate(18, 18);
+    ctx.rotate(-Math.PI / 4);
+    ctx.shadowColor = colorHex;
+    ctx.shadowBlur = 5;
+    ctx.fillStyle = '#111827';
+    ctx.fillRect(-4, -15, 8, 23);
+    ctx.fillStyle = colorHex;
+    ctx.fillRect(-2, -15, 4, 21);
+    ctx.fillStyle = 'rgba(255,255,255,0.65)';
+    ctx.fillRect(0, -14, 1, 18);
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(-8, 5, 16, 4);
+    ctx.fillStyle = '#451a03';
+    ctx.fillRect(-2, 8, 4, 10);
+    ctx.fillStyle = '#fbbf24';
+    ctx.fillRect(-3, 16, 6, 3);
+  });
+}
+
+function generateStageOneTextures(scene: Phaser.Scene): void {
+  const wave = (frozen: boolean) =>
+    makeCanvas(256, 64, (ctx) => {
+      const hot = frozen
+        ? ['#e0f2fe', '#67e8f9', '#0ea5e9', '#075985']
+        : ['#fff7ad', '#ffb703', '#ff5e1a', '#991b1b'];
+      ctx.fillStyle = hot[3];
+      ctx.fillRect(0, 30, 256, 34);
+      for (let layer = 0; layer < 3; layer++) {
+        ctx.beginPath();
+        ctx.moveTo(0, 64);
+        for (let x = 0; x <= 256; x += 4) {
+          const y = 28 + layer * 5 + Math.sin((x / 256) * Math.PI * 2 + layer * 1.7) * (5 - layer);
+          ctx.lineTo(x, y);
+        }
+        ctx.lineTo(256, 64);
+        ctx.closePath();
+        ctx.fillStyle = hot[layer];
+        ctx.globalAlpha = layer === 0 ? 0.96 : 0.72;
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    });
+  addCanvas(scene, 'lava_wave_normal', wave(false));
+  addCanvas(scene, 'lava_wave_frozen', wave(true));
+  const haze = (frozen: boolean) =>
+    makeCanvas(32, 120, (ctx) => {
+      const g = ctx.createLinearGradient(0, 0, 0, 120);
+      g.addColorStop(0, frozen ? 'rgba(125,211,252,0)' : 'rgba(255,82,0,0)');
+      g.addColorStop(0.62, frozen ? 'rgba(125,211,252,0.18)' : 'rgba(255,82,0,0.2)');
+      g.addColorStop(1, frozen ? 'rgba(224,242,254,0.45)' : 'rgba(255,190,80,0.48)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 32, 120);
+    });
+  addCanvas(scene, 'lava_haze_normal', haze(false));
+  addCanvas(scene, 'lava_haze_frozen', haze(true));
+  addCanvas(
+    scene,
+    'danger_vignette',
+    makeCanvas(GAME_WIDTH, GAME_HEIGHT, (ctx) => {
+      const radial = ctx.createRadialGradient(
+        GAME_WIDTH / 2,
+        GAME_HEIGHT * 0.46,
+        120,
+        GAME_WIDTH / 2,
+        GAME_HEIGHT * 0.52,
+        GAME_WIDTH * 0.72
+      );
+      radial.addColorStop(0, 'rgba(255,40,0,0)');
+      radial.addColorStop(0.62, 'rgba(255,40,0,0.08)');
+      radial.addColorStop(1, 'rgba(255,30,0,0.58)');
+      ctx.fillStyle = radial;
+      ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+      const bottom = ctx.createLinearGradient(0, GAME_HEIGHT * 0.52, 0, GAME_HEIGHT);
+      bottom.addColorStop(0, 'rgba(255,40,0,0)');
+      bottom.addColorStop(1, 'rgba(255,70,0,0.62)');
+      ctx.fillStyle = bottom;
+      ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+    })
+  );
+  addCanvas(
+    scene,
+    'fx_ring',
+    makeCanvas(64, 64, (ctx) => {
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 5;
+      ctx.shadowColor = '#ffffff';
+      ctx.shadowBlur = 7;
+      ctx.beginPath();
+      ctx.arc(32, 32, 24, 0, Math.PI * 2);
+      ctx.stroke();
+    })
+  );
+  addCanvas(
+    scene,
+    'fx_shield_ring',
+    makeCanvas(68, 68, (ctx) => {
+      const g = ctx.createRadialGradient(34, 34, 18, 34, 34, 33);
+      g.addColorStop(0, 'rgba(103,232,249,0)');
+      g.addColorStop(0.72, 'rgba(103,232,249,0.16)');
+      g.addColorStop(1, 'rgba(103,232,249,0.78)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 68, 68);
+      ctx.strokeStyle = '#a5f3fc';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(34, 34, 27, 0, Math.PI * 2);
+      ctx.stroke();
+    })
+  );
+  addCanvas(
+    scene,
+    'fx_magnet_ring',
+    makeCanvas(76, 76, (ctx) => {
+      ctx.strokeStyle = '#f0abfc';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([9, 7]);
+      ctx.shadowColor = '#f0abfc';
+      ctx.shadowBlur = 6;
+      ctx.beginPath();
+      ctx.arc(38, 38, 30, 0, Math.PI * 2);
+      ctx.stroke();
+    })
+  );
+
+  addCanvas(scene, 'zombie_walk_0', drawZombieFrame(0));
+  addCanvas(scene, 'zombie_walk_1', drawZombieFrame(1));
+  for (const armor of ARMORS.filter((item) => item.id !== 'none')) {
+    addCanvas(scene, `armor_icon_${armor.id}`, drawArmorIcon(armor.colorHex, armor.trimColor));
+    addCanvas(scene, `armor_helmet_${armor.id}`, drawArmorHelmet(armor.colorHex, armor.trimColor));
+  }
+  for (const weapon of WEAPONS.filter((item) => item.id !== 'none')) {
+    addCanvas(scene, `sword_${weapon.id}`, drawSword(weapon.colorHex));
+  }
+  addCanvas(
+    scene,
+    'sword_slash',
+    makeCanvas(96, 72, (ctx) => {
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 9;
+      ctx.lineCap = 'round';
+      ctx.shadowColor = '#ffffff';
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.arc(48, 48, 34, -1.25, 0.85);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.42)';
+      ctx.lineWidth = 18;
+      ctx.beginPath();
+      ctx.arc(48, 48, 27, -1.12, 0.72);
+      ctx.stroke();
+    })
+  );
+}
 export function generateAllTextures(scene: Phaser.Scene): void {
   generateSkinTextures(scene);
   generatePlatformTextures(scene);
   generatePickupTextures(scene);
   generateEnvironmentTextures(scene);
+  generateStageOneTextures(scene);
   generateLegacyTextures(scene);
 }
 
@@ -1258,6 +1493,8 @@ export function createSkinAnimations(scene: Phaser.Scene): void {
       7
     );
   }
+
+  createAnimation(scene, 'zombie_walk', ['zombie_walk_0', 'zombie_walk_1'], 5);
 
   createAnimation(
     scene,

@@ -17,6 +17,7 @@ import {
   PowerUpKind,
 } from '../types';
 import { clamp, lerp, SeededRandom } from '../utils';
+import { Zombie } from '../entities/Zombie';
 import { allPatterns } from '../../level_patterns';
 import {
   calculateJumpArc,
@@ -72,6 +73,7 @@ export class LevelGenerator {
   private heartPickups: Phaser.Physics.Arcade.Group;
   private coins: Phaser.Physics.Arcade.Group;
   private powerUps: Phaser.Physics.Arcade.Group;
+  private zombies: Phaser.Physics.Arcade.Group;
   private difficultySettings: DifficultySettings;
   private mode: GameMode;
   private rng: SeededRandom;
@@ -95,6 +97,7 @@ export class LevelGenerator {
     heartPickups: Phaser.Physics.Arcade.Group,
     coins: Phaser.Physics.Arcade.Group,
     powerUps: Phaser.Physics.Arcade.Group,
+    zombies: Phaser.Physics.Arcade.Group,
     difficultySettings: DifficultySettings,
     options: { mode: GameMode; rng?: SeededRandom }
   ) {
@@ -106,6 +109,7 @@ export class LevelGenerator {
     this.heartPickups = heartPickups;
     this.coins = coins;
     this.powerUps = powerUps;
+    this.zombies = zombies;
     this.difficultySettings = difficultySettings;
     this.mode = options.mode;
     this.rng = options.rng ?? new SeededRandom((Date.now() % 2147483647) + 1);
@@ -182,6 +186,7 @@ export class LevelGenerator {
     this.trySpawnCoin(placedPath);
     this.trySpawnPortal(placedPath);
     this.trySpawnPowerUp(placedPath);
+    this.trySpawnZombie(placedPath, pathKind);
 
     if (this.random() < PATTERN_CHANCE) {
       this.tryPlacePattern();
@@ -460,6 +465,11 @@ export class LevelGenerator {
     for (let i = 0; i < this.pathPlatforms.length - 1; i++) {
       const from = this.pathPlatforms[i];
       const to = this.pathPlatforms[i + 1];
+      if (
+        Math.min(from.y, to.y) > candidate.y + MAX_PATH_STEP * 1.5 ||
+        Math.max(from.y, to.y) < candidate.y - MAX_PATH_STEP * 1.5
+      )
+        continue;
       let hasClearArc = false;
 
       for (const fromOffset of jumpOffsets) {
@@ -963,12 +973,40 @@ export class LevelGenerator {
     });
   }
 
+  private trySpawnZombie(anchor: PlacedPlatform, kind: PlatformKind): void {
+    if (kind !== 'normal' || anchor.width < 3 || this.floorForY(anchor.y) < 2) return;
+    const cfg = this.difficultySettings.zombie;
+    if (this.random() >= cfg.spawnChance) return;
+    const pick = <T>(items: T[]): T => {
+      const roll = Math.pow(this.random(), 1.35);
+      return items[Math.min(items.length - 1, Math.floor(roll * items.length))];
+    };
+    const armorTier =
+      cfg.allowedArmors.length > 0 && this.random() < cfg.armorChance
+        ? pick(cfg.allowedArmors)
+        : 'none';
+    const weaponTier =
+      cfg.allowedWeapons.length > 0 && this.random() < cfg.weaponChance
+        ? pick(cfg.allowedWeapons)
+        : 'none';
+    const zombie = new Zombie(this.scene, anchor.x, anchor.y - TILE_SIZE / 2 - 21, {
+      patrolMinX: anchor.left + 16,
+      patrolMaxX: anchor.right - 16,
+      speed: cfg.speed,
+      armorTier,
+      weaponTier,
+    });
+    this.zombies.add(zombie);
+  }
+
   update(cameraY: number): void {
     const generateAheadDistance = GAME_HEIGHT * 2;
     const targetHeight = -cameraY + generateAheadDistance;
 
-    while (this.generatedHeight < targetHeight) {
+    let generatedThisFrame = 0;
+    while (this.generatedHeight < targetHeight && generatedThisFrame < 3) {
       this.generateNextSection();
+      generatedThisFrame += 1;
     }
 
     this.cleanup(cameraY);
@@ -1003,5 +1041,6 @@ export class LevelGenerator {
       .forEach((h) => destroyIfBelow(h as Phaser.Physics.Arcade.Sprite));
     this.coins.getChildren().forEach((c) => destroyIfBelow(c as Phaser.Physics.Arcade.Sprite));
     this.powerUps.getChildren().forEach((c) => destroyIfBelow(c as Phaser.Physics.Arcade.Sprite));
+    this.zombies.getChildren().forEach((z) => destroyIfBelow(z as Phaser.Physics.Arcade.Sprite));
   }
 }

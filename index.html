@@ -7,7 +7,7 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
     />
-    <title>Escape Lava 2.0</title>
+    <title>Escape Lava 3.0</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -44,10 +44,7 @@
         display: block;
         touch-action: none;
         border-radius: 10px;
-        box-shadow:
-          0 0 0 1px rgba(255, 112, 67, 0.22),
-          0 0 34px rgba(255, 61, 0, 0.16),
-          0 0 90px rgba(56, 189, 248, 0.08);
+        box-shadow: 0 0 0 1px rgba(255, 138, 42, 0.28);
       }
       #launch-counter {
         position: fixed;
@@ -56,7 +53,7 @@
         z-index: 10;
         padding: 5px 10px;
         border-radius: 999px;
-        background: rgba(8, 10, 20, 0.62);
+        background: rgba(8, 12, 24, 0.86);
         border: 1px solid rgba(255, 255, 255, 0.1);
         color: #cbd5e1;
         font:
@@ -65,7 +62,7 @@
           sans-serif;
         opacity: 0.72;
         user-select: none;
-        backdrop-filter: blur(8px);
+        pointer-events: none;
       }
       #name-modal {
         position: fixed;

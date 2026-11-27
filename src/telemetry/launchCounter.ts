@@ -1,24 +1,9 @@
-﻿const COUNTER_NAMESPACE = 'escape-lava';
-const COUNTER_NAME = 'launches';
-
-type CounterApiResponse = {
-  count?: number;
-  value?: number;
-};
-
 export async function incrementLaunchCount(): Promise<number | null> {
-  const url = `https://api.counterapi.dev/v1/${encodeURIComponent(
-    COUNTER_NAMESPACE,
-  )}/${encodeURIComponent(COUNTER_NAME)}/up`;
-
   try {
-    const response = await fetch(url, { method: 'GET' });
-    if (!response.ok) return null;
-
-    const data = (await response.json()) as CounterApiResponse;
-    if (typeof data.count === 'number') return data.count;
-    if (typeof data.value === 'number') return data.value;
-    return null;
+    const key = 'escape_lava_launch_count';
+    const count = Number(localStorage.getItem(key) ?? 0) + 1;
+    localStorage.setItem(key, String(count));
+    return count;
   } catch {
     return null;
   }

@@ -7,7 +7,12 @@ import {
   LeaderboardEntry,
   submitScore,
 } from '../../telemetry/leaderboard';
-import { promptPlayerNameModal } from '../ui';
+import {
+  createCrispButton,
+  createCrispText,
+  openShareLevelModal,
+  promptPlayerNameModal,
+} from '../ui';
 import {
   formatTime,
   getCoinBank,
@@ -16,6 +21,8 @@ import {
   getEndlessBestFloor,
   getPlayerName,
   setPlayerName,
+  buildShareUrl,
+  encodeCustomLevel,
 } from '../utils';
 
 export class ResultScene extends Phaser.Scene {
@@ -57,13 +64,11 @@ export class ResultScene extends Phaser.Scene {
     color = '#ffffff',
     font = 'Rubik'
   ): Phaser.GameObjects.Text {
-    return this.add.text(x, y, value, {
+    return createCrispText(this, x, y, value, {
       fontFamily: `${font}, Arial, sans-serif`,
       fontSize: `${size}px`,
       color,
       fontStyle: '700',
-      stroke: '#050814',
-      strokeThickness: 3,
     });
   }
 
@@ -130,7 +135,9 @@ export class ResultScene extends Phaser.Scene {
     this.text(
       308,
       126,
-      `${this.modeName()}${this.resultData.mode === 'CLASSIC' ? ' • Классика' : ''}`,
+      this.resultData.mode === 'CUSTOM' && this.resultData.customLevel
+        ? `${this.resultData.customLevel.name} • от ${this.resultData.customLevel.author}`
+        : `${this.modeName()}${this.resultData.mode === 'CLASSIC' ? ' • Классика' : ''}`,
       15,
       '#94a3b8',
       'Russo One'
@@ -145,6 +152,7 @@ export class ResultScene extends Phaser.Scene {
         '#ffd166',
       ],
       ['Макс. комбо', `x${this.resultData.maxCombo ?? 0}`, '#f0abfc'],
+      ['Зомби побеждено', `${this.resultData.zombiesDefeated ?? 0}`, '#86efac'],
       ['Банк', `🪙 ${getCoinBank()}`, '#ffd166'],
     ];
     rows.forEach(([label, value, rowColor], index) => {
@@ -172,34 +180,34 @@ export class ResultScene extends Phaser.Scene {
   }
 
   private createActions(): void {
+    const editor =
+      this.resultData.mode === 'CUSTOM' &&
+      this.resultData.returnToEditor &&
+      this.resultData.customLevel;
     const actions: Array<[string, number, () => void]> = [
       ['ЗАНОВО', 132, () => this.retry()],
-      ['МАГАЗИН', 308, () => this.scene.start(SCENES.SHOP)],
+      [
+        editor ? 'В РЕДАКТОР' : 'МАГАЗИН',
+        308,
+        () =>
+          editor
+            ? this.scene.start(SCENES.EDITOR, { level: this.resultData.customLevel })
+            : this.scene.start(SCENES.SHOP),
+      ],
       ['МЕНЮ', 484, () => this.scene.start(SCENES.MENU)],
     ];
     actions.forEach(([label, x, callback]) => {
-      const y = 485;
-      const bg = this.add.graphics();
-      bg.fillStyle(0x07111f, 0.82).fillRoundedRect(x - 68, y - 20, 136, 42, 15);
-      bg.lineStyle(1.5, label === 'ЗАНОВО' ? 0xffb703 : 0x7dd3fc, 0.42).strokeRoundedRect(
-        x - 68,
-        y - 20,
-        136,
-        42,
-        15
+      this.add.existing(
+        createCrispButton(this, {
+          x,
+          y: 485,
+          width: label === 'В РЕДАКТОР' ? 158 : 136,
+          height: 42,
+          label,
+          fontSize: 15,
+          onClick: callback,
+        })
       );
-      const button = this.text(
-        x,
-        y - 12,
-        label,
-        16,
-        label === 'ЗАНОВО' ? '#ffb703' : '#bae6fd',
-        'Russo One'
-      ).setOrigin(0.5, 0);
-      button.setInteractive({ useHandCursor: true }).on('pointerdown', () => {
-        soundEngine.playUiClick();
-        callback();
-      });
     });
   }
 
@@ -225,6 +233,32 @@ export class ResultScene extends Phaser.Scene {
       this.leaderboardText.setText(
         `Бесконечный режим\n\nЛучший этаж:\n${getEndlessBestFloor()}\n\nТекущий этаж:\n${this.resultData.maxFloor ?? 1}`
       );
+      return;
+    }
+    if (this.resultData.mode === 'CUSTOM') {
+      const level = this.resultData.customLevel;
+      this.leaderboardTitle.setText('СВОЙ УРОВЕНЬ');
+      this.leaderboardText.setText(
+        level
+          ? `${level.name}
+от ${level.author}
+
+${level.targetFloors} этажей • ♥${level.hearts}
+Лава ${level.lavaSpeed}`
+          : 'Пользовательский уровень'
+      );
+      if (level)
+        this.add.existing(
+          createCrispButton(this, {
+            x: 767,
+            y: 454,
+            width: 150,
+            height: 34,
+            label: '🔗 ПОДЕЛИТЬСЯ',
+            fontSize: 11,
+            onClick: () => void openShareLevelModal(buildShareUrl(level), encodeCustomLevel(level)),
+          })
+        );
       return;
     }
     const result = await fetchLeaderboardWithSource(this.resultData.difficulty, 10);
@@ -281,6 +315,8 @@ export class ResultScene extends Phaser.Scene {
     this.scene.start(SCENES.GAME, {
       difficulty: this.resultData.difficulty,
       mode: this.resultData.mode as GameMode,
+      customLevel: this.resultData.customLevel,
+      returnToEditor: this.resultData.returnToEditor,
     });
   }
 }

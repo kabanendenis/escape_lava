@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { BootScene, MenuScene, GameScene, ResultScene, ShopScene } from './scenes';
+import { BootScene, MenuScene, GameScene, ResultScene, ShopScene, EditorScene } from './scenes';
 import { GAME_WIDTH, GAME_HEIGHT, COLORS } from './config/GameConstants';
 
 export const gameConfig: Phaser.Types.Core.GameConfig = {
@@ -14,10 +14,6 @@ export const gameConfig: Phaser.Types.Core.GameConfig = {
     min: {
       width: GAME_WIDTH / 2,
       height: GAME_HEIGHT / 2,
-    },
-    max: {
-      width: GAME_WIDTH * 2,
-      height: GAME_HEIGHT * 2,
     },
     expandParent: true,
     fullscreenTarget: 'game-container',
@@ -35,6 +31,7 @@ export const gameConfig: Phaser.Types.Core.GameConfig = {
   render: {
     pixelArt: false,
     antialias: true,
+    roundPixels: true,
   },
-  scene: [BootScene, MenuScene, GameScene, ResultScene, ShopScene],
+  scene: [BootScene, MenuScene, GameScene, ResultScene, ShopScene, EditorScene],
 };

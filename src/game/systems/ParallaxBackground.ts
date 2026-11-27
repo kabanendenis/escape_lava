@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { BIOMES, GAME_HEIGHT, GAME_WIDTH, WALL_THICKNESS } from '../config';
-import { BiomeDefinition } from '../types';
+import { BiomeDefinition, BiomeId } from '../types';
 
 function clamp01(value: number): number {
   return Math.max(0, Math.min(1, value));
@@ -108,7 +108,7 @@ export class ParallaxBackground {
       speedX: { min: -8, max: 8 },
       scale: { start: 0.18, end: 0 },
       alpha: { start: 0.36, end: 0 },
-      frequency: 110,
+      frequency: 180,
       blendMode: Phaser.BlendModes.ADD,
     });
     this.embers.setScrollFactor(0);
@@ -117,9 +117,9 @@ export class ParallaxBackground {
     this.update(scene.cameras.main.scrollY, 1, 0);
   }
 
-  update(scrollY: number, currentFloor: number, delta: number): void {
+  update(scrollY: number, currentFloor: number, delta: number, forcedBiomeId?: BiomeId): void {
     this.elapsed += delta;
-    const blend = this.getBiomeBlend(currentFloor);
+    const blend = this.getBiomeBlend(currentFloor, forcedBiomeId);
 
     this.updateSky(blend);
 
@@ -168,16 +168,23 @@ export class ParallaxBackground {
     return texture;
   }
 
-  private getBiomeBlend(floor: number): BiomeBlend {
-    let index = 0;
-    for (let biomeIndex = 0; biomeIndex < BIOMES.length; biomeIndex++) {
-      if (floor >= BIOMES[biomeIndex].startFloor) {
-        index = biomeIndex;
+  private getBiomeBlend(floor: number, forcedBiomeId?: BiomeId): BiomeBlend {
+    let index = forcedBiomeId
+      ? Math.max(
+          0,
+          BIOMES.findIndex((biome) => biome.id === forcedBiomeId)
+        )
+      : 0;
+    if (!forcedBiomeId) {
+      for (let biomeIndex = 0; biomeIndex < BIOMES.length; biomeIndex++) {
+        if (floor >= BIOMES[biomeIndex].startFloor) {
+          index = biomeIndex;
+        }
       }
     }
 
     const current = BIOMES[index];
-    const next = BIOMES[index + 1] as BiomeDefinition | undefined;
+    const next = forcedBiomeId ? undefined : (BIOMES[index + 1] as BiomeDefinition | undefined);
     let t = 0;
     if (next) {
       t = smoothstep(

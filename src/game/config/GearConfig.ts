@@ -1,0 +1,130 @@
+import { ArmorDefinition, ArmorTier, WeaponDefinition, WeaponTier } from '../types';
+
+export const ARMORS: ArmorDefinition[] = [
+  {
+    id: 'none',
+    nameRu: 'Без брони',
+    descriptionRu: '',
+    price: 0,
+    defense: 0,
+    colorHex: '#64748b',
+    colorNum: 0x64748b,
+    trimColor: '#94a3b8',
+  },
+  {
+    id: 'paper',
+    nameRu: 'Бумажная броня',
+    descriptionRu: 'Самая слабая, но спасёт от 1 удара!',
+    price: 15,
+    defense: 1,
+    colorHex: '#e2e8f0',
+    colorNum: 0xe2e8f0,
+    trimColor: '#94a3b8',
+  },
+  {
+    id: 'copper',
+    nameRu: 'Медная броня',
+    descriptionRu: 'Крепче бумажной • Выдержит 2 удара',
+    price: 40,
+    defense: 2,
+    colorHex: '#ea7c3c',
+    colorNum: 0xea7c3c,
+    trimColor: '#fdba74',
+  },
+  {
+    id: 'iron',
+    nameRu: 'Железная броня',
+    descriptionRu: 'Надёжная сталь • Выдержит 4 удара',
+    price: 85,
+    defense: 4,
+    colorHex: '#cbd5e1',
+    colorNum: 0xcbd5e1,
+    trimColor: '#f8fafc',
+  },
+  {
+    id: 'mithril',
+    nameRu: 'Мифриловая броня',
+    descriptionRu: 'Магический сплав • Выдержит 6 ударов',
+    price: 150,
+    defense: 6,
+    colorHex: '#38bdf8',
+    colorNum: 0x38bdf8,
+    trimColor: '#bae6fd',
+  },
+  {
+    id: 'obsidian',
+    nameRu: 'Обсидиановая броня',
+    descriptionRu: 'Самая прочная! Выдержит 10 ударов',
+    price: 260,
+    defense: 10,
+    colorHex: '#a855f7',
+    colorNum: 0xa855f7,
+    trimColor: '#e9d5ff',
+  },
+];
+
+export const WEAPONS: WeaponDefinition[] = [
+  {
+    id: 'none',
+    nameRu: 'Без оружия',
+    descriptionRu: '',
+    price: 0,
+    damage: 0,
+    range: 0,
+    cooldownMs: 0,
+    colorHex: '#64748b',
+    colorNum: 0x64748b,
+  },
+  {
+    id: 'copper',
+    nameRu: 'Медный меч',
+    descriptionRu: 'Базовый клинок • 1 урон по зомби',
+    price: 30,
+    damage: 1,
+    range: 68,
+    cooldownMs: 420,
+    colorHex: '#ea7c3c',
+    colorNum: 0xea7c3c,
+  },
+  {
+    id: 'iron',
+    nameRu: 'Железный меч',
+    descriptionRu: 'Острый клинок • 2 урона, шире взмах',
+    price: 75,
+    damage: 2,
+    range: 76,
+    cooldownMs: 360,
+    colorHex: '#e2e8f0',
+    colorNum: 0xe2e8f0,
+  },
+  {
+    id: 'mithril',
+    nameRu: 'Мифриловый меч',
+    descriptionRu: 'Быстрый и мощный • 3 урона по зомби',
+    price: 140,
+    damage: 3,
+    range: 84,
+    cooldownMs: 300,
+    colorHex: '#38bdf8',
+    colorNum: 0x38bdf8,
+  },
+  {
+    id: 'obsidian',
+    nameRu: 'Обсидиановый меч',
+    descriptionRu: 'Легенда! 4 урона + отбивает файерболы',
+    price: 240,
+    damage: 4,
+    range: 94,
+    cooldownMs: 250,
+    colorHex: '#c084fc',
+    colorNum: 0xc084fc,
+    canDeflectFireball: true,
+  },
+];
+
+export function getArmorById(id: ArmorTier): ArmorDefinition {
+  return ARMORS.find((a) => a.id === id) ?? ARMORS[0];
+}
+export function getWeaponById(id: WeaponTier): WeaponDefinition {
+  return WEAPONS.find((w) => w.id === id) ?? WEAPONS[0];
+}

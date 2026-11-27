@@ -10,7 +10,10 @@ import {
   POWERUP,
   SCENES,
   TILE_SIZE,
+  getArmorById,
+  getBiomeById,
   getBiomeForFloor,
+  getWeaponById,
 } from '../config';
 import {
   AchievementId,
@@ -21,15 +24,18 @@ import {
   GameState,
   GhostSample,
   PowerUpKind,
+  CustomLevelData,
 } from '../types';
 import { ScoreManager, soundEngine } from '../managers';
 import { Player } from '../entities/Player';
+import { Zombie } from '../entities/Zombie';
 import { Lava } from '../entities/Lava';
 import { LevelGenerator } from '../systems/LevelGenerator';
 import { EffectsManager } from '../systems/EffectsManager';
 import { ParallaxBackground } from '../systems/ParallaxBackground';
 import { HUD } from '../ui/HUD';
 import { TouchControls } from '../ui/TouchControls';
+import { createCrispButton } from '../ui/uiHelpers';
 import {
   SeededRandom,
   addCoins,
@@ -42,9 +48,20 @@ import {
   saveEndlessBestFloor,
   saveGhost,
   unlockAchievement,
+  getSelectedArmor,
+  getSelectedWeapon,
+  gridColToX,
+  gridRowToY,
 } from '../utils';
 
-type InputState = { left: boolean; right: boolean; jump: boolean; up: boolean; down: boolean };
+type InputState = {
+  left: boolean;
+  right: boolean;
+  jump: boolean;
+  up: boolean;
+  down: boolean;
+  attack: boolean;
+};
 
 export class GameScene extends Phaser.Scene {
   private player!: Player;
@@ -70,11 +87,16 @@ export class GameScene extends Phaser.Scene {
   private coins!: Phaser.Physics.Arcade.Group;
   private powerUps!: Phaser.Physics.Arcade.Group;
   private fireballs!: Phaser.Physics.Arcade.Group;
+  private zombies!: Phaser.Physics.Arcade.Group;
+  private zombiesDefeated = 0;
+  private customLevel?: CustomLevelData;
+  private returnToEditor = false;
+  private attackWasPressed = false;
+  private physicalKeys = new Set<string>();
   private finishLine?: Phaser.GameObjects.Image;
 
   private isPaused = false;
   private pauseOverlay!: Phaser.GameObjects.Container;
-  private keys: Record<string, Phaser.Input.Keyboard.Key> = {};
   private cursors?: Phaser.Types.Input.Keyboard.CursorKeys;
 
   private coinCount = 0;
@@ -112,6 +134,14 @@ export class GameScene extends Phaser.Scene {
     } else if (this.mode === 'ENDLESS') {
       this.difficultySettings = { ...normal, hearts: 5, lavaSpeed: 24, targetFloors: 999999 };
       this.rng = new SeededRandom(Date.now() % 2147483647);
+    } else if (this.mode === 'CUSTOM' && data.customLevel) {
+      this.difficultySettings = {
+        ...normal,
+        hearts: data.customLevel.hearts,
+        lavaSpeed: data.customLevel.lavaSpeed,
+        targetFloors: data.customLevel.targetFloors,
+      };
+      this.rng = new SeededRandom(hashStringToSeed(data.customLevel.id));
     } else {
       this.difficultySettings = DIFFICULTIES[this.difficulty];
       this.rng = undefined;
@@ -133,6 +163,10 @@ export class GameScene extends Phaser.Scene {
     this.ghostRecordTimer = 0;
     this.runFinished = false;
     this.standingMovingPlatform = undefined;
+    this.zombiesDefeated = 0;
+    this.customLevel = data.customLevel;
+    this.returnToEditor = !!data.returnToEditor;
+    this.attackWasPressed = false;
   }
 
   create(): void {
@@ -170,6 +204,7 @@ export class GameScene extends Phaser.Scene {
     this.coins = this.physics.add.group();
     this.powerUps = this.physics.add.group();
     this.fireballs = this.physics.add.group();
+    this.zombies = this.physics.add.group();
   }
 
   private createLevelGenerator(): void {
@@ -182,10 +217,12 @@ export class GameScene extends Phaser.Scene {
       this.heartPickups,
       this.coins,
       this.powerUps,
+      this.zombies,
       this.difficultySettings,
       { mode: this.mode, rng: this.rng }
     );
-    this.levelGenerator.generateInitialLevel();
+    if (this.mode === 'CUSTOM' && this.customLevel) this.buildCustomLevel(this.customLevel);
+    else this.levelGenerator.generateInitialLevel();
   }
 
   private createPlayer(): void {
@@ -195,7 +232,9 @@ export class GameScene extends Phaser.Scene {
       GAME_HEIGHT - TILE_SIZE - 20.94,
       this.difficultySettings.hearts,
       getSelectedSkin(),
-      this.effects
+      this.effects,
+      getSelectedArmor(),
+      getSelectedWeapon()
     );
   }
 
@@ -209,11 +248,18 @@ export class GameScene extends Phaser.Scene {
     );
   }
 
+  private getFinishY(): number {
+    if (this.mode === 'CUSTOM' && this.customLevel) {
+      return gridRowToY(this.customLevel.targetFloors * 4);
+    }
+    return -(this.difficultySettings.targetFloors * FLOOR_HEIGHT - GAME_HEIGHT / 2);
+  }
+
   private createFinishLine(): void {
     if (this.mode === 'ENDLESS') {
       return;
     }
-    const finishY = -(this.difficultySettings.targetFloors * FLOOR_HEIGHT - GAME_HEIGHT / 2);
+    const finishY = this.getFinishY();
     this.finishLine = this.add.image(GAME_WIDTH / 2, finishY, 'finish_gate');
     this.finishLine.setOrigin(0.5, 1);
   }
@@ -276,6 +322,9 @@ export class GameScene extends Phaser.Scene {
       this.handlePowerUpPickup.bind(this) as Phaser.Types.Physics.Arcade.ArcadePhysicsCallback,
       undefined,
       this
+    );
+    this.physics.add.overlap(this.player, this.zombies, (_p, z) =>
+      this.handleZombieOverlap(z as Zombie)
     );
     this.physics.add.overlap(
       this.player,
@@ -433,8 +482,9 @@ export class GameScene extends Phaser.Scene {
     fireball.destroy();
     if (!this.player.canTakeDamage()) return;
     const hadShield = this.player.hasActiveShield();
-    this.player.takeDamage(this.difficultySettings.damagePerHit);
-    if (!hadShield) {
+    const outcome = this.player.takeDamage(this.difficultySettings.damagePerHit);
+    if (outcome === 'armor') this.player.knockback();
+    if (!hadShield && outcome === 'health') {
       this.player.knockback();
       this.effects.flashDamage();
       this.effects.triggerHitStop();
@@ -459,7 +509,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private createTouchControls(): void {
-    this.touchControls = new TouchControls(this);
+    this.touchControls = new TouchControls(this, this.player.getWeaponTier() !== 'none');
   }
 
   private createPauseOverlay(): void {
@@ -476,6 +526,7 @@ export class GameScene extends Phaser.Scene {
     const pauseText = this.add
       .text(0, -126, 'ПАУЗА', {
         fontFamily: 'Russo One, Arial Black, Arial',
+        resolution: 2,
         fontSize: '39px',
         color: '#fff7ed',
         stroke: '#050814',
@@ -484,7 +535,9 @@ export class GameScene extends Phaser.Scene {
       .setOrigin(0.5);
     const resumeBtn = this.createPauseButton(0, -54, 'Продолжить', () => this.togglePause());
     const restartBtn = this.createPauseButton(0, 4, 'Заново', () => this.restartGame());
-    const menuBtn = this.createPauseButton(0, 62, 'Меню', () => this.goToMenu());
+    const menuBtn = this.createPauseButton(0, 62, this.returnToEditor ? 'В редактор' : 'Меню', () =>
+      this.goToMenu()
+    );
     const soundBtn = this.createPauseButton(-48, 124, 'Звук', () => {
       soundEngine.setSoundMuted(!soundEngine.isSoundMuted());
       this.hud.setAudioLabels(soundEngine.isSoundMuted(), soundEngine.isMusicMuted());
@@ -514,32 +567,48 @@ export class GameScene extends Phaser.Scene {
     text: string,
     callback: () => void
   ): Phaser.GameObjects.Container {
-    const btn = this.add.container(x, y);
-    const bg = this.add.image(0, 0, 'button').setDisplaySize(180, 45);
-    const btnText = this.add
-      .text(0, 0, text, { fontFamily: 'Arial', fontSize: '20px', color: '#ffffff' })
-      .setOrigin(0.5);
-    btn.add([bg, btnText]);
-    btn.setSize(180, 45);
-    btn.setInteractive();
-    btn.on('pointerover', () => {
-      bg.setTexture('button_hover');
-      soundEngine.playUiHover();
+    return createCrispButton(this, {
+      x,
+      y,
+      width: 180,
+      height: 45,
+      label: text,
+      fontSize: 18,
+      fillColor: 0x17243a,
+      hoverFillColor: 0x27486d,
+      borderColor: 0x38bdf8,
+      radius: 12,
+      onClick: callback,
     });
-    btn.on('pointerout', () => bg.setTexture('button'));
-    btn.on('pointerdown', () => {
-      soundEngine.playUiClick();
-      callback();
-    });
-    return btn;
   }
 
   private setupInput(): void {
     this.cursors = this.input.keyboard?.createCursorKeys();
-    const extra = this.input.keyboard?.addKeys('W,A,S,D,R') as
-      | Record<string, Phaser.Input.Keyboard.Key>
-      | undefined;
-    this.keys = extra ?? {};
+    const keydown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const editing = target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA';
+      if (
+        !editing &&
+        ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(event.code)
+      ) {
+        event.preventDefault();
+      }
+      if (!editing && (event.code === 'KeyP' || event.code === 'Escape')) this.togglePause();
+      if (!editing && event.code === 'KeyR' && this.gameState === GameState.PLAYING)
+        this.restartGame();
+      this.physicalKeys.add(event.code);
+    };
+    const keyup = (event: KeyboardEvent) => this.physicalKeys.delete(event.code);
+    const blur = () => this.physicalKeys.clear();
+    window.addEventListener('keydown', keydown);
+    window.addEventListener('keyup', keyup);
+    window.addEventListener('blur', blur);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      window.removeEventListener('keydown', keydown);
+      window.removeEventListener('keyup', keyup);
+      window.removeEventListener('blur', blur);
+      this.physicalKeys.clear();
+    });
     this.input.keyboard?.on('keydown-ESC', () => this.togglePause());
     this.input.keyboard?.on('keydown-P', () => this.togglePause());
     this.input.keyboard?.on('keydown-R', () => {
@@ -557,6 +626,7 @@ export class GameScene extends Phaser.Scene {
     this.countdownText = this.add
       .text(GAME_WIDTH / 2, GAME_HEIGHT * 0.34, '', {
         fontFamily: 'Arial Black, Arial',
+        resolution: 2,
         fontSize: '56px',
         color: '#fff7ed',
         stroke: '#7c2d12',
@@ -598,10 +668,19 @@ export class GameScene extends Phaser.Scene {
 
   private restartGame(): void {
     soundEngine.playUiClick();
-    this.scene.restart({ difficulty: this.difficulty, mode: this.mode } as GameData);
+    this.scene.restart({
+      difficulty: this.difficulty,
+      mode: this.mode,
+      customLevel: this.customLevel,
+      returnToEditor: this.returnToEditor,
+    } as GameData);
   }
 
   private goToMenu(): void {
+    if (this.returnToEditor && this.customLevel) {
+      this.scene.start(SCENES.EDITOR, { level: this.customLevel });
+      return;
+    }
     this.scene.start(SCENES.MENU);
   }
 
@@ -617,6 +696,8 @@ export class GameScene extends Phaser.Scene {
     this.resolvePlatformLandings();
     this.lava.update(delta);
     this.updateMovingPlatforms(delta);
+    for (const child of this.zombies.getChildren()) (child as Zombie).update(delta);
+    this.handleAttackInput(input);
     this.updateCountdown();
     this.updateComboTimeout();
     this.updateMagnet();
@@ -624,7 +705,7 @@ export class GameScene extends Phaser.Scene {
     this.updateGhost(delta);
     this.recordGhost(delta);
 
-    this.levelGenerator.update(this.cameras.main.scrollY);
+    if (this.mode !== 'CUSTOM') this.levelGenerator.update(this.cameras.main.scrollY);
     this.checkLavaCollision();
     this.checkWinCondition();
     this.checkLoseCondition();
@@ -638,9 +719,9 @@ export class GameScene extends Phaser.Scene {
     const danger = Phaser.Math.Clamp(1 - lavaDistance / GAME_HEIGHT, 0, 1);
     this.effects.updateDangerVignette(danger, time);
     soundEngine.setDangerLevel(danger);
-    this.parallax.update(this.cameras.main.scrollY, floor, delta);
+    this.parallax.update(this.cameras.main.scrollY, floor, delta, this.customLevel?.biome);
 
-    const finishY = -(this.difficultySettings.targetFloors * FLOOR_HEIGHT - GAME_HEIGHT / 2);
+    const finishY = this.getFinishY();
     this.hud.update({
       health: this.player.getHealth(),
       maxHealth: this.player.getMaxHealth(),
@@ -648,7 +729,9 @@ export class GameScene extends Phaser.Scene {
       floor,
       targetFloors: this.difficultySettings.targetFloors,
       isEndless: this.mode === 'ENDLESS',
-      biomeName: getBiomeForFloor(floor).nameRu,
+      biomeName: this.customLevel
+        ? getBiomeById(this.customLevel.biome).nameRu
+        : getBiomeForFloor(floor).nameRu,
       coins: this.coinCount,
       combo: this.comboCount,
       hasShield: this.player.hasActiveShield(),
@@ -660,6 +743,14 @@ export class GameScene extends Phaser.Scene {
         this.mode === 'ENDLESS' ? GAME_HEIGHT - 100 - (this.maxFloor + 20) * FLOOR_HEIGHT : finishY,
       startY: GAME_HEIGHT - 100,
       lavaFrozen: this.lava.isFrozen(),
+      armor: this.player.getArmor(),
+      maxArmor: this.player.getMaxArmor(),
+      armorColor: getArmorById(this.player.getArmorTier()).colorHex,
+      weaponName:
+        this.player.getWeaponTier() === 'none'
+          ? ''
+          : getWeaponById(this.player.getWeaponTier()).nameRu.replace(' меч', ''),
+      weaponColor: getWeaponById(this.player.getWeaponTier()).colorHex,
     });
     this.player.clearNearLadder();
   }
@@ -667,18 +758,44 @@ export class GameScene extends Phaser.Scene {
   private getInput(): InputState {
     const touchInput = this.touchControls.getInput();
     const pad = this.input.gamepad?.getPad(0);
-    const key = (name: string) => this.keys[name]?.isDown ?? false;
+    const down = (code: string) => this.physicalKeys.has(code);
     return {
-      left: !!this.cursors?.left.isDown || key('A') || !!pad?.left || touchInput.left,
-      right: !!this.cursors?.right.isDown || key('D') || !!pad?.right || touchInput.right,
+      left:
+        down('ArrowLeft') ||
+        down('KeyA') ||
+        !!this.cursors?.left.isDown ||
+        !!pad?.left ||
+        touchInput.left,
+      right:
+        down('ArrowRight') ||
+        down('KeyD') ||
+        !!this.cursors?.right.isDown ||
+        !!pad?.right ||
+        touchInput.right,
       jump:
+        down('Space') ||
+        down('ArrowUp') ||
+        down('KeyW') ||
         !!this.cursors?.space?.isDown ||
         !!this.cursors?.up.isDown ||
-        key('W') ||
         !!pad?.A ||
         touchInput.jump,
-      up: !!this.cursors?.up.isDown || key('W') || !!pad?.up || touchInput.up,
-      down: !!this.cursors?.down.isDown || key('S') || !!pad?.down || touchInput.down,
+      up:
+        down('ArrowUp') || down('KeyW') || !!this.cursors?.up.isDown || !!pad?.up || touchInput.up,
+      down:
+        down('ArrowDown') ||
+        down('KeyS') ||
+        !!this.cursors?.down.isDown ||
+        !!pad?.down ||
+        touchInput.down,
+      attack:
+        down('KeyF') ||
+        down('KeyE') ||
+        down('KeyX') ||
+        down('ShiftLeft') ||
+        down('ShiftRight') ||
+        !!pad?.X ||
+        touchInput.attack,
     };
   }
 
@@ -694,7 +811,7 @@ export class GameScene extends Phaser.Scene {
     ) => {
       for (const child of group.getChildren()) {
         const platform = child as Phaser.Physics.Arcade.Sprite;
-        if (!platform.active) continue;
+        if (!platform.active || Math.abs(platform.y - this.player.y) > 96) continue;
         const platformBody = platform.body as
           | Phaser.Physics.Arcade.Body
           | Phaser.Physics.Arcade.StaticBody;
@@ -717,6 +834,200 @@ export class GameScene extends Phaser.Scene {
     resolveGroup(this.platforms);
     resolveGroup(this.movingPlatforms);
     this.player.updatePreviousBottom();
+  }
+
+  private handleZombieOverlap(zombie: Zombie): void {
+    if (!zombie.active) return;
+    const playerBody = this.player.body as Phaser.Physics.Arcade.Body,
+      zombieBody = zombie.body as Phaser.Physics.Arcade.Body;
+    if (playerBody.velocity.y > -20 && playerBody.y + playerBody.height <= zombieBody.y + 24) {
+      this.player.stompBounce();
+      soundEngine.playZombieStomp();
+      const result = zombie.takeHit(this.player.getArmorTier() === 'obsidian' ? 2 : 1, 0);
+      if (result.killed) this.onZombieKilled(zombie);
+      else this.effects.spawnFloatingText(zombie.x, zombie.y - 24, 'БОНК!', '#86efac', 16);
+      return;
+    }
+    if (!this.player.canTakeDamage()) return;
+    const outcome = this.player.takeDamage(zombie.getContactDamage());
+    if (outcome === 'health') {
+      this.player.knockback();
+      const body = this.player.body as Phaser.Physics.Arcade.Body;
+      body.setVelocityX((this.player.x < zombie.x ? -1 : 1) * 230);
+      this.effects.flashDamage();
+      this.effects.triggerHitStop();
+      soundEngine.playHurt();
+    }
+  }
+  private handleAttackInput(input: InputState): void {
+    if (!input.attack || this.attackWasPressed) {
+      this.attackWasPressed = input.attack;
+      return;
+    }
+    this.attackWasPressed = true;
+    const slash = this.player.tryAttack();
+    if (!slash) return;
+    for (const child of this.zombies.getChildren()) {
+      const z = child as Zombie;
+      if (!z.active || Math.abs(z.x - slash.x) > slash.range * 0.65 || Math.abs(z.y - slash.y) > 46)
+        continue;
+      const r = z.takeHit(slash.damage, slash.facing);
+      if (r.killed) this.onZombieKilled(z);
+      else this.effects.spawnFloatingText(z.x, z.y - 24, `-${slash.damage}`, '#fbbf24', 16);
+    }
+    if (slash.canDeflectFireball) {
+      for (const child of this.fireballs.getChildren()) {
+        const fireball = child as Phaser.Physics.Arcade.Sprite;
+        if (
+          !fireball.active ||
+          Math.abs(fireball.x - slash.x) > slash.range * 0.65 ||
+          Math.abs(fireball.y - slash.y) > 46
+        )
+          continue;
+        const fx = fireball.x;
+        const fy = fireball.y;
+        fireball.destroy();
+        this.coinCount += 2;
+        this.effects.spawnPickupBurst(fx, fy, 0xffb703, 8);
+        this.effects.spawnFloatingText(fx, fy, 'ОТБИТО! +2🪙', '#ffd166', 16);
+        soundEngine.playZombieStomp();
+      }
+    }
+  }
+  private onZombieKilled(zombie: Zombie): void {
+    const reward = zombie.getCoinReward();
+    this.coinCount += reward;
+    this.zombiesDefeated += 1;
+    this.effects.spawnZombiePoof(zombie.x, zombie.y, 0x4ade80);
+    this.effects.spawnFloatingText(zombie.x, zombie.y - 22, `+${reward} 🪙`, '#4ade80', 18);
+    soundEngine.playZombieDefeat();
+    zombie.destroy();
+  }
+  private buildCustomLevel(level: CustomLevelData): void {
+    const createStaticPlatform = (
+      x: number,
+      y: number,
+      width: number,
+      type: 'platform' | 'crumbling' | 'bouncy'
+    ) => {
+      const clampedWidth = Math.max(1, Math.min(6, Math.round(width)));
+      const key =
+        type === 'platform'
+          ? `plat_${level.biome}_w${clampedWidth}`
+          : `plat_${type === 'crumbling' ? 'crumble' : 'bouncy'}_w${Math.max(2, Math.min(4, clampedWidth))}`;
+      const platform = this.platforms.create(x, y, key) as Phaser.Physics.Arcade.Sprite;
+      platform.setData('kind', type === 'platform' ? 'normal' : type);
+      platform.refreshBody();
+      const body = platform.body as Phaser.Physics.Arcade.StaticBody;
+      body.checkCollision.up = true;
+      body.checkCollision.down = false;
+      body.checkCollision.left = false;
+      body.checkCollision.right = false;
+      return platform;
+    };
+    const ground = this.platforms.create(
+      GAME_WIDTH / 2,
+      GAME_HEIGHT - TILE_SIZE / 2,
+      'plat_ground'
+    ) as Phaser.Physics.Arcade.Sprite;
+    ground.setDisplaySize(GAME_WIDTH, TILE_SIZE);
+    ground.refreshBody();
+    ground.setData('kind', 'ground');
+    const groundBody = ground.body as Phaser.Physics.Arcade.StaticBody;
+    groundBody.checkCollision.up = true;
+    groundBody.checkCollision.down = false;
+    groundBody.checkCollision.left = false;
+    groundBody.checkCollision.right = false;
+
+    for (const object of level.objects) {
+      const x = gridColToX(object.col);
+      const y = gridRowToY(object.row);
+      if (object.type === 'platform' || object.type === 'crumbling' || object.type === 'bouncy') {
+        createStaticPlatform(x, y, object.width ?? 3, object.type);
+      } else if (object.type === 'moving') {
+        const width = Math.max(2, Math.min(4, object.width ?? 3));
+        const platform = this.movingPlatforms.create(
+          x,
+          y,
+          `plat_moving_w${width}`
+        ) as Phaser.Physics.Arcade.Sprite;
+        platform.setData('kind', 'moving');
+        platform.setData('minX', Math.max(48, x - TILE_SIZE * 3));
+        platform.setData('maxX', Math.min(GAME_WIDTH - 48, x + TILE_SIZE * 3));
+        platform.setData('moveSpeed', 82);
+        platform.setData('direction', 1);
+        platform.setData('prevX', x);
+        const body = platform.body as Phaser.Physics.Arcade.Body;
+        body.setAllowGravity(false);
+        body.setImmovable(true);
+        body.checkCollision.up = true;
+        body.checkCollision.down = false;
+        body.checkCollision.left = false;
+        body.checkCollision.right = false;
+      } else if (object.type === 'portal') {
+        const targetY = gridRowToY(object.row + 12);
+        const targetX = Phaser.Math.Clamp(x, 96, GAME_WIDTH - 96);
+        createStaticPlatform(targetX, targetY, 3, 'platform');
+        const portal = this.portals.create(x, y, 'portal_in') as Phaser.Physics.Arcade.Sprite;
+        portal.setData('targetX', targetX);
+        portal.setData('targetY', targetY - TILE_SIZE);
+        const body = portal.body as Phaser.Physics.Arcade.Body;
+        body.setAllowGravity(false);
+        body.setImmovable(true);
+        const out = this.add.image(targetX, targetY - 58, 'portal_out').setDepth(40);
+        portal.setData('outVisual', out);
+        this.tweens.add({
+          targets: [portal, out],
+          scaleX: { from: 0.9, to: 1.1 },
+          scaleY: { from: 1.1, to: 0.9 },
+          duration: 1500,
+          yoyo: true,
+          repeat: -1,
+          ease: 'Sine.easeInOut',
+        });
+      } else if (object.type === 'ladder') {
+        const height = Math.max(2, object.height ?? 4) * TILE_SIZE;
+        const ladder = this.ladders.create(
+          x,
+          y - height / 2,
+          'ladder'
+        ) as Phaser.Physics.Arcade.Sprite;
+        ladder.setDisplaySize(TILE_SIZE, height);
+        ladder.refreshBody();
+      } else if (object.type === 'coin') {
+        const coin = this.coins.create(x, y, 'coin_0') as Phaser.Physics.Arcade.Sprite;
+        (coin.body as Phaser.Physics.Arcade.Body).setAllowGravity(false);
+      } else if (object.type === 'heart') {
+        const heart = this.heartPickups.create(
+          x,
+          y,
+          'heart_pickup'
+        ) as Phaser.Physics.Arcade.Sprite;
+        (heart.body as Phaser.Physics.Arcade.Body).setAllowGravity(false);
+      } else if (object.type === 'powerup') {
+        const kinds: PowerUpKind[] = ['shield', 'magnet', 'freeze'];
+        const kind = kinds[(object.col + object.row) % kinds.length];
+        const powerUp = this.powerUps.create(
+          x,
+          y,
+          `powerup_${kind}`
+        ) as Phaser.Physics.Arcade.Sprite;
+        powerUp.setData('kind', kind);
+        (powerUp.body as Phaser.Physics.Arcade.Body).setAllowGravity(false);
+      } else if (object.type.startsWith('zombie')) {
+        const boss = object.type === 'zombie_boss';
+        const armored = object.type !== 'zombie';
+        this.zombies.add(
+          new Zombie(this, x, y - 5, {
+            patrolMinX: x - 56,
+            patrolMaxX: x + 56,
+            speed: boss ? 78 : 58,
+            armorTier: boss ? 'obsidian' : armored ? 'iron' : 'none',
+            weaponTier: boss ? 'obsidian' : 'none',
+          })
+        );
+      }
+    }
   }
 
   private updateMovingPlatforms(_delta: number): void {
@@ -862,6 +1173,7 @@ export class GameScene extends Phaser.Scene {
     this.biomeBanner = this.add
       .text(GAME_WIDTH / 2, 92, biome.nameRu.toUpperCase(), {
         fontFamily: 'Arial Black, Arial',
+        resolution: 2,
         fontSize: '27px',
         color: '#fff7ed',
         stroke: '#090510',
@@ -915,8 +1227,9 @@ export class GameScene extends Phaser.Scene {
   private checkLavaCollision(): void {
     if (this.player.y + 18 > this.lava.getY() && this.player.canTakeDamage()) {
       const hadShield = this.player.hasActiveShield();
-      this.player.takeDamage(this.difficultySettings.damagePerHit);
-      if (!hadShield) {
+      const outcome = this.player.takeDamage(this.difficultySettings.damagePerHit);
+      if (outcome === 'armor') this.player.knockback();
+      if (!hadShield && outcome === 'health') {
         this.player.knockback();
         this.effects.flashDamage();
         this.effects.triggerHitStop();
@@ -927,7 +1240,7 @@ export class GameScene extends Phaser.Scene {
 
   private checkWinCondition(): void {
     if (this.mode === 'ENDLESS' || this.runFinished) return;
-    const finishY = -(this.difficultySettings.targetFloors * FLOOR_HEIGHT - GAME_HEIGHT / 2);
+    const finishY = this.getFinishY();
     if (this.player.y < finishY) {
       this.finishRun(true);
     }
@@ -969,6 +1282,11 @@ export class GameScene extends Phaser.Scene {
       ['coin_collector', this.coinCount >= 20],
       ['combo_master', this.maxCombo >= 8],
       ['sky_climber', this.maxFloor >= 100],
+      ['zombie_slayer', this.zombiesDefeated >= 5],
+      [
+        'extreme_win',
+        won && this.mode === 'CLASSIC' && this.difficulty === DifficultyLevel.EXTREME,
+      ],
       [
         'hardcore_win',
         won && this.mode === 'CLASSIC' && this.difficulty === DifficultyLevel.HARDCORE,
@@ -994,6 +1312,9 @@ export class GameScene extends Phaser.Scene {
       tookDamage: this.player.hasTakenDamage(),
       isNewRecord,
       newlyUnlockedAchievements,
+      zombiesDefeated: this.zombiesDefeated,
+      customLevel: this.customLevel,
+      returnToEditor: this.returnToEditor,
     };
     this.time.delayedCall(650, () => this.scene.start(SCENES.RESULT, gameData));
   }

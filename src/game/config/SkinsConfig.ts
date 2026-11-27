@@ -123,6 +123,27 @@ export const ACHIEVEMENTS: AchievementDefinition[] = [
     rewardCoins: 15,
     icon: '✨',
   },
+  {
+    id: 'zombie_slayer',
+    nameRu: 'Охотник на зомби',
+    descriptionRu: 'Победите 5 зомби за один забег',
+    rewardCoins: 25,
+    icon: '🧟',
+  },
+  {
+    id: 'extreme_win',
+    nameRu: 'Повелитель экстрима',
+    descriptionRu: 'Пройдите Экстремальный уровень',
+    rewardCoins: 100,
+    icon: '🔥',
+  },
+  {
+    id: 'level_creator',
+    nameRu: 'Архитектор башни',
+    descriptionRu: 'Создайте и сохраните свой уровень',
+    rewardCoins: 20,
+    icon: '🧱',
+  },
 ];
 
 export function getAchievementById(id: AchievementId): AchievementDefinition {

@@ -1,357 +1,547 @@
-﻿import Phaser from 'phaser';
-import { DIFFICULTIES, GAME_HEIGHT, GAME_WIDTH, SCENES, getSkinById } from '../config';
+import Phaser from 'phaser';
+import {
+  DIFFICULTIES,
+  GAME_HEIGHT,
+  GAME_WIDTH,
+  SCENES,
+  getArmorById,
+  getSkinById,
+  getWeaponById,
+} from '../config';
 import { soundEngine } from '../managers';
-import { DifficultyLevel, GameMode } from '../types';
+import { CustomLevelData, DifficultyLevel, GameMode } from '../types';
 import { fetchLeaderboardWithSource, LeaderboardEntry } from '../../telemetry/leaderboard';
 import {
+  createCrispButton,
+  createCrispText,
+  openShareLevelModal,
+  promptImportLevelModal,
+} from '../ui';
+import {
+  BUILTIN_CUSTOM_LEVELS,
+  buildShareUrl,
+  decodeCustomLevel,
+  encodeCustomLevel,
   formatTime,
   getCoinBank,
+  getCustomLevels,
   getDailyBestTime,
   getDailyDateKey,
   getEndlessBestFloor,
   getHighScore,
+  getSelectedArmor,
   getSelectedSkin,
+  getSelectedWeapon,
+  getSharedLevelFromUrl,
+  saveCustomLevel,
+  deleteCustomLevel,
 } from '../utils';
+
+let sharedLevelHandled = false;
 
 export class MenuScene extends Phaser.Scene {
   private mode: GameMode = 'CLASSIC';
   private difficulty = DifficultyLevel.NORMAL;
-  private modeTexts: Partial<Record<GameMode, Phaser.GameObjects.Text>> = {};
-  private difficultyCards: Phaser.GameObjects.Container[] = [];
   private content?: Phaser.GameObjects.Container;
   private leaderboardText!: Phaser.GameObjects.Text;
   private leaderboardTitle!: Phaser.GameObjects.Text;
   private leaderboardRequest = 0;
   private bankText!: Phaser.GameObjects.Text;
-  private sfxText!: Phaser.GameObjects.Text;
-  private musicText!: Phaser.GameObjects.Text;
+  private sfxButton!: Phaser.GameObjects.Container;
+  private musicButton!: Phaser.GameObjects.Container;
+  private customPage = 0;
+  private sharedLevel: CustomLevelData | null = null;
+  private difficultyIndex = 2;
 
   constructor() {
     super({ key: SCENES.MENU });
   }
 
   create(): void {
-    this.createBackground();
+    this.cameras.main.setBackgroundColor(0x120811);
+    this.createBackdrop();
+    this.detectSharedLevel();
     this.createHeader();
-    this.createModeTabs();
+    this.createTabs();
+    this.createHeroAndCta();
     this.createLeaderboardPanel();
-    this.createModeContent();
-    this.createHeroAndPlay();
-    this.createFooter();
-    this.input.keyboard?.once('keydown', () => soundEngine.unlock());
-    this.input.keyboard?.on('keydown-ENTER', () => this.startGame());
-    this.input.keyboard?.on('keydown-SPACE', () => this.startGame());
+    this.refreshContent();
+    this.setupKeyboard();
   }
 
-  private text(
-    x: number,
-    y: number,
-    value: string,
-    size: number,
-    color = '#ffffff',
-    font = 'Rubik'
-  ): Phaser.GameObjects.Text {
-    return this.add.text(x, y, value, {
-      fontFamily: `${font}, Arial, sans-serif`,
-      fontSize: `${size}px`,
-      color,
-      fontStyle: '700',
-      stroke: '#050814',
-      strokeThickness: 3,
-    });
+  private createBackdrop(): void {
+    for (let i = 0; i < 24; i++) {
+      const ember = this.add.circle(
+        Phaser.Math.Between(0, GAME_WIDTH),
+        Phaser.Math.Between(0, GAME_HEIGHT),
+        Phaser.Math.Between(1, 3),
+        0xff8a2a,
+        0.25
+      );
+      this.tweens.add({
+        targets: ember,
+        y: ember.y - Phaser.Math.Between(60, 180),
+        alpha: 0,
+        duration: Phaser.Math.Between(2500, 5200),
+        repeat: -1,
+        delay: Phaser.Math.Between(0, 2000),
+      });
+    }
+    this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT - 10, GAME_WIDTH, 28, 0xff5e1a, 0.55);
   }
 
-  private glass(
-    x: number,
-    y: number,
-    width: number,
-    height: number,
-    radius = 16,
-    alpha = 0.68
-  ): Phaser.GameObjects.Graphics {
-    const g = this.add.graphics();
-    g.fillStyle(0x0b1220, alpha).fillRoundedRect(x, y, width, height, radius);
-    g.lineStyle(1.5, 0x7dd3fc, 0.18).strokeRoundedRect(x, y, width, height, radius);
-    return g;
-  }
-
-  private createBackground(): void {
-    const g = this.add.graphics();
-    g.fillGradientStyle(0x26101f, 0x26101f, 0x0b0612, 0x180b19, 1);
-    g.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
-    this.add.particles(GAME_WIDTH / 2, GAME_HEIGHT + 30, 'particle_glow', {
-      x: { min: -GAME_WIDTH / 2, max: GAME_WIDTH / 2 },
-      speedY: { min: -45, max: -14 },
-      speedX: { min: -10, max: 10 },
-      scale: { start: 0.14, end: 0 },
-      alpha: { start: 0.28, end: 0 },
-      lifespan: 4600,
-      frequency: 120,
-      tint: 0xff7a29,
-      blendMode: Phaser.BlendModes.ADD,
-    });
-    const lava = this.add.graphics();
-    lava.fillGradientStyle(0xff3d00, 0xff3d00, 0xff9a3d, 0xff9a3d, 0.7);
-    lava.fillRect(0, GAME_HEIGHT - 18, GAME_WIDTH, 18);
-    this.tweens.add({ targets: lava, alpha: 0.45, duration: 1200, yoyo: true, repeat: -1 });
+  private detectSharedLevel(): void {
+    const shared = getSharedLevelFromUrl();
+    if (!shared || sharedLevelHandled) return;
+    sharedLevelHandled = true;
+    window.history.replaceState({}, '', window.location.pathname);
+    this.sharedLevel = shared;
+    saveCustomLevel(shared);
+    this.mode = 'CUSTOM';
   }
 
   private createHeader(): void {
-    this.text(38, 28, 'ESCAPE LAVA', 42, '#ff8a2a', 'Russo One');
-    this.text(368, 38, '2.0', 19, '#67e8f9', 'Russo One');
-    this.text(40, 79, 'ПОБЕГ ОТ ЛАВЫ', 14, '#fdba74', 'Russo One');
-
-    this.bankText = this.text(GAME_WIDTH - 235, 24, `🪙 ${getCoinBank()} → Магазин`, 15, '#ffd166');
-    this.bankText
-      .setInteractive({ useHandCursor: true })
-      .on('pointerdown', () => this.scene.start(SCENES.SHOP));
-    this.sfxText = this.text(
-      GAME_WIDTH - 102,
-      24,
-      soundEngine.isSoundMuted() ? '🔇' : '🔊',
-      18,
-      '#e0f2fe'
-    );
-    this.musicText = this.text(
-      GAME_WIDTH - 62,
-      24,
-      soundEngine.isMusicMuted() ? '✕' : '♪',
-      18,
-      '#e0f2fe'
-    );
-    this.sfxText.setInteractive({ useHandCursor: true }).on('pointerdown', () => {
-      soundEngine.unlock();
-      soundEngine.setSoundMuted(!soundEngine.isSoundMuted());
-      this.sfxText.setText(soundEngine.isSoundMuted() ? '🔇' : '🔊');
+    createCrispText(this, 42, 22, 'ESCAPE LAVA', {
+      fontFamily: 'Russo One, Arial',
+      fontSize: '38px',
+      color: '#fff7ed',
     });
-    this.musicText.setInteractive({ useHandCursor: true }).on('pointerdown', () => {
-      soundEngine.unlock();
-      soundEngine.setMusicMuted(!soundEngine.isMusicMuted());
-      if (!soundEngine.isMusicMuted()) soundEngine.startMusic();
-      else soundEngine.stopMusic();
-      this.musicText.setText(soundEngine.isMusicMuted() ? '✕' : '♪');
+    createCrispText(this, 307, 27, '3.0', { fontSize: '17px', color: '#67e8f9' });
+    const bankButton = createCrispButton(this, {
+      x: 704,
+      y: 34,
+      width: 166,
+      height: 36,
+      label: `🪙 ${getCoinBank()} • Магазин`,
+      fontSize: 14,
+      onClick: () => this.scene.start(SCENES.SHOP),
     });
+    this.add.existing(bankButton);
+    this.bankText = bankButton.list.find(
+      (child) => child instanceof Phaser.GameObjects.Text
+    ) as Phaser.GameObjects.Text;
+    this.sfxButton = createCrispButton(this, {
+      x: 824,
+      y: 34,
+      width: 34,
+      height: 34,
+      label: soundEngine.isSoundMuted() ? '🔇' : '🔊',
+      fontSize: 15,
+      onClick: () => this.toggleSound(),
+    });
+    this.musicButton = createCrispButton(this, {
+      x: 866,
+      y: 34,
+      width: 34,
+      height: 34,
+      label: soundEngine.isMusicMuted() ? '✕' : '♪',
+      fontSize: 15,
+      onClick: () => this.toggleMusic(),
+    });
+    this.add.existing(this.sfxButton);
+    this.add.existing(this.musicButton);
   }
 
-  private createModeTabs(): void {
-    const modes: Array<[GameMode, string]> = [
+  private setButtonLabel(button: Phaser.GameObjects.Container, label: string): void {
+    (
+      button.list.find(
+        (child) => child instanceof Phaser.GameObjects.Text
+      ) as Phaser.GameObjects.Text
+    ).setText(label);
+  }
+
+  private toggleSound(): void {
+    soundEngine.setSoundMuted(!soundEngine.isSoundMuted());
+    this.setButtonLabel(this.sfxButton, soundEngine.isSoundMuted() ? '🔇' : '🔊');
+  }
+
+  private toggleMusic(): void {
+    soundEngine.setMusicMuted(!soundEngine.isMusicMuted());
+    if (!soundEngine.isMusicMuted()) soundEngine.startMusic();
+    this.setButtonLabel(this.musicButton, soundEngine.isMusicMuted() ? '✕' : '♪');
+  }
+
+  private createTabs(): void {
+    const tabs: Array<[GameMode, string]> = [
       ['CLASSIC', 'КЛАССИКА'],
       ['DAILY', 'ЗАБЕГ ДНЯ'],
       ['ENDLESS', 'БЕСКОНЕЧНЫЙ'],
+      ['CUSTOM', 'СВОИ УРОВНИ'],
     ];
-    modes.forEach(([mode, label], index) => {
-      const x = 116 + index * 142;
-      this.glass(x - 64, 111, 128, 38, 16, 0.55);
-      const text = this.text(x, 120, label, 13, '#94a3b8', 'Russo One').setOrigin(0.5, 0);
-      text.setInteractive({ useHandCursor: true }).on('pointerdown', () => {
-        this.mode = mode;
-        soundEngine.unlock();
-        soundEngine.playUiClick();
-        this.refreshMode();
+    tabs.forEach(([mode, label], index) => {
+      const button = createCrispButton(this, {
+        x: 108 + index * 137,
+        y: 86,
+        width: index === 3 ? 142 : 126,
+        height: 34,
+        label,
+        fontSize: 12,
+        fillColor: this.mode === mode ? 0x7c2d12 : 0x101a2c,
+        borderColor: this.mode === mode ? 0xfb923c : 0x38bdf8,
+        onClick: () => {
+          this.mode = mode;
+          this.scene.restart();
+        },
       });
-      this.modeTexts[mode] = text;
+      this.add.existing(button);
     });
   }
 
-  private createModeContent(): void {
-    this.refreshMode();
-  }
-
-  private refreshMode(): void {
-    (Object.keys(this.modeTexts) as GameMode[]).forEach((mode) => {
-      this.modeTexts[mode]?.setColor(mode === this.mode ? '#ffd166' : '#94a3b8');
-    });
+  private refreshContent(): void {
+    void this.loadLeaderboard();
     this.content?.destroy(true);
-    this.difficultyCards = [];
     this.content = this.add.container(0, 0);
     if (this.mode === 'CLASSIC') this.renderClassic();
-    else if (this.mode === 'DAILY') this.renderDaily();
-    else this.renderEndless();
-    void this.loadLeaderboard();
+    else if (this.mode === 'CUSTOM') this.renderCustomLevels();
+    else this.renderModeSummary();
   }
 
   private renderClassic(): void {
-    const levels = [
-      DifficultyLevel.VERY_EASY,
-      DifficultyLevel.EASY,
-      DifficultyLevel.NORMAL,
-      DifficultyLevel.HARD,
-      DifficultyLevel.HARDCORE,
-    ];
-    levels.forEach((level, index) => {
-      const settings = DIFFICULTIES[level];
-      const x = index % 2 === 0 ? 44 : 320;
-      const y = 166 + Math.floor(index / 2) * 74;
-      const width = 260;
-      const selected = level === this.difficulty;
-      const c = this.add.container(x, y);
-      const g = this.add.graphics();
-      g.fillStyle(selected ? 0x2b1720 : 0x0b1220, 0.82).fillRoundedRect(0, 0, width, 62, 14);
-      g.lineStyle(2, selected ? 0xff8a2a : 0x38bdf8, selected ? 0.95 : 0.22).strokeRoundedRect(
-        0,
-        0,
-        width,
-        62,
-        14
+    const levels = Object.values(DifficultyLevel);
+    levels.forEach((difficulty, index) => {
+      const cfg = DIFFICULTIES[difficulty];
+      const col = index % 2,
+        row = Math.floor(index / 2);
+      const x = 172 + col * 274,
+        y = 150 + row * 70;
+      const selected = difficulty === this.difficulty;
+      const extreme = difficulty === DifficultyLevel.EXTREME;
+      const card = this.add.container(x, y);
+      const bg = this.add.graphics();
+      bg.fillStyle(selected ? 0x3b1720 : 0x101a2c, 0.9).fillRoundedRect(-131, -30, 262, 60, 13);
+      bg.lineStyle(
+        2,
+        extreme ? 0xff1744 : selected ? 0xfb923c : 0x38bdf8,
+        extreme ? 0.9 : selected ? 0.75 : 0.25
+      ).strokeRoundedRect(-131, -30, 262, 60, 13);
+      const title = createCrispText(this, -118, -21, cfg.nameRu, {
+        fontSize: '16px',
+        color: extreme ? '#fecdd3' : '#fff7ed',
+      });
+      const best = getHighScore(difficulty);
+      const stats = createCrispText(
+        this,
+        -118,
+        4,
+        `♥${cfg.hearts} • ${cfg.targetFloors} эт. • 🧟${Math.round(cfg.zombie.spawnChance * 100)}%  ${best ? formatTime(best.time) : '—'}`,
+        { fontSize: '11px', color: '#bae6fd', fontFamily: 'Rubik, Arial' }
       );
-      const best = getHighScore(level);
-      c.add([
-        g,
-        this.text(14, 8, settings.nameRu, 16, selected ? '#ffd166' : '#e2e8f0', 'Russo One'),
-        this.text(
-          14,
-          34,
-          `♥${settings.hearts} • ${settings.targetFloors} эт. • лава ${settings.lavaSpeed}`,
-          11,
-          '#94a3b8'
-        ),
-        this.text(
-          width - 12,
-          34,
-          best ? formatTime(best.time, true) : '--:--',
-          11,
-          '#67e8f9'
-        ).setOrigin(1, 0),
-      ]);
-      c.setSize(width, 62)
-        .setInteractive({ useHandCursor: true })
-        .on('pointerdown', () => {
-          this.difficulty = level;
-          soundEngine.playUiClick();
-          this.refreshMode();
-        });
-      this.difficultyCards.push(c);
-      this.content?.add(c);
+      const zone = this.add.zone(0, 0, 262, 60).setInteractive({ useHandCursor: true });
+      zone.on('pointerover', () => card.setScale(1.025));
+      zone.on('pointerout', () => card.setScale(1));
+      zone.on('pointerdown', () => {
+        this.difficulty = difficulty;
+        this.difficultyIndex = index;
+        soundEngine.playUiClick();
+        this.refreshContent();
+      });
+      card.add([bg, title, stats, zone]);
+      this.content?.add(card);
     });
   }
 
-  private renderDaily(): void {
-    const x = 44;
-    const y = 170;
-    const c = this.add.container(x, y);
-    const g = this.add.graphics();
-    g.fillStyle(0x0b1220, 0.84).fillRoundedRect(0, 0, 536, 150, 20);
-    g.lineStyle(2, 0x67e8f9, 0.48).strokeRoundedRect(0, 0, 536, 150, 20);
-    const best = getDailyBestTime(getDailyDateKey());
-    c.add([
-      g,
-      this.text(268, 22, 'ЗАБЕГ ДНЯ', 25, '#67e8f9', 'Russo One').setOrigin(0.5, 0),
-      this.text(268, 65, getDailyDateKey(), 18, '#fff7ed', 'JetBrains Mono').setOrigin(0.5, 0),
-      this.text(268, 96, '40 этажей • Одинаковая башня для всех', 14, '#cbd5e1').setOrigin(0.5, 0),
-      this.text(
-        268,
-        122,
-        `Лучшее время сегодня: ${best ? formatTime(best, true) : '--:--'}`,
-        13,
-        '#ffd166'
-      ).setOrigin(0.5, 0),
-    ]);
-    this.content?.add(c);
-  }
-
-  private renderEndless(): void {
-    const x = 44;
-    const y = 170;
-    const c = this.add.container(x, y);
-    const g = this.add.graphics();
-    g.fillStyle(0x0b1220, 0.84).fillRoundedRect(0, 0, 536, 150, 20);
-    g.lineStyle(2, 0xa855f7, 0.5).strokeRoundedRect(0, 0, 536, 150, 20);
-    c.add([
-      g,
-      this.text(268, 22, 'БЕСКОНЕЧНЫЙ', 25, '#d8b4fe', 'Russo One').setOrigin(0.5, 0),
-      this.text(268, 68, 'Бесконечный подъём • Лава ускоряется!', 15, '#cbd5e1').setOrigin(0.5, 0),
-      this.text(268, 104, `Лучший этаж: ${getEndlessBestFloor()}`, 16, '#ffd166').setOrigin(0.5, 0),
-    ]);
-    this.content?.add(c);
-  }
-
-  private createHeroAndPlay(): void {
-    const skin = getSelectedSkin();
-    this.glass(46, 403, 240, 116, 18, 0.62);
-    const hero = this.add.sprite(96, 463, `skin_${skin}_idle_0`).setScale(1.35);
-    hero.play(`skin_${skin}_idle`);
-    this.text(130, 423, getSkinById(skin).nameRu.toUpperCase(), 12, '#94a3b8', 'Russo One');
-    const shop = this.text(130, 448, 'СКИНЫ И АЧИВКИ →', 14, '#67e8f9', 'Russo One');
-    shop
-      .setInteractive({ useHandCursor: true })
-      .on('pointerdown', () => this.scene.start(SCENES.SHOP));
-    const cta = this.add.container(410, 460);
-    const g = this.add.graphics();
-    g.fillGradientStyle(0xffb347, 0xffb347, 0xf43f05, 0xf43f05, 1).fillRoundedRect(
-      -85,
-      -31,
-      170,
-      62,
-      22
+  private renderModeSummary(): void {
+    const daily = this.mode === 'DAILY';
+    const title = daily ? 'ЗАБЕГ ДНЯ' : 'БЕСКОНЕЧНАЯ БАШНЯ';
+    const best = daily
+      ? formatTime(getDailyBestTime(getDailyDateKey()) ?? 0)
+      : `${getEndlessBestFloor()} этаж`;
+    const box = this.add.graphics();
+    box.fillStyle(0x101a2c, 0.88).fillRoundedRect(60, 126, 500, 190, 18);
+    box.lineStyle(2, 0x38bdf8, 0.3).strokeRoundedRect(60, 126, 500, 190, 18);
+    this.content?.add(box);
+    this.content?.add(
+      createCrispText(this, 86, 152, title, { fontSize: '26px', color: '#fff7ed' })
     );
-    g.lineStyle(2, 0xfff7ed, 0.5).strokeRoundedRect(-85, -31, 170, 62, 22);
-    const label = this.text(0, -16, 'ИГРАТЬ', 27, '#ffffff', 'Russo One').setOrigin(0.5, 0);
-    cta.add([g, label]);
-    cta
-      .setSize(170, 62)
-      .setInteractive({ useHandCursor: true })
-      .on('pointerdown', () => this.startGame());
-    this.tweens.add({ targets: cta, scale: 1.04, duration: 650, yoyo: true, repeat: -1 });
+    this.content?.add(
+      createCrispText(
+        this,
+        86,
+        198,
+        daily
+          ? 'Одинаковая башня для всех игроков сегодня.'
+          : 'Лава ускоряется. Как высоко заберёшься?',
+        { fontSize: '15px', color: '#bae6fd' }
+      )
+    );
+    this.content?.add(
+      createCrispText(this, 86, 238, `Рекорд: ${best}`, { fontSize: '17px', color: '#ffd166' })
+    );
+  }
+
+  private allCustomLevels(): CustomLevelData[] {
+    return [...getCustomLevels(), ...BUILTIN_CUSTOM_LEVELS];
+  }
+
+  private renderCustomLevels(): void {
+    const create = createCrispButton(this, {
+      x: 145,
+      y: 132,
+      width: 190,
+      height: 34,
+      label: '+ СОЗДАТЬ УРОВЕНЬ',
+      fontSize: 12,
+      onClick: () => this.scene.start(SCENES.EDITOR),
+    });
+    const imp = createCrispButton(this, {
+      x: 360,
+      y: 132,
+      width: 210,
+      height: 34,
+      label: '📥 ВСТАВИТЬ КОД / ССЫЛКУ',
+      fontSize: 12,
+      onClick: () => void this.importLevel(),
+    });
+    this.content?.add(create);
+    this.content?.add(imp);
+    if (this.sharedLevel)
+      this.content?.add(
+        createCrispText(this, 55, 160, 'ПОЛУЧЕН УРОВЕНЬ ОТ ДРУГА!', {
+          fontSize: '13px',
+          color: '#86efac',
+        })
+      );
+    const levels = this.allCustomLevels();
+    const pages = Math.max(1, Math.ceil(levels.length / 3));
+    this.customPage = Phaser.Math.Clamp(this.customPage, 0, pages - 1);
+    levels
+      .slice(this.customPage * 3, this.customPage * 3 + 3)
+      .forEach((level, index) => this.renderLevelCard(level, 56, 174 + index * 72));
+    if (pages > 1) {
+      this.content?.add(
+        createCrispButton(this, {
+          x: 460,
+          y: 396,
+          width: 36,
+          height: 30,
+          label: '◀',
+          onClick: () => {
+            this.customPage = (this.customPage + pages - 1) % pages;
+            this.refreshContent();
+          },
+        })
+      );
+      this.content?.add(
+        createCrispText(this, 494, 388, `${this.customPage + 1}/${pages}`, {
+          fontSize: '14px',
+          color: '#fff7ed',
+        })
+      );
+      this.content?.add(
+        createCrispButton(this, {
+          x: 545,
+          y: 396,
+          width: 36,
+          height: 30,
+          label: '▶',
+          onClick: () => {
+            this.customPage = (this.customPage + 1) % pages;
+            this.refreshContent();
+          },
+        })
+      );
+    }
+  }
+
+  private renderLevelCard(level: CustomLevelData, x: number, y: number): void {
+    const box = this.add.graphics();
+    const highlight = this.sharedLevel?.id === level.id;
+    box.fillStyle(highlight ? 0x17351f : 0x101a2c, 0.9).fillRoundedRect(x, y, 532, 62, 13);
+    box
+      .lineStyle(2, highlight ? 0x4ade80 : 0x38bdf8, highlight ? 0.75 : 0.24)
+      .strokeRoundedRect(x, y, 532, 62, 13);
+    this.content?.add(box);
+    this.content?.add(
+      createCrispText(this, x + 14, y + 9, level.name, { fontSize: '16px', color: '#fff7ed' })
+    );
+    this.content?.add(
+      createCrispText(
+        this,
+        x + 14,
+        y + 35,
+        `от ${level.author} • ${level.targetFloors} эт. • ♥${level.hearts} • лава ${level.lavaSpeed}`,
+        { fontSize: '11px', color: '#bae6fd', fontFamily: 'Rubik, Arial' }
+      )
+    );
+    const actions: Array<[string, number, () => void]> = [
+      ['▶', 424, () => this.startCustom(level)],
+      ['✏️', 466, () => this.scene.start(SCENES.EDITOR, { level })],
+      ['🔗', 508, () => void openShareLevelModal(buildShareUrl(level), encodeCustomLevel(level))],
+    ];
+    for (const [label, bx, fn] of actions)
+      this.content?.add(
+        createCrispButton(this, {
+          x: bx,
+          y: y + 33,
+          width: 36,
+          height: 32,
+          label,
+          fontSize: 14,
+          onClick: fn,
+        })
+      );
+    if (!level.builtin)
+      this.content?.add(
+        createCrispButton(this, {
+          x: 550,
+          y: y + 33,
+          width: 34,
+          height: 32,
+          label: '🗑',
+          fontSize: 13,
+          fillColor: 0x3f1420,
+          onClick: () => {
+            deleteCustomLevel(level.id);
+            this.refreshContent();
+          },
+        })
+      );
+  }
+
+  private async importLevel(): Promise<void> {
+    const code = await promptImportLevelModal();
+    if (!code) return;
+    const level = decodeCustomLevel(code);
+    if (level) {
+      saveCustomLevel(level);
+      this.sharedLevel = level;
+      this.refreshContent();
+    }
+  }
+
+  private createHeroAndCta(): void {
+    const skin = getSkinById(getSelectedSkin());
+    const armor = getArmorById(getSelectedArmor());
+    const weapon = getWeaponById(getSelectedWeapon());
+    const card = this.add.container(174, 467);
+    const bg = this.add.graphics();
+    bg.fillStyle(0x101a2c, 0.9).fillRoundedRect(-130, -55, 260, 110, 18);
+    bg.lineStyle(2, 0x38bdf8, 0.32).strokeRoundedRect(-130, -55, 260, 110, 18);
+    const sprite = this.add
+      .sprite(-86, 8, `skin_${skin.id}_idle_0`)
+      .setScale(1.35)
+      .play(`skin_${skin.id}_idle`);
+    const name = createCrispText(this, -44, -32, skin.nameRu.toUpperCase(), {
+      fontSize: '14px',
+      color: '#fff7ed',
+    });
+    const gearText =
+      armor.id === 'none' && weapon.id === 'none'
+        ? 'Магазин брони и мечей →'
+        : `🛡 ${armor.nameRu.replace(' броня', '')} • ⚔ ${weapon.nameRu.replace(' меч', '')}`;
+    const gear = createCrispText(this, -44, -4, gearText, {
+      fontSize: '11px',
+      color: '#bae6fd',
+      fontFamily: 'Rubik, Arial',
+    });
+    const zone = this.add.zone(0, 0, 260, 110).setInteractive({ useHandCursor: true });
+    zone.on('pointerdown', () => this.scene.start(SCENES.SHOP));
+    card.add([bg, sprite, name, gear, zone] as Phaser.GameObjects.GameObject[]);
+    this.add.existing(card);
+    const play = createCrispButton(this, {
+      x: 442,
+      y: 466,
+      width: 190,
+      height: 58,
+      label: 'ИГРАТЬ',
+      fontSize: 25,
+      fillColor: 0x9a3412,
+      hoverFillColor: 0xc2410c,
+      borderColor: 0xfb923c,
+      onClick: () => this.startSelected(),
+    });
+    this.add.existing(play);
+    createCrispText(
+      this,
+      42,
+      574,
+      '◀▶ / A D — бег • ▲ / W / Пробел — прыжок • F / Shift — удар мечом • P / Esc — пауза',
+      { fontSize: '12px', color: '#94a3b8', fontFamily: 'Rubik, Arial' }
+    );
   }
 
   private createLeaderboardPanel(): void {
-    this.glass(634, 116, 300, 420, 20, 0.66);
-    this.leaderboardTitle = this.text(784, 136, 'ТОП 10', 22, '#ffd166', 'Russo One').setOrigin(
-      0.5,
-      0
-    );
-    this.leaderboardText = this.text(656, 178, 'Загрузка...', 14, '#cbd5e1', 'JetBrains Mono');
+    const panel = this.add.graphics();
+    panel.fillStyle(0x0b1220, 0.78).fillRoundedRect(622, 86, 308, 444, 18);
+    panel.lineStyle(1.5, 0x67e8f9, 0.22).strokeRoundedRect(622, 86, 308, 444, 18);
+    this.leaderboardTitle = createCrispText(this, 646, 100, 'ТОП 10', {
+      fontSize: '20px',
+      color: '#fff7ed',
+    });
+    this.leaderboardText = createCrispText(this, 646, 136, 'Загрузка...', {
+      fontSize: '13px',
+      color: '#bae6fd',
+      fontFamily: 'Rubik, Arial',
+    });
+    void this.loadLeaderboard();
   }
 
   private async loadLeaderboard(): Promise<void> {
-    const id = ++this.leaderboardRequest;
-    if (!this.leaderboardText) return;
+    const request = ++this.leaderboardRequest;
     if (this.mode !== 'CLASSIC') {
       this.leaderboardTitle.setText('РЕКОРДЫ');
       this.leaderboardText.setText(
-        this.mode === 'DAILY'
-          ? 'Единая башня дня.\nГлобальный топ появится\nв следующем обновлении.'
-          : `Лучший этаж:\n${getEndlessBestFloor()}`
+        this.mode === 'CUSTOM'
+          ? 'Выбери свой уровень\nи проверь свою башню!'
+          : 'Рекорды показаны\nна карточке режима.'
       );
       return;
     }
-    this.leaderboardTitle.setText('ТОП 10');
-    this.leaderboardText.setText('Загрузка...');
     const result = await fetchLeaderboardWithSource(this.difficulty, 10);
-    if (id !== this.leaderboardRequest || !this.scene.isActive()) return;
+    if (request !== this.leaderboardRequest || !this.scene.isActive()) return;
     this.leaderboardTitle.setText(result.source === 'remote' ? 'ТОП 10' : 'ТОП 10 • ЛОКАЛЬНО');
-    this.renderLeaderboard(result.entries);
+    this.renderLeaderboardEntries(result.entries);
   }
 
-  private renderLeaderboard(rows: LeaderboardEntry[]): void {
-    if (!rows.length) {
-      this.leaderboardText.setText('Пока нет записей\nили таблица недоступна.');
+  private renderLeaderboardEntries(entries: LeaderboardEntry[]): void {
+    if (!entries.length) {
+      this.leaderboardText.setText('Пока нет записей.\nПройди башню первым!');
       return;
     }
-    const medals = ['🥇', '🥈', '🥉'];
     this.leaderboardText.setText(
-      rows
-        .map(
-          (row, index) =>
-            `${medals[index] ?? `${index + 1}.`} ${row.name.padEnd(12, ' ')} ${formatTime(row.timeMs, true)}`
-        )
+      entries
+        .map((entry, index) => `${index + 1}. ${entry.name} — ${formatTime(entry.timeMs)}`)
         .join('\n')
     );
   }
 
-  private createFooter(): void {
-    this.text(
-      42,
-      GAME_HEIGHT - 36,
-      'A/D или ◀▶ — бег • W/▲/Пробел — прыжок и двойной • Стены — отскок • P/Esc — пауза',
-      12,
-      '#94a3b8'
-    );
+  private setupKeyboard(): void {
+    this.input.keyboard?.on('keydown', (event: KeyboardEvent) => {
+      if (
+        document.activeElement?.tagName === 'INPUT' ||
+        document.activeElement?.tagName === 'TEXTAREA'
+      )
+        return;
+      if (this.mode === 'CLASSIC') {
+        const levels = Object.values(DifficultyLevel);
+        if (event.code === 'ArrowLeft')
+          this.difficultyIndex = Math.max(0, this.difficultyIndex - 1);
+        if (event.code === 'ArrowRight')
+          this.difficultyIndex = Math.min(levels.length - 1, this.difficultyIndex + 1);
+        if (event.code === 'ArrowUp') this.difficultyIndex = Math.max(0, this.difficultyIndex - 2);
+        if (event.code === 'ArrowDown')
+          this.difficultyIndex = Math.min(levels.length - 1, this.difficultyIndex + 2);
+        this.difficulty = levels[this.difficultyIndex];
+        if (event.code.startsWith('Arrow')) this.refreshContent();
+      }
+      if (event.code === 'Enter' || event.code === 'Space') this.startSelected();
+    });
   }
 
-  private startGame(): void {
-    soundEngine.unlock();
-    soundEngine.playUiClick();
+  private startSelected(): void {
+    if (this.mode === 'CUSTOM') {
+      const level = this.allCustomLevels()[0];
+      if (level) this.startCustom(level);
+      return;
+    }
     this.scene.start(SCENES.GAME, { difficulty: this.difficulty, mode: this.mode });
+  }
+
+  private startCustom(level: CustomLevelData): void {
+    this.scene.start(SCENES.GAME, {
+      difficulty: DifficultyLevel.NORMAL,
+      mode: 'CUSTOM',
+      customLevel: level,
+    });
   }
 }

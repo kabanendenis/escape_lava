@@ -1,16 +1,21 @@
 import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH } from '../config';
+import { UI_TEXT_RESOLUTION } from '../ui/uiHelpers';
 
 export class EffectsManager {
   private scene: Phaser.Scene;
-  private vignette: Phaser.GameObjects.Graphics;
+  private vignette: Phaser.GameObjects.Image;
   private flashOverlay: Phaser.GameObjects.Rectangle;
   private hitStopActive = false;
   private destroyed = false;
 
   constructor(scene: Phaser.Scene) {
     this.scene = scene;
-    this.vignette = scene.add.graphics().setScrollFactor(0).setDepth(850);
+    this.vignette = scene.add
+      .image(GAME_WIDTH / 2, GAME_HEIGHT / 2, 'danger_vignette')
+      .setScrollFactor(0)
+      .setDepth(850)
+      .setAlpha(0);
     this.flashOverlay = scene.add
       .rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0xff2038, 0)
       .setScrollFactor(0)
@@ -83,40 +88,12 @@ export class EffectsManager {
       });
     }
 
-    const ring = this.scene.add.graphics().setDepth(149);
-    ring.lineStyle(3, color, 0.85);
-    ring.strokeCircle(x, y, 8);
-    this.scene.tweens.addCounter({
-      from: 0,
-      to: 1,
-      duration: 330,
-      ease: 'Cubic.easeOut',
-      onUpdate: (tween) => {
-        const t = tween.getValue() ?? 0;
-        ring.clear();
-        ring.lineStyle(3 * (1 - t), color, 0.85 * (1 - t));
-        ring.strokeCircle(x, y, 8 + t * 42);
-      },
-      onComplete: () => ring.destroy(),
-    });
+    this.spawnFxRing(x, y, color, 1.65, 1.65, 330, 149);
   }
 
   spawnPortalWarp(x: number, y: number, color: number): void {
     this.spawnPickupBurst(x, y, color, 14);
-    const warp = this.scene.add.graphics().setDepth(151);
-    this.scene.tweens.addCounter({
-      from: 0,
-      to: 1,
-      duration: 420,
-      ease: 'Cubic.easeOut',
-      onUpdate: (tween) => {
-        const t = tween.getValue() ?? 0;
-        warp.clear();
-        warp.lineStyle(4 * (1 - t), color, 0.9 * (1 - t));
-        warp.strokeEllipse(x, y, 24 + t * 70, 42 + t * 110);
-      },
-      onComplete: () => warp.destroy(),
-    });
+    this.spawnFxRing(x, y, color, 1.7, 2.7, 420, 151);
   }
 
   spawnCrumbleDebris(x: number, y: number, widthPx: number): void {
@@ -142,26 +119,14 @@ export class EffectsManager {
   }
 
   spawnBounceWave(x: number, y: number): void {
-    const wave = this.scene.add.graphics().setDepth(145);
-    this.scene.tweens.addCounter({
-      from: 0,
-      to: 1,
-      duration: 360,
-      ease: 'Cubic.easeOut',
-      onUpdate: (tween) => {
-        const t = tween.getValue() ?? 0;
-        wave.clear();
-        wave.lineStyle(4 * (1 - t), 0xa3e635, 0.85 * (1 - t));
-        wave.strokeEllipse(x, y, 24 + t * 92, 10 + t * 28);
-      },
-      onComplete: () => wave.destroy(),
-    });
+    this.spawnFxRing(x, y, 0xa3e635, 2.2, 0.85, 360, 145);
   }
 
   spawnFloatingText(x: number, y: number, text: string, color: string, fontSize = 20): void {
     const label = this.scene.add
       .text(x, y, text, {
         fontFamily: 'Arial Black, Arial, sans-serif',
+        resolution: UI_TEXT_RESOLUTION,
         fontSize: `${fontSize}px`,
         color,
         stroke: '#08111f',
@@ -181,33 +146,12 @@ export class EffectsManager {
   }
 
   updateDangerVignette(dangerLevel: number, time: number): void {
-    this.vignette.clear();
     if (dangerLevel <= 0.02) {
+      this.vignette.setAlpha(0);
       return;
     }
-
     const pulse = dangerLevel > 0.35 ? 0.78 + Math.sin(time / 145) * 0.22 : 1;
-    const alpha = Math.min(0.42, dangerLevel * 0.46) * pulse;
-    const bottomHeight = 105 + dangerLevel * 75;
-    for (let index = 0; index < 18; index++) {
-      const stripAlpha = alpha * (1 - index / 18) * 0.32;
-      this.vignette.fillStyle(0xff3200, stripAlpha);
-      this.vignette.fillRect(
-        0,
-        GAME_HEIGHT - bottomHeight + index * (bottomHeight / 18),
-        GAME_WIDTH,
-        bottomHeight / 18 + 1
-      );
-    }
-
-    const edgeAlpha = alpha * 0.32;
-    for (let index = 0; index < 9; index++) {
-      const size = 8 + index * 8;
-      const stripAlpha = edgeAlpha * (1 - index / 9);
-      this.vignette.fillStyle(0xff5400, stripAlpha);
-      this.vignette.fillRect(0, 0, size, GAME_HEIGHT);
-      this.vignette.fillRect(GAME_WIDTH - size, 0, size, GAME_HEIGHT);
-    }
+    this.vignette.setAlpha(Math.min(0.78, dangerLevel * 0.82) * pulse);
   }
 
   flashDamage(): void {
@@ -233,6 +177,76 @@ export class EffectsManager {
         this.scene.physics.world.resume();
       }
       this.hitStopActive = false;
+    });
+  }
+
+  spawnSwordSlash(x: number, y: number, flipX: boolean, color: number, range: number): void {
+    const slash = this.scene.add
+      .image(x, y, 'sword_slash')
+      .setTint(color)
+      .setFlipX(flipX)
+      .setScale(range / 96)
+      .setAlpha(0.88)
+      .setDepth(260)
+      .setBlendMode(Phaser.BlendModes.ADD);
+    this.scene.tweens.add({
+      targets: slash,
+      alpha: 0,
+      scaleX: (range / 96) * 1.45,
+      scaleY: (range / 96) * 1.25,
+      rotation: flipX ? -0.18 : 0.18,
+      duration: 150,
+      ease: 'Cubic.easeOut',
+      onComplete: () => slash.destroy(),
+    });
+  }
+
+  spawnZombiePoof(x: number, y: number, color = 0x3fae52): void {
+    for (let index = 0; index < 11; index++) {
+      const poof = this.scene.add
+        .image(x, y - 8, index % 3 === 0 ? 'particle_debris' : 'particle_smoke')
+        .setTint(index % 3 === 0 ? color : 0x86efac)
+        .setDepth(170)
+        .setAlpha(0.82)
+        .setScale(0.65);
+      const angle = (index / 11) * Math.PI * 2;
+      this.scene.tweens.add({
+        targets: poof,
+        x: x + Math.cos(angle) * Phaser.Math.Between(12, 36),
+        y: y - 8 + Math.sin(angle) * Phaser.Math.Between(8, 30) - 10,
+        alpha: 0,
+        rotation: Phaser.Math.FloatBetween(-1.8, 1.8),
+        duration: 460,
+        ease: 'Quad.easeOut',
+        onComplete: () => poof.destroy(),
+      });
+    }
+  }
+
+  private spawnFxRing(
+    x: number,
+    y: number,
+    color: number,
+    scaleX: number,
+    scaleY: number,
+    duration: number,
+    depth: number
+  ): void {
+    const ring = this.scene.add
+      .image(x, y, 'fx_ring')
+      .setTint(color)
+      .setScale(0.18, 0.18)
+      .setAlpha(0.9)
+      .setDepth(depth)
+      .setBlendMode(Phaser.BlendModes.ADD);
+    this.scene.tweens.add({
+      targets: ring,
+      scaleX,
+      scaleY,
+      alpha: 0,
+      duration,
+      ease: 'Cubic.easeOut',
+      onComplete: () => ring.destroy(),
     });
   }
 

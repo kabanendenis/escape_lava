@@ -4,11 +4,14 @@ export enum DifficultyLevel {
   NORMAL = 'NORMAL',
   HARD = 'HARD',
   HARDCORE = 'HARDCORE',
+  EXTREME = 'EXTREME',
 }
 
-export type GameMode = 'CLASSIC' | 'ENDLESS' | 'DAILY';
+export type GameMode = 'CLASSIC' | 'ENDLESS' | 'DAILY' | 'CUSTOM';
 export type PlatformKind = 'normal' | 'crumbling' | 'moving' | 'bouncy';
 export type PowerUpKind = 'shield' | 'magnet' | 'freeze';
+export type ArmorTier = 'none' | 'paper' | 'copper' | 'iron' | 'mithril' | 'obsidian';
+export type WeaponTier = 'none' | 'copper' | 'iron' | 'mithril' | 'obsidian';
 export type SkinId = 'cyber' | 'magma' | 'ninja' | 'astro_cat' | 'skeleton' | 'phoenix';
 export type BiomeId = 'magma' | 'fortress' | 'crystal' | 'sky';
 export type AchievementId =
@@ -18,7 +21,10 @@ export type AchievementId =
   | 'combo_master'
   | 'sky_climber'
   | 'hardcore_win'
-  | 'skin_buyer';
+  | 'skin_buyer'
+  | 'zombie_slayer'
+  | 'extreme_win'
+  | 'level_creator';
 
 export interface SkinDefinition {
   id: SkinId;
@@ -71,6 +77,75 @@ export interface DifficultySettings {
   targetFloors: number;
   heartSpawnChance: number;
   patternWeights: PatternWeights;
+  zombie: ZombieSpawnConfig;
+}
+
+export interface ZombieSpawnConfig {
+  spawnChance: number;
+  armorChance: number;
+  weaponChance: number;
+  allowedArmors: Exclude<ArmorTier, 'none'>[];
+  allowedWeapons: Exclude<WeaponTier, 'none'>[];
+  speed: number;
+}
+
+export interface ArmorDefinition {
+  id: ArmorTier;
+  nameRu: string;
+  descriptionRu: string;
+  price: number;
+  defense: number;
+  colorHex: string;
+  colorNum: number;
+  trimColor: string;
+  damageReduction?: number;
+}
+
+export interface WeaponDefinition {
+  id: WeaponTier;
+  nameRu: string;
+  descriptionRu: string;
+  price: number;
+  damage: number;
+  range: number;
+  cooldownMs: number;
+  colorHex: string;
+  colorNum: number;
+  canDeflectFireball?: boolean;
+}
+
+export type CustomLevelObjectType =
+  | 'platform'
+  | 'crumbling'
+  | 'moving'
+  | 'bouncy'
+  | 'ladder'
+  | 'portal'
+  | 'coin'
+  | 'heart'
+  | 'powerup'
+  | 'zombie'
+  | 'zombie_armored'
+  | 'zombie_boss';
+
+export interface CustomLevelObject {
+  type: CustomLevelObjectType;
+  col: number;
+  row: number;
+  width?: number;
+  height?: number;
+}
+export interface CustomLevelData {
+  id: string;
+  name: string;
+  author: string;
+  targetFloors: number;
+  biome: BiomeId;
+  lavaSpeed: number;
+  hearts: number;
+  objects: CustomLevelObject[];
+  createdAt: string;
+  builtin?: boolean;
 }
 
 export interface PatternWeights {
@@ -119,6 +194,11 @@ export interface HighScores {
   ghosts: Partial<Record<DifficultyLevel, GhostSample[]>>;
   tutorialShown: boolean;
   playerName?: string;
+  unlockedArmors: ArmorTier[];
+  selectedArmor: ArmorTier;
+  unlockedWeapons: WeaponTier[];
+  selectedWeapon: WeaponTier;
+  customLevels: CustomLevelData[];
 }
 
 export enum GameState {
@@ -142,4 +222,7 @@ export interface GameData {
   tookDamage?: boolean;
   isNewRecord?: boolean;
   newlyUnlockedAchievements?: AchievementId[];
+  customLevel?: CustomLevelData;
+  returnToEditor?: boolean;
+  zombiesDefeated?: number;
 }

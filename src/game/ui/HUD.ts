@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { GAME_WIDTH } from '../config';
+import { createCrispText } from './uiHelpers';
 
 export interface HUDState {
   health: number;
@@ -19,6 +20,11 @@ export interface HUDState {
   finishY: number;
   startY: number;
   lavaFrozen: boolean;
+  armor: number;
+  maxArmor: number;
+  armorColor: string;
+  weaponName: string;
+  weaponColor: string;
 }
 
 export interface HUDCallbacks {
@@ -29,7 +35,8 @@ export interface HUDCallbacks {
 
 export class HUD extends Phaser.GameObjects.Container {
   private hearts: Phaser.GameObjects.Image[] = [];
-  private maxHearts: number;
+  private armorText: Phaser.GameObjects.Text;
+  private weaponText: Phaser.GameObjects.Text;
   private timerText: Phaser.GameObjects.Text;
   private biomeText: Phaser.GameObjects.Text;
   private floorText: Phaser.GameObjects.Text;
@@ -41,12 +48,15 @@ export class HUD extends Phaser.GameObjects.Container {
   private freezeText: Phaser.GameObjects.Text;
   private sfxText: Phaser.GameObjects.Text;
   private musicText: Phaser.GameObjects.Text;
-  private minimap: Phaser.GameObjects.Graphics;
+  private minimapBase: Phaser.GameObjects.Graphics;
+  private minimapFlag: Phaser.GameObjects.Graphics;
+  private lavaBar: Phaser.GameObjects.Rectangle;
+  private playerDot: Phaser.GameObjects.Arc;
   private lastCoins = -1;
+  private badgeLastValues = new Map<Phaser.GameObjects.Text, string>();
 
   constructor(scene: Phaser.Scene, maxHearts: number, callbacks: HUDCallbacks) {
     super(scene, 0, 0);
-    this.maxHearts = maxHearts;
     scene.add.existing(this);
     this.setScrollFactor(0).setDepth(900);
 
@@ -55,15 +65,18 @@ export class HUD extends Phaser.GameObjects.Container {
       this.hearts.push(heart);
       this.add(heart);
     }
+    this.armorText = this.makeText(15, 40, '', 13, '#cbd5e1');
+    this.weaponText = this.makeText(15, 116, '', 12, '#fbbf24');
+    this.add([this.armorText, this.weaponText]);
 
-    this.shieldText = this.makePill(15, 43, 'ЩИТ', '#67e8f9');
-    this.addGlass(8, 62, 75, 29, 14);
-    this.coinIcon = scene.add.image(18, 76, 'coin_0').setScale(0.82);
-    this.coinText = this.makeText(39, 67, '0', 19, '#ffd166');
+    this.shieldText = this.makePill(104, 40, 'ЩИТ', '#67e8f9');
+    this.addGlass(8, 67, 75, 29, 14);
+    this.coinIcon = scene.add.image(18, 81, 'coin_0').setScale(0.82);
+    this.coinText = this.makeText(39, 72, '0', 19, '#ffd166');
     this.add([this.coinIcon, this.coinText]);
-    this.comboText = this.makePill(91, 61, '', '#facc15');
-    this.magnetText = this.makePill(15, 91, '', '#f0abfc');
-    this.freezeText = this.makePill(96, 91, '', '#a5f3fc');
+    this.comboText = this.makePill(91, 66, '', '#facc15');
+    this.magnetText = this.makePill(15, 96, '', '#f0abfc');
+    this.freezeText = this.makePill(96, 96, '', '#a5f3fc');
 
     this.timerText = this.makeText(GAME_WIDTH / 2, 12, '00:00.0', 23, '#ffffff', 'JetBrains Mono');
     this.timerText.setOrigin(0.5, 0);
@@ -85,8 +98,19 @@ export class HUD extends Phaser.GameObjects.Container {
     bx += 39;
     this.makeIconButton(bx, 15, '⏸', callbacks.onTogglePause);
 
-    this.minimap = scene.add.graphics();
-    this.add(this.minimap);
+    const x = GAME_WIDTH - 22;
+    const top = 115;
+    const height = 360;
+    this.minimapBase = scene.add.graphics();
+    this.minimapBase.fillStyle(0x07111f, 0.68).fillRoundedRect(x - 5, top, 10, height, 5);
+    this.minimapBase.lineStyle(1, 0x7dd3fc, 0.22).strokeRoundedRect(x - 5, top, 10, height, 5);
+    this.lavaBar = scene.add.rectangle(x, top + height, 6, 0, 0xff5e1a, 0.78).setOrigin(0.5, 1);
+    this.playerDot = scene.add.circle(x, top + height, 5, 0xfacc15);
+    this.minimapFlag = scene.add.graphics();
+    this.minimapFlag.fillStyle(0xfbbf24, 1);
+    this.minimapFlag.fillTriangle(x - 6, top - 3, x + 7, top + 2, x - 6, top + 8);
+    this.minimapFlag.fillRect(x - 7, top - 3, 2, 13);
+    this.add([this.minimapBase, this.lavaBar, this.playerDot, this.minimapFlag]);
   }
 
   private makeText(
@@ -97,12 +121,10 @@ export class HUD extends Phaser.GameObjects.Container {
     color: string,
     font = 'Russo One'
   ): Phaser.GameObjects.Text {
-    return this.scene.add.text(x, y, text, {
+    return createCrispText(this.scene, x, y, text, {
       fontFamily: `${font}, Rubik, Arial, sans-serif`,
       fontSize: `${size}px`,
       color,
-      stroke: '#050814',
-      strokeThickness: 3,
     });
   }
 
@@ -111,7 +133,6 @@ export class HUD extends Phaser.GameObjects.Container {
     g.fillStyle(0x07111f, 0.58).fillRoundedRect(x, y, w, h, r);
     g.lineStyle(1, 0x7dd3fc, 0.18).strokeRoundedRect(x, y, w, h, r);
     this.addAt(g, 0);
-    g.setPosition(0, 0);
   }
 
   private makePill(x: number, y: number, text: string, color: string): Phaser.GameObjects.Text {
@@ -136,8 +157,13 @@ export class HUD extends Phaser.GameObjects.Container {
   ): Phaser.GameObjects.Text {
     this.addGlass(x - 4, y - 5, 32, 32, 10);
     const t = this.makeText(x + 5, y, label, 16, '#e0f2fe', 'Rubik');
-    t.setInteractive({ useHandCursor: true }).on('pointerdown', callback);
-    this.add(t);
+    const zone = this.scene.add
+      .zone(x + 12, y + 11, 34, 34)
+      .setInteractive({ useHandCursor: true });
+    zone.on('pointerover', () => t.setTint(0x7dd3fc));
+    zone.on('pointerout', () => t.clearTint());
+    zone.on('pointerdown', callback);
+    this.add([t, zone]);
     return t;
   }
 
@@ -164,6 +190,15 @@ export class HUD extends Phaser.GameObjects.Container {
     }
     this.lastCoins = state.coins;
 
+    this.armorText
+      .setText(state.maxArmor > 0 ? `🛡 ${state.armor}/${state.maxArmor}` : '')
+      .setColor(state.armorColor)
+      .setVisible(state.maxArmor > 0);
+    this.weaponText
+      .setText(state.weaponName ? `⚔ ${state.weaponName} [F]` : '')
+      .setColor(state.weaponColor)
+      .setVisible(state.weaponName.length > 0);
+
     this.setBadge(this.comboText, state.combo >= 2 ? `КОМБО x${state.combo}` : '');
     this.setBadge(this.shieldText, state.hasShield ? 'ЩИТ' : '');
     this.setBadge(
@@ -174,7 +209,7 @@ export class HUD extends Phaser.GameObjects.Container {
       this.freezeText,
       state.freezeMs > 0 ? `ЛЁД ${Math.ceil(state.freezeMs / 1000)}` : ''
     );
-    this.drawMinimap(state);
+    this.updateMinimap(state);
   }
 
   private setBadge(text: Phaser.GameObjects.Text, value: string): void {
@@ -182,7 +217,12 @@ export class HUD extends Phaser.GameObjects.Container {
     const visible = value.length > 0;
     text.setText(value).setVisible(visible);
     bg.setVisible(visible);
-    if (!visible) return;
+    if (this.badgeLastValues.get(text) === value) return;
+    this.badgeLastValues.set(text, value);
+    if (!visible) {
+      bg.clear();
+      return;
+    }
     const x = text.getData('pillX') as number;
     const y = text.getData('pillY') as number;
     const color = Phaser.Display.Color.HexStringToColor(text.getData('pillColor') as string).color;
@@ -192,28 +232,23 @@ export class HUD extends Phaser.GameObjects.Container {
     bg.lineStyle(1.4, color, 0.48).strokeRoundedRect(x, y, width, 24, 12);
   }
 
-  private drawMinimap(state: HUDState): void {
+  private updateMinimap(state: HUDState): void {
     const x = GAME_WIDTH - 22;
     const top = 115;
     const height = 360;
     const bottom = top + height;
-    const g = this.minimap;
-    g.clear();
-    g.fillStyle(0x07111f, 0.68).fillRoundedRect(x - 5, top, 10, height, 5);
-    g.lineStyle(1, 0x7dd3fc, 0.22).strokeRoundedRect(x - 5, top, 10, height, 5);
     const span = Math.max(1, state.startY - state.finishY);
     const ratio = Phaser.Math.Clamp((state.startY - state.playerY) / span, 0, 1);
     const lavaRatio = Phaser.Math.Clamp((state.startY - state.lavaY) / span, 0, 1);
-    const lavaY = bottom - lavaRatio * height;
-    g.fillStyle(state.lavaFrozen ? 0x67e8f9 : 0xff5e1a, 0.78);
-    g.fillRoundedRect(x - 3, lavaY, 6, bottom - lavaY, 3);
-    const playerY = bottom - ratio * height;
-    g.fillStyle(state.hasShield ? 0x67e8f9 : 0xfacc15, 1).fillCircle(x, playerY, 5);
-    if (!state.isEndless) {
-      g.fillStyle(0xfbbf24, 1);
-      g.fillTriangle(x - 6, top - 3, x + 7, top + 2, x - 6, top + 8);
-      g.fillRect(x - 7, top - 3, 2, 13);
-    }
+    const lavaHeight = lavaRatio * height;
+    this.lavaBar
+      .setPosition(x, bottom)
+      .setSize(6, Math.max(1, lavaHeight))
+      .setFillStyle(state.lavaFrozen ? 0x67e8f9 : 0xff5e1a, 0.78);
+    this.playerDot
+      .setPosition(x, bottom - ratio * height)
+      .setFillStyle(state.hasShield ? 0x67e8f9 : 0xfacc15);
+    this.minimapFlag.setVisible(!state.isEndless);
   }
 
   setAudioLabels(soundMuted: boolean, musicMuted: boolean): void {

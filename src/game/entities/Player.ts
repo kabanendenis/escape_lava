@@ -1,9 +1,9 @@
 import Phaser from 'phaser';
-import { GAME_WIDTH, LAVA, PLAYER, WALL_THICKNESS } from '../config';
+import { GAME_WIDTH, LAVA, PLAYER, WALL_THICKNESS, getArmorById, getWeaponById } from '../config';
 import { getSkinById } from '../config/SkinsConfig';
 import { soundEngine } from '../managers/SoundEngine';
 import { EffectsManager } from '../systems/EffectsManager';
-import { SkinId } from '../types';
+import { ArmorTier, SkinId, WeaponTier } from '../types';
 
 interface PlayerInput {
   left: boolean;
@@ -50,11 +50,19 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private jumpCutApplied = false;
   private springLaunched = false;
   private shieldActive = false;
-  private shieldGraphic: Phaser.GameObjects.Graphics;
+  private shieldGraphic: Phaser.GameObjects.Image;
   private magnetTimer = 0;
-  private magnetGraphic: Phaser.GameObjects.Graphics;
+  private magnetGraphic: Phaser.GameObjects.Image;
   private tookDamageCount = 0;
   private previousBottom = 0;
+  private armorTier: ArmorTier;
+  private weaponTier: WeaponTier;
+  private maxArmor: number;
+  private armor: number;
+  private armorHelmet: Phaser.GameObjects.Image | null = null;
+  private swordImage: Phaser.GameObjects.Image | null = null;
+  private attackCooldown = 0;
+  private attackAnimTimer = 0;
 
   constructor(
     scene: Phaser.Scene,
@@ -62,7 +70,9 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     y: number,
     maxHealth: number,
     skinId: SkinId,
-    effects: EffectsManager
+    effects: EffectsManager,
+    armorTier: ArmorTier = 'none',
+    weaponTier: WeaponTier = 'none'
   ) {
     super(scene, x, y, `skin_${skinId}_idle_0`);
 
@@ -70,6 +80,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.health = maxHealth;
     this.skinId = skinId;
     this.effects = effects;
+    this.armorTier = armorTier;
+    this.weaponTier = weaponTier;
+    this.maxArmor = getArmorById(armorTier).defense;
+    this.armor = this.maxArmor;
     const skin = getSkinById(skinId);
     this.trailColor = skin.trailColor;
     this.glowColor = skin.glowColor;
@@ -87,8 +101,18 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     body.setMaxVelocityY(PLAYER.MAX_FALL_SPEED);
     this.previousBottom = body.y + body.height;
 
-    this.shieldGraphic = scene.add.graphics().setDepth(99).setVisible(false);
-    this.magnetGraphic = scene.add.graphics().setDepth(99).setVisible(false);
+    this.shieldGraphic = scene.add.image(x, y, 'fx_shield_ring').setDepth(99).setVisible(false);
+    this.magnetGraphic = scene.add.image(x, y, 'fx_magnet_ring').setDepth(99).setVisible(false);
+    if (armorTier !== 'none')
+      this.armorHelmet = scene.add
+        .image(x, y - 17, `armor_helmet_${armorTier}`)
+        .setDepth(101)
+        .setScale(0.95);
+    if (weaponTier !== 'none')
+      this.swordImage = scene.add
+        .image(x + 13, y + 4, `sword_${weaponTier}`)
+        .setDepth(101)
+        .setScale(0.78);
     this.anims.play(`skin_${skinId}_idle`);
   }
 
@@ -120,6 +144,21 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     }
     if (this.wallJumpLockTimer > 0) {
       this.wallJumpLockTimer -= delta;
+    }
+    if (this.attackCooldown > 0) this.attackCooldown = Math.max(0, this.attackCooldown - delta);
+    if (this.attackAnimTimer > 0) this.attackAnimTimer = Math.max(0, this.attackAnimTimer - delta);
+    if (this.armorHelmet)
+      this.armorHelmet
+        .setPosition(this.x, this.y - 17)
+        .setFlipX(this.flipX)
+        .setVisible(this.armor > 0);
+    if (this.swordImage) {
+      const facing = this.flipX ? -1 : 1;
+      const swing = this.attackAnimTimer > 0 ? 10 : 0;
+      this.swordImage
+        .setPosition(this.x + facing * (13 + swing), this.y + 4)
+        .setFlipX(this.flipX)
+        .setRotation(facing * (this.attackAnimTimer > 0 ? 0.72 : 0.18));
     }
     if (this.magnetTimer > 0) {
       this.magnetTimer = Math.max(0, this.magnetTimer - delta);
@@ -389,25 +428,32 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     body.setAllowGravity(true);
   }
 
-  private updatePowerupVisuals(_delta: number): void {
+  private updatePowerupVisuals(delta: number): void {
     if (this.shieldActive) {
       const pulse = 1 + Math.sin(this.scene.time.now / 120) * 0.05;
       this.shieldGraphic.setVisible(true).setPosition(this.x, this.y).setScale(pulse);
-      this.shieldGraphic.clear();
-      this.shieldGraphic.lineStyle(2.5, 0x67e8f9, 0.72);
-      this.shieldGraphic.strokeCircle(0, 0, 29);
-      this.shieldGraphic.lineStyle(1, 0xffffff, 0.42);
-      this.shieldGraphic.strokeCircle(0, 0, 24);
     } else {
       this.shieldGraphic.setVisible(false);
     }
 
+    if (this.attackCooldown > 0) this.attackCooldown = Math.max(0, this.attackCooldown - delta);
+    if (this.attackAnimTimer > 0) this.attackAnimTimer = Math.max(0, this.attackAnimTimer - delta);
+    if (this.armorHelmet)
+      this.armorHelmet
+        .setPosition(this.x, this.y - 17)
+        .setFlipX(this.flipX)
+        .setVisible(this.armor > 0);
+    if (this.swordImage) {
+      const facing = this.flipX ? -1 : 1;
+      const swing = this.attackAnimTimer > 0 ? 10 : 0;
+      this.swordImage
+        .setPosition(this.x + facing * (13 + swing), this.y + 4)
+        .setFlipX(this.flipX)
+        .setRotation(facing * (this.attackAnimTimer > 0 ? 0.72 : 0.18));
+    }
     if (this.magnetTimer > 0) {
       const pulse = 1 + Math.sin(this.scene.time.now / 150) * 0.1;
       this.magnetGraphic.setVisible(true).setPosition(this.x, this.y).setScale(pulse);
-      this.magnetGraphic.clear();
-      this.magnetGraphic.lineStyle(1.8, 0xf0abfc, 0.45);
-      this.magnetGraphic.strokeCircle(0, 0, 34);
     } else {
       this.magnetGraphic.setVisible(false);
     }
@@ -484,18 +530,84 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     return this.magnetTimer;
   }
 
-  takeDamage(amount: number): void {
-    if (this.isInvincible) {
-      return;
+  takeDamage(amount: number): 'ignored' | 'shield' | 'armor' | 'health' {
+    if (this.isInvincible) return 'ignored';
+    if (this.consumeShield()) return 'shield';
+    if (this.armor > 0) {
+      this.armor = Math.max(0, this.armor - 1);
+      this.isInvincible = true;
+      this.invincibilityTimer = PLAYER.INVINCIBILITY_MS;
+      const armorDef = getArmorById(this.armorTier);
+      soundEngine.playArmorHit(this.armorTier);
+      this.effects.spawnPickupBurst(this.x, this.y, armorDef.colorNum, 10);
+      this.effects.spawnFloatingText(
+        this.x,
+        this.y - 28,
+        this.armor > 0 ? 'БРОНЯ!' : 'БРОНЯ СЛОМАНА!',
+        armorDef.colorHex,
+        16
+      );
+      const body = this.body as Phaser.Physics.Arcade.Body;
+      body.velocity.y = Math.min(body.velocity.y, -260);
+      return 'armor';
     }
-    if (this.consumeShield()) {
-      return;
-    }
-
     this.health = Math.max(0, this.health - amount);
     this.tookDamageCount += 1;
     this.isInvincible = true;
     this.invincibilityTimer = PLAYER.INVINCIBILITY_MS;
+    return 'health';
+  }
+
+  tryAttack(): {
+    x: number;
+    y: number;
+    range: number;
+    damage: number;
+    canDeflectFireball: boolean;
+    facing: number;
+  } | null {
+    const weapon = getWeaponById(this.weaponTier);
+    if (this.weaponTier === 'none' || this.attackCooldown > 0) return null;
+    this.attackCooldown = weapon.cooldownMs;
+    this.attackAnimTimer = 170;
+    soundEngine.playSwordSwing();
+    this.effects.spawnSwordSlash(this.x, this.y, this.flipX, weapon.colorNum, weapon.range);
+    const facing = this.flipX ? -1 : 1;
+    return {
+      x: this.x + facing * weapon.range * 0.52,
+      y: this.y,
+      range: weapon.range,
+      damage: weapon.damage,
+      canDeflectFireball: !!weapon.canDeflectFireball,
+      facing,
+    };
+  }
+
+  stompBounce(): void {
+    const body = this.body as Phaser.Physics.Arcade.Body;
+    body.setVelocityY(-435);
+    this.hasAirJump = true;
+    this.isInAirJump = false;
+    this.springLaunched = true;
+    this.jumpCutApplied = false;
+  }
+
+  getAttackCooldownRatio(): number {
+    const cooldown = getWeaponById(this.weaponTier).cooldownMs;
+    return cooldown > 0 ? this.attackCooldown / cooldown : 0;
+  }
+
+  getArmor(): number {
+    return this.armor;
+  }
+  getMaxArmor(): number {
+    return this.maxArmor;
+  }
+  getArmorTier(): ArmorTier {
+    return this.armorTier;
+  }
+  getWeaponTier(): WeaponTier {
+    return this.weaponTier;
   }
 
   heal(amount: number): void {
@@ -565,6 +677,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   destroy(fromScene?: boolean): void {
     this.shieldGraphic.destroy();
     this.magnetGraphic.destroy();
+    this.armorHelmet?.destroy();
+    this.swordImage?.destroy();
     super.destroy(fromScene);
   }
 }
