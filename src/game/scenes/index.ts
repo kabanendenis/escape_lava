@@ -4,3 +4,6 @@ export { GameScene } from './GameScene';
 export { ResultScene } from './ResultScene';
 export { ShopScene } from './ShopScene';
 export { EditorScene } from './EditorScene';
+export { SlopeScene } from './SlopeScene';
+export { LobbyScene } from './LobbyScene';
+export { ArenaScene } from './ArenaScene';

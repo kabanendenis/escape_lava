@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { ARMORS, BIOMES, GAME_HEIGHT, GAME_WIDTH, SKINS, WEAPONS } from '../config';
 import { BiomeDefinition, SkinDefinition } from '../types';
 
-type SkinPose = 'idle' | 'run' | 'jump' | 'fall' | 'flip' | 'wall' | 'climb';
+type SkinPose = 'idle' | 'run' | 'jump' | 'fall' | 'flip' | 'wall' | 'climb' | 'attack';
 type DrawCallback = (ctx: CanvasRenderingContext2D, width: number, height: number) => void;
 
 function makeCanvas(width: number, height: number, draw: DrawCallback): HTMLCanvasElement {
@@ -136,6 +136,44 @@ function skinPosePoints(
         [28 - runA * 5, 45],
       ],
       lean: runA * 0.08,
+    };
+  }
+  if (pose === 'attack') {
+    const windup = frame === 0;
+    return {
+      leftArm: windup
+        ? [
+            [16, 21],
+            [11, 13],
+            [8, 9],
+          ]
+        : [
+            [16, 21],
+            [9, 27],
+            [5, 31],
+          ],
+      rightArm: windup
+        ? [
+            [20, 21],
+            [26, 11],
+            [30, 7],
+          ]
+        : [
+            [20, 21],
+            [30, 23],
+            [34, 27],
+          ],
+      leftLeg: [
+        [16, 31],
+        [13, 39],
+        [10, 46],
+      ],
+      rightLeg: [
+        [20, 31],
+        [25, 38],
+        [29, 44],
+      ],
+      lean: windup ? -0.12 : 0.28,
     };
   }
   if (pose === 'jump') {
@@ -481,6 +519,42 @@ function drawSkinFrame(skin: SkinDefinition, pose: SkinPose, frame: number): HTM
   });
 }
 
+function drawPlatformExtrusion(ctx: CanvasRenderingContext2D, width: number, accent: string): void {
+  const tiles = Math.max(1, Math.round(width / 32));
+  for (let tile = 0; tile < tiles; tile++) {
+    const x = tile * 32;
+    const side = ctx.createLinearGradient(x + 25, 0, x + 32, 0);
+    side.addColorStop(0, 'rgba(0,0,0,0)');
+    side.addColorStop(1, 'rgba(0,0,0,0.34)');
+    ctx.fillStyle = side;
+    ctx.fillRect(x + 25, 9, 7, 19);
+    ctx.fillStyle = 'rgba(255,255,255,0.28)';
+    ctx.beginPath();
+    ctx.moveTo(x + 3, 8);
+    ctx.lineTo(x + 8, 3);
+    ctx.lineTo(x + 29, 3);
+    ctx.lineTo(x + 25, 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.5)';
+    ctx.fillRect(x + 7, 3, 18, 1);
+    ctx.fillStyle = 'rgba(0,0,0,0.24)';
+    ctx.fillRect(x + 30, 8, 1.5, 20);
+  }
+  const underside = ctx.createLinearGradient(0, 26, 0, 32);
+  underside.addColorStop(0, 'rgba(0,0,0,0.12)');
+  underside.addColorStop(1, 'rgba(0,0,0,0.52)');
+  ctx.fillStyle = underside;
+  ctx.fillRect(1, 26, width - 2, 5);
+  ctx.save();
+  ctx.shadowColor = accent;
+  ctx.shadowBlur = 6;
+  ctx.fillStyle = accent;
+  ctx.globalAlpha = 0.55;
+  ctx.fillRect(4, 29, width - 8, 1.5);
+  ctx.restore();
+}
+
 function drawBiomePlatform(biome: BiomeDefinition, tiles: number): HTMLCanvasElement {
   const width = tiles * 32;
   return makeCanvas(width, 32, (ctx) => {
@@ -539,6 +613,7 @@ function drawBiomePlatform(biome: BiomeDefinition, tiles: number): HTMLCanvasEle
         ctx.fillRect(x + 14, 21, 5, 2);
       }
     }
+    drawPlatformExtrusion(ctx, width, biome.platformTopColor);
   });
 }
 
@@ -616,6 +691,11 @@ function drawSpecialPlatform(
       }
       ctx.shadowBlur = 0;
     }
+    drawPlatformExtrusion(
+      ctx,
+      width,
+      kind === 'bouncy' ? '#bef264' : kind === 'moving' ? '#22d3ee' : '#ff8a2a'
+    );
   });
 }
 
@@ -920,6 +1000,7 @@ function generateSkinTextures(scene: Phaser.Scene): void {
     }
     for (let frame = 0; frame < 2; frame++) {
       addCanvas(scene, `skin_${skin.id}_climb_${frame}`, drawSkinFrame(skin, 'climb', frame));
+      addCanvas(scene, `skin_${skin.id}_attack_${frame}`, drawSkinFrame(skin, 'attack', frame));
     }
     addCanvas(scene, `skin_${skin.id}_jump`, drawSkinFrame(skin, 'jump', 0));
     addCanvas(scene, `skin_${skin.id}_fall`, drawSkinFrame(skin, 'fall', 0));
@@ -1210,6 +1291,7 @@ function generateLegacyTextures(scene: Phaser.Scene): void {
 
 function drawZombieFrame(frame: number): HTMLCanvasElement {
   return makeCanvas(36, 48, (ctx) => {
+    const attack = frame >= 10;
     const step = frame % 2 === 0 ? 1 : -1;
     ctx.imageSmoothingEnabled = false;
     const outline = '#101827',
@@ -1223,7 +1305,7 @@ function drawZombieFrame(frame: number): HTMLCanvasElement {
     ctx.fillRect(8, 3, 20, 18);
     ctx.fillStyle = skinDark;
     ctx.fillRect(8, 16, 20, 5);
-    ctx.fillStyle = '#07111f';
+    ctx.fillStyle = attack ? '#ff2d20' : '#07111f';
     ctx.fillRect(13, 9, 4, 4);
     ctx.fillRect(22, 9, 4, 4);
     ctx.fillStyle = '#14532d';
@@ -1238,8 +1320,13 @@ function drawZombieFrame(frame: number): HTMLCanvasElement {
     ctx.fillRect(2, 24, 8, 5);
     ctx.fillRect(26, 24, 8, 5);
     ctx.fillStyle = skin;
-    ctx.fillRect(1, 25, 8, 3);
-    ctx.fillRect(27, 25, 8, 3);
+    if (attack) {
+      ctx.fillRect(1, frame === 10 ? 18 : 28, 8, 3);
+      ctx.fillRect(27, frame === 10 ? 18 : 28, 8, 3);
+    } else {
+      ctx.fillRect(1, 25, 8, 3);
+      ctx.fillRect(27, 25, 8, 3);
+    }
     ctx.fillStyle = pants;
     ctx.fillRect(11, 36, 6, 9);
     ctx.fillRect(20, 36, 6, 9);
@@ -1282,6 +1369,153 @@ function drawArmorHelmet(colorHex: string, trimColor: string): HTMLCanvasElement
     ctx.fillStyle = trimColor;
     ctx.fillRect(4, 2, 18, 2);
     ctx.fillRect(12, 5, 2, 7);
+  });
+}
+
+function drawAxe(colorHex: string, obsidian = false): HTMLCanvasElement {
+  return makeCanvas(40, 40, (ctx) => {
+    ctx.imageSmoothingEnabled = false;
+    ctx.lineJoin = 'miter';
+    // Diagonal sturdy handle from lower-left pommel to upper-right head.
+    ctx.strokeStyle = '#160b08';
+    ctx.lineWidth = 7;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(7, 34);
+    ctx.lineTo(30, 11);
+    ctx.stroke();
+    ctx.strokeStyle = obsidian ? '#24112f' : '#7a3f13';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(8, 33);
+    ctx.lineTo(29, 12);
+    ctx.stroke();
+    ctx.strokeStyle = obsidian ? '#6d28d9' : '#b06a24';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(10, 32);
+    ctx.lineTo(27, 15);
+    ctx.stroke();
+    ctx.fillStyle = '#1f2937';
+    ctx.fillRect(4, 32, 7, 5);
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(5, 32, 4, 1);
+
+    // Heavy double-bit / bearded blade head, mounted across the top shaft.
+    ctx.save();
+    ctx.shadowColor = colorHex;
+    ctx.shadowBlur = obsidian || colorHex === '#38bdf8' ? 8 : 4;
+    ctx.fillStyle = '#1f2937';
+    ctx.beginPath();
+    ctx.moveTo(21, 5);
+    ctx.lineTo(31, 7);
+    ctx.lineTo(36, 13);
+    ctx.lineTo(33, 20);
+    ctx.lineTo(28, 18);
+    ctx.lineTo(25, 23);
+    ctx.lineTo(18, 20);
+    ctx.lineTo(14, 14);
+    ctx.lineTo(17, 9);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = colorHex;
+    ctx.beginPath();
+    // Upper-left curved cutting horn.
+    ctx.moveTo(25, 7);
+    ctx.quadraticCurveTo(15, 2, 8, 8);
+    ctx.quadraticCurveTo(13, 9, 16, 14);
+    // Central bearded body and lower-right bit.
+    ctx.lineTo(25, 19);
+    ctx.quadraticCurveTo(30, 25, 37, 24);
+    ctx.quadraticCurveTo(34, 17, 30, 12);
+    ctx.lineTo(31, 7);
+    ctx.closePath();
+    ctx.fill();
+    // Deep double notch and dark inner shading.
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = 'rgba(20,10,8,0.42)';
+    ctx.beginPath();
+    ctx.moveTo(24, 8);
+    ctx.lineTo(28, 13);
+    ctx.lineTo(25, 20);
+    ctx.lineTo(22, 14);
+    ctx.closePath();
+    ctx.fill();
+    // Bright sharpened cutting rims.
+    ctx.strokeStyle = 'rgba(255,255,255,0.78)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(9, 8);
+    ctx.quadraticCurveTo(14, 9, 17, 14);
+    ctx.moveTo(30, 13);
+    ctx.quadraticCurveTo(34, 18, 36, 23);
+    ctx.stroke();
+    if (obsidian || colorHex === '#38bdf8') {
+      ctx.strokeStyle = colorHex;
+      ctx.globalAlpha = 0.8;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(10, 7);
+      ctx.quadraticCurveTo(20, 1, 31, 7);
+      ctx.moveTo(25, 20);
+      ctx.quadraticCurveTo(31, 26, 37, 24);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+  });
+}
+
+function drawRockChunk(seed: number): HTMLCanvasElement {
+  return makeCanvas(14, 14, (ctx) => {
+    ctx.fillStyle = '#251311';
+    ctx.beginPath();
+    ctx.moveTo(2, 4 + seed);
+    ctx.lineTo(6, 1);
+    ctx.lineTo(12, 4);
+    ctx.lineTo(13, 10);
+    ctx.lineTo(7, 13);
+    ctx.lineTo(2, 11);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#6b3426';
+    ctx.fillRect(4, 4, 7, 6);
+    ctx.fillStyle = '#a85432';
+    ctx.fillRect(4, 3, 5, 2);
+    ctx.strokeStyle = '#ffb703';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(5 + seed, 4);
+    ctx.lineTo(7, 8);
+    ctx.lineTo(5, 11);
+    ctx.stroke();
+  });
+}
+function drawFlame(frame: number): HTMLCanvasElement {
+  return makeCanvas(24, 30, (ctx) => {
+    const sway = frame ? 2 : -1;
+    ctx.shadowColor = '#ff6b00';
+    ctx.shadowBlur = 8;
+    ctx.fillStyle = '#ff5e1a';
+    ctx.beginPath();
+    ctx.moveTo(12, 2);
+    ctx.quadraticCurveTo(22 + sway, 13, 18, 24);
+    ctx.quadraticCurveTo(12, 30, 6, 24);
+    ctx.quadraticCurveTo(2 + sway, 13, 12, 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffd166';
+    ctx.beginPath();
+    ctx.moveTo(12, 8);
+    ctx.quadraticCurveTo(17, 15, 15, 23);
+    ctx.quadraticCurveTo(12, 26, 9, 23);
+    ctx.quadraticCurveTo(7, 15, 12, 8);
+    ctx.fill();
+    ctx.fillStyle = '#fff7ad';
+    ctx.beginPath();
+    ctx.moveTo(12, 14);
+    ctx.quadraticCurveTo(15, 19, 13, 24);
+    ctx.quadraticCurveTo(10, 23, 10, 19);
+    ctx.fill();
   });
 }
 
@@ -1413,15 +1647,101 @@ function generateStageOneTextures(scene: Phaser.Scene): void {
     })
   );
 
-  addCanvas(scene, 'zombie_walk_0', drawZombieFrame(0));
-  addCanvas(scene, 'zombie_walk_1', drawZombieFrame(1));
+  for (let frame = 0; frame < 4; frame++)
+    addCanvas(scene, `zombie_walk_${frame}`, drawZombieFrame(frame));
+  addCanvas(scene, 'zombie_attack_0', drawZombieFrame(10));
+  addCanvas(scene, 'zombie_attack_1', drawZombieFrame(11));
   for (const armor of ARMORS.filter((item) => item.id !== 'none')) {
     addCanvas(scene, `armor_icon_${armor.id}`, drawArmorIcon(armor.colorHex, armor.trimColor));
     addCanvas(scene, `armor_helmet_${armor.id}`, drawArmorHelmet(armor.colorHex, armor.trimColor));
   }
   for (const weapon of WEAPONS.filter((item) => item.id !== 'none')) {
-    addCanvas(scene, `sword_${weapon.id}`, drawSword(weapon.colorHex));
+    if (weapon.kind === 'axe')
+      addCanvas(scene, weapon.id, drawAxe(weapon.colorHex, weapon.id.includes('obsidian')));
+    else addCanvas(scene, `sword_${weapon.id}`, drawSword(weapon.colorHex));
   }
+  addCanvas(
+    scene,
+    'lava_glow_crest',
+    makeCanvas(128, 48, (ctx) => {
+      const g = ctx.createLinearGradient(0, 0, 0, 48);
+      g.addColorStop(0, 'rgba(255,105,20,0)');
+      g.addColorStop(0.42, 'rgba(255,105,20,0.45)');
+      g.addColorStop(0.75, 'rgba(255,220,90,0.92)');
+      g.addColorStop(0.92, 'rgba(255,220,90,0.92)');
+      g.addColorStop(1, 'rgba(255,105,20,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 128, 48);
+    })
+  );
+  addCanvas(
+    scene,
+    'lava_wall_edge',
+    makeCanvas(64, 128, (ctx) => {
+      const waveX = (y: number) => 31 + Math.sin((y / 128) * Math.PI * 4) * 6;
+      // Solid molten body on the left, clipped by a vertically seamless sine-wave front.
+      const body = ctx.createLinearGradient(0, 0, 46, 0);
+      body.addColorStop(0, '#8f1608');
+      body.addColorStop(0.48, '#e64710');
+      body.addColorStop(1, '#ff821c');
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      for (let y = 0; y <= 128; y++) ctx.lineTo(waveX(y), y);
+      ctx.lineTo(0, 128);
+      ctx.closePath();
+      ctx.fillStyle = body;
+      ctx.fill();
+      // Smooth yellow-white molten crest following the same seamless wave.
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.shadowColor = '#ffb21f';
+      ctx.shadowBlur = 7;
+      ctx.strokeStyle = '#ffd66b';
+      ctx.lineWidth = 9;
+      ctx.beginPath();
+      for (let y = 0; y <= 128; y++) {
+        const x = waveX(y);
+        if (y === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      ctx.shadowBlur = 2;
+      ctx.strokeStyle = '#fff4b8';
+      ctx.lineWidth = 3.2;
+      ctx.stroke();
+      ctx.restore();
+      // Transparent orange heat glow feathering out to the right.
+      const rim = ctx.createLinearGradient(35, 0, 64, 0);
+      rim.addColorStop(0, 'rgba(255,195,70,0.32)');
+      rim.addColorStop(0.48, 'rgba(255,115,20,0.18)');
+      rim.addColorStop(1, 'rgba(255,90,15,0)');
+      ctx.fillStyle = rim;
+      ctx.fillRect(35, 0, 29, 128);
+    })
+  );
+  for (let i = 0; i < 3; i++) addCanvas(scene, `chunk_crumble_${i}`, drawRockChunk(i));
+  addCanvas(scene, 'fx_flame_0', drawFlame(0));
+  addCanvas(scene, 'fx_flame_1', drawFlame(1));
+  addCanvas(
+    scene,
+    'axe_slash',
+    makeCanvas(78, 78, (ctx) => {
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 15;
+      ctx.lineCap = 'round';
+      ctx.shadowColor = '#fff';
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      ctx.arc(38, 43, 30, -1.4, 1.1);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,120,20,.48)';
+      ctx.lineWidth = 25;
+      ctx.beginPath();
+      ctx.arc(38, 43, 24, -1.25, 0.9);
+      ctx.stroke();
+    })
+  );
   addCanvas(
     scene,
     'sword_slash',
@@ -1488,13 +1808,26 @@ export function createSkinAnimations(scene: Phaser.Scene): void {
     createAnimation(scene, `skin_${skin.id}_wall`, [`skin_${skin.id}_wall`], 1, 0);
     createAnimation(
       scene,
+      `skin_${skin.id}_attack`,
+      [0, 1].map((frame) => `skin_${skin.id}_attack_${frame}`),
+      14,
+      0
+    );
+    createAnimation(
+      scene,
       `skin_${skin.id}_climb`,
       [0, 1].map((frame) => `skin_${skin.id}_climb_${frame}`),
       7
     );
   }
 
-  createAnimation(scene, 'zombie_walk', ['zombie_walk_0', 'zombie_walk_1'], 5);
+  createAnimation(
+    scene,
+    'zombie_walk',
+    [0, 1, 2, 3].map((frame) => `zombie_walk_${frame}`),
+    8
+  );
+  createAnimation(scene, 'zombie_attack', ['zombie_attack_0', 'zombie_attack_1'], 12, 0);
 
   createAnimation(
     scene,

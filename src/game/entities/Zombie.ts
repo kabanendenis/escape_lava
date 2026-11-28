@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { ArmorTier, WeaponTier } from '../types';
 import { soundEngine } from '../managers';
+import { getWeaponTextureKey } from '../config';
 
 const ARMOR_HP: Record<ArmorTier, number> = {
   none: 0,
@@ -24,6 +25,8 @@ export class Zombie extends Phaser.Physics.Arcade.Sprite {
   private sword: Phaser.GameObjects.Image | null = null;
   private hpBar: Phaser.GameObjects.Graphics;
   private hurtFlashTimer = 0;
+  private attackTimer = 0;
+  private attackDirection = 1;
   private lastDrawnHp = -1;
 
   constructor(
@@ -58,7 +61,7 @@ export class Zombie extends Phaser.Physics.Arcade.Sprite {
       this.helmet = scene.add.image(x, y - 16, `armor_helmet_${opts.armorTier}`).setDepth(99);
     if (opts.weaponTier !== 'none')
       this.sword = scene.add
-        .image(x + 16, y + 2, `sword_${opts.weaponTier}`)
+        .image(x + 16, y + 2, getWeaponTextureKey(opts.weaponTier))
         .setDepth(99)
         .setScale(0.72);
     this.hpBar = scene.add.graphics().setDepth(101);
@@ -68,7 +71,14 @@ export class Zombie extends Phaser.Physics.Arcade.Sprite {
   update(delta: number): void {
     if (!this.active) return;
     const body = this.body as Phaser.Physics.Arcade.Body;
-    body.setVelocityX(this.direction * this.speed);
+    if (this.attackTimer > 0) {
+      this.attackTimer = Math.max(0, this.attackTimer - delta);
+      this.direction = this.attackDirection;
+      body.setVelocityX(this.direction * this.speed * 1.75);
+      if (this.attackTimer === 0) this.play('zombie_walk');
+    } else {
+      body.setVelocityX(this.direction * this.speed);
+    }
     if (this.x <= this.patrolMinX) {
       this.x = this.patrolMinX;
       this.direction = 1;
@@ -109,6 +119,15 @@ export class Zombie extends Phaser.Physics.Arcade.Sprite {
     }
     if (this.hp > 0 && this.armorTier !== 'none') soundEngine.playArmorHit(this.armorTier);
     return { killed: this.hp <= 0, armorBroken };
+  }
+
+  triggerAttackAnimation(targetX: number): void {
+    if (!this.active) return;
+    this.attackDirection = targetX < this.x ? -1 : 1;
+    this.attackTimer = 280;
+    this.setTint(0xff3333);
+    this.hurtFlashTimer = Math.max(this.hurtFlashTimer, 80);
+    this.play('zombie_attack');
   }
 
   private redrawHpBar(): void {

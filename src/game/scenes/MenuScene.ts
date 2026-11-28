@@ -25,8 +25,6 @@ import {
   formatTime,
   getCoinBank,
   getCustomLevels,
-  getDailyBestTime,
-  getDailyDateKey,
   getEndlessBestFloor,
   getHighScore,
   getSelectedArmor,
@@ -106,7 +104,7 @@ export class MenuScene extends Phaser.Scene {
       fontSize: '38px',
       color: '#fff7ed',
     });
-    createCrispText(this, 307, 27, '3.0', { fontSize: '17px', color: '#67e8f9' });
+    createCrispText(this, 307, 27, '3.1', { fontSize: '17px', color: '#67e8f9' });
     const bankButton = createCrispButton(this, {
       x: 704,
       y: 34,
@@ -163,16 +161,17 @@ export class MenuScene extends Phaser.Scene {
 
   private createTabs(): void {
     const tabs: Array<[GameMode, string]> = [
-      ['CLASSIC', 'КЛАССИКА'],
-      ['DAILY', 'ЗАБЕГ ДНЯ'],
-      ['ENDLESS', 'БЕСКОНЕЧНЫЙ'],
-      ['CUSTOM', 'СВОИ УРОВНИ'],
+      ['CLASSIC', 'БАШНЯ'],
+      ['SLOPE', 'СКЛОН'],
+      ['RACE', 'СЕРВЕР'],
+      ['DAILY', 'ДЕНЬ/БЕСК.'],
+      ['CUSTOM', 'СВОИ'],
     ];
     tabs.forEach(([mode, label], index) => {
       const button = createCrispButton(this, {
-        x: 108 + index * 137,
+        x: 92 + index * 112,
         y: 86,
-        width: index === 3 ? 142 : 126,
+        width: 104,
         height: 34,
         label,
         fontSize: 12,
@@ -193,6 +192,8 @@ export class MenuScene extends Phaser.Scene {
     this.content = this.add.container(0, 0);
     if (this.mode === 'CLASSIC') this.renderClassic();
     else if (this.mode === 'CUSTOM') this.renderCustomLevels();
+    else if (this.mode === 'SLOPE') this.renderSlopeMode();
+    else if (this.mode === 'RACE') this.renderServerMode();
     else this.renderModeSummary();
   }
 
@@ -241,32 +242,109 @@ export class MenuScene extends Phaser.Scene {
   }
 
   private renderModeSummary(): void {
-    const daily = this.mode === 'DAILY';
-    const title = daily ? 'ЗАБЕГ ДНЯ' : 'БЕСКОНЕЧНАЯ БАШНЯ';
-    const best = daily
-      ? formatTime(getDailyBestTime(getDailyDateKey()) ?? 0)
-      : `${getEndlessBestFloor()} этаж`;
-    const box = this.add.graphics();
-    box.fillStyle(0x101a2c, 0.88).fillRoundedRect(60, 126, 500, 190, 18);
-    box.lineStyle(2, 0x38bdf8, 0.3).strokeRoundedRect(60, 126, 500, 190, 18);
-    this.content?.add(box);
-    this.content?.add(
-      createCrispText(this, 86, 152, title, { fontSize: '26px', color: '#fff7ed' })
+    this.summaryCard(70, 132, 220, 150, 'ЗАБЕГ ДНЯ', 'Одинаковая башня сегодня', () =>
+      this.scene.start(SCENES.GAME, { difficulty: this.difficulty, mode: 'DAILY' })
     );
+    this.summaryCard(
+      340,
+      132,
+      220,
+      150,
+      'БЕСКОНЕЧНЫЙ',
+      `Рекорд: ${getEndlessBestFloor()} этаж`,
+      () => this.scene.start(SCENES.GAME, { difficulty: this.difficulty, mode: 'ENDLESS' })
+    );
+  }
+
+  private renderSlopeMode(): void {
+    this.summaryCard(
+      70,
+      132,
+      490,
+      92,
+      'ПОБЕГ ПО СКЛОНУ 2.5D',
+      'Волна лавы гонится слева • убегай вправо вниз!',
+      () => {}
+    );
+    Object.values(DifficultyLevel).forEach((difficulty, index) => {
+      const x = 108 + index * 76;
+      const button = createCrispButton(this, {
+        x,
+        y: 270,
+        width: 68,
+        height: 30,
+        label: ['Оч.лёгк', 'Лёгкий', 'Норм', 'Сложный', 'Хардкор', 'Экстрим'][index],
+        fontSize: 9,
+        fillColor: this.difficulty === difficulty ? 0x7c2d12 : 0x101a2c,
+        onClick: () => {
+          this.difficulty = difficulty;
+          this.refreshContent();
+        },
+      });
+      this.content?.add(button);
+    });
     this.content?.add(
       createCrispText(
         this,
-        86,
-        198,
-        daily
-          ? 'Одинаковая башня для всех игроков сегодня.'
-          : 'Лава ускоряется. Как высоко заберёшься?',
-        { fontSize: '15px', color: '#bae6fd' }
+        84,
+        308,
+        `Дистанция: ${DIFFICULTIES[this.difficulty].targetFloors >= 100 ? 'эпическая' : 'быстрая'} • лава и зомби ждут!`,
+        { fontSize: '12px', color: '#bae6fd' }
       )
     );
-    this.content?.add(
-      createCrispText(this, 86, 238, `Рекорд: ${best}`, { fontSize: '17px', color: '#ffd166' })
+  }
+
+  private renderServerMode(): void {
+    this.summaryCard(70, 132, 220, 150, '🏁 ГОНКА', 'Боты или 2 игрока на одном ПК', () =>
+      this.scene.start(SCENES.LOBBY, { matchType: 'RACE', difficulty: this.difficulty })
     );
+    this.summaryCard(340, 132, 220, 150, '⚔ PvP-БОЙ', 'Арена, лава и сундук чемпиона', () =>
+      this.scene.start(SCENES.LOBBY, { matchType: 'PVP', difficulty: this.difficulty })
+    );
+    this.content?.add(
+      createCrispButton(this, {
+        x: 310,
+        y: 338,
+        width: 230,
+        height: 42,
+        label: 'ВОЙТИ В ЛОББИ',
+        fontSize: 15,
+        fillColor: 0x7c2d12,
+        borderColor: 0xffd166,
+        onClick: () =>
+          this.scene.start(SCENES.LOBBY, { matchType: 'RACE', difficulty: this.difficulty }),
+      })
+    );
+  }
+
+  private summaryCard(
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    title: string,
+    subtitle: string,
+    onClick: () => void
+  ): void {
+    const g = this.add.graphics();
+    g.fillStyle(0x101a2c, 0.9).fillRoundedRect(x, y, width, height, 16);
+    g.lineStyle(2, 0x38bdf8, 0.28).strokeRoundedRect(x, y, width, height, 16);
+    this.content?.add(g);
+    this.content?.add(
+      createCrispText(this, x + 18, y + 18, title, { fontSize: '17px', color: '#fff7ed' })
+    );
+    this.content?.add(
+      createCrispText(this, x + 18, y + 52, subtitle, {
+        fontSize: '11px',
+        color: '#bae6fd',
+        wordWrap: { width: width - 34 },
+      })
+    );
+    const zone = this.add
+      .zone(x + width / 2, y + height / 2, width, height)
+      .setInteractive({ useHandCursor: true });
+    zone.on('pointerdown', onClick);
+    this.content?.add(zone);
   }
 
   private allCustomLevels(): CustomLevelData[] {
@@ -428,7 +506,7 @@ export class MenuScene extends Phaser.Scene {
     const gearText =
       armor.id === 'none' && weapon.id === 'none'
         ? 'Магазин брони и мечей →'
-        : `🛡 ${armor.nameRu.replace(' броня', '')} • ⚔ ${weapon.nameRu.replace(' меч', '')}`;
+        : `🛡 ${armor.nameRu.replace(' броня', '')} • ${weapon.kind === 'axe' ? '🪓' : '⚔'} ${weapon.nameRu.replace(' меч', '').replace(' топор', '')}`;
     const gear = createCrispText(this, -44, -4, gearText, {
       fontSize: '11px',
       color: '#bae6fd',
@@ -532,6 +610,14 @@ export class MenuScene extends Phaser.Scene {
     if (this.mode === 'CUSTOM') {
       const level = this.allCustomLevels()[0];
       if (level) this.startCustom(level);
+      return;
+    }
+    if (this.mode === 'SLOPE') {
+      this.scene.start(SCENES.SLOPE, { difficulty: this.difficulty, mode: 'SLOPE' });
+      return;
+    }
+    if (this.mode === 'RACE') {
+      this.scene.start(SCENES.LOBBY, { matchType: 'RACE', difficulty: this.difficulty });
       return;
     }
     this.scene.start(SCENES.GAME, { difficulty: this.difficulty, mode: this.mode });

@@ -7,11 +7,21 @@ export enum DifficultyLevel {
   EXTREME = 'EXTREME',
 }
 
-export type GameMode = 'CLASSIC' | 'ENDLESS' | 'DAILY' | 'CUSTOM';
+export type GameMode = 'CLASSIC' | 'ENDLESS' | 'DAILY' | 'CUSTOM' | 'SLOPE' | 'RACE' | 'PVP';
 export type PlatformKind = 'normal' | 'crumbling' | 'moving' | 'bouncy';
 export type PowerUpKind = 'shield' | 'magnet' | 'freeze';
 export type ArmorTier = 'none' | 'paper' | 'copper' | 'iron' | 'mithril' | 'obsidian';
-export type WeaponTier = 'none' | 'copper' | 'iron' | 'mithril' | 'obsidian';
+export type WeaponKind = 'none' | 'sword' | 'axe';
+export type WeaponTier =
+  | 'none'
+  | 'copper'
+  | 'iron'
+  | 'mithril'
+  | 'obsidian'
+  | 'axe_copper'
+  | 'axe_iron'
+  | 'axe_mithril'
+  | 'axe_obsidian';
 export type SkinId = 'cyber' | 'magma' | 'ninja' | 'astro_cat' | 'skeleton' | 'phoenix';
 export type BiomeId = 'magma' | 'fortress' | 'crystal' | 'sky';
 export type AchievementId =
@@ -24,7 +34,10 @@ export type AchievementId =
   | 'skin_buyer'
   | 'zombie_slayer'
   | 'extreme_win'
-  | 'level_creator';
+  | 'level_creator'
+  | 'slope_runner'
+  | 'pvp_champion'
+  | 'axe_master';
 
 export interface SkinDefinition {
   id: SkinId;
@@ -103,6 +116,7 @@ export interface ArmorDefinition {
 
 export interface WeaponDefinition {
   id: WeaponTier;
+  kind: WeaponKind;
   nameRu: string;
   descriptionRu: string;
   price: number;
@@ -112,6 +126,17 @@ export interface WeaponDefinition {
   colorHex: string;
   colorNum: number;
   canDeflectFireball?: boolean;
+  knockback?: number;
+  dropChance?: number;
+  rarityRu?: string;
+}
+
+export interface LootReward {
+  coins: number;
+  unlockedArmor?: ArmorTier;
+  unlockedWeapon?: WeaponTier;
+  headlineRu: string;
+  rarityRu?: string;
 }
 
 export type CustomLevelObjectType =
@@ -225,4 +250,10 @@ export interface GameData {
   customLevel?: CustomLevelData;
   returnToEditor?: boolean;
   zombiesDefeated?: number;
+  lootReward?: LootReward;
+  droppedAxe?: WeaponTier;
+  matchPlayers?: number;
+  matchPlacement?: number;
+  isTwoPlayer?: boolean;
+  winnerLabel?: string;
 }

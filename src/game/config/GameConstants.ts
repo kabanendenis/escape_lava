@@ -65,4 +65,7 @@ export const SCENES = {
   RESULT: 'ResultScene',
   SHOP: 'ShopScene',
   EDITOR: 'EditorScene',
+  SLOPE: 'SlopeScene',
+  LOBBY: 'LobbyScene',
+  ARENA: 'ArenaScene',
 };

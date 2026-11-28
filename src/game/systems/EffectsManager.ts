@@ -97,23 +97,101 @@ export class EffectsManager {
   }
 
   spawnCrumbleDebris(x: number, y: number, widthPx: number): void {
-    const count = Math.max(5, Math.floor(widthPx / 18));
+    const count = Phaser.Math.Clamp(Math.floor(widthPx / 15), 10, 14);
     for (let index = 0; index < count; index++) {
-      const debris = this.scene.add.image(
-        x - widthPx / 2 + (index + 0.5) * (widthPx / count),
-        y,
-        'particle_debris'
-      );
-      debris.setDepth(140);
+      const debris = this.scene.add
+        .image(x - widthPx / 2 + (index + 0.5) * (widthPx / count), y, `chunk_crumble_${index % 3}`)
+        .setDepth(140)
+        .setScale(Phaser.Math.FloatBetween(0.75, 1.25));
+      const dx = Phaser.Math.Between(-46, 46);
       this.scene.tweens.add({
         targets: debris,
-        x: debris.x + Phaser.Math.Between(-28, 28),
-        y: y + Phaser.Math.Between(38, 95),
-        rotation: Phaser.Math.FloatBetween(-2.5, 2.5),
+        x: debris.x + dx * 0.45,
+        y: y - Phaser.Math.Between(18, 46),
+        rotation: Phaser.Math.FloatBetween(-1.2, 1.2),
+        duration: 150,
+        ease: 'Quad.easeOut',
+      });
+      this.scene.tweens.add({
+        targets: debris,
+        x: debris.x + dx,
+        y: y + Phaser.Math.Between(55, 115),
+        rotation: Phaser.Math.FloatBetween(-3, 3),
         alpha: 0,
-        duration: 620,
+        delay: 145,
+        duration: 540,
         ease: 'Quad.easeIn',
         onComplete: () => debris.destroy(),
+      });
+    }
+    this.spawnPickupBurst(x, y, 0xff8a2a, 8);
+  }
+
+  spawnAttackSlash(x: number, y: number, dir: number, color: number, isAxe: boolean): void {
+    const slash = this.scene.add
+      .image(x + dir * 28, y, isAxe ? 'axe_slash' : 'sword_slash')
+      .setTint(color)
+      .setFlipX(dir < 0)
+      .setScale(isAxe ? 1.15 : 0.9)
+      .setAlpha(0.9)
+      .setDepth(260)
+      .setBlendMode(Phaser.BlendModes.ADD);
+    this.scene.tweens.add({
+      targets: slash,
+      alpha: 0,
+      scale: isAxe ? 1.75 : 1.35,
+      rotation: dir * (isAxe ? 0.38 : 0.2),
+      duration: isAxe ? 210 : 150,
+      onComplete: () => slash.destroy(),
+    });
+  }
+
+  spawnDeathBurst(
+    x: number,
+    y: number,
+    cause: 'lava' | 'zombie' | 'pvp',
+    primaryColor: number
+  ): void {
+    const count = cause === 'lava' ? 12 : 15;
+    for (let i = 0; i < count; i++) {
+      const key = cause === 'lava' ? `fx_flame_${i % 2}` : `chunk_crumble_${i % 3}`;
+      const bit = this.scene.add
+        .image(x, y, key)
+        .setTint(cause === 'lava' ? 0xffffff : primaryColor)
+        .setDepth(280)
+        .setScale(cause === 'lava' ? 1.15 : 0.9);
+      const angle =
+        cause === 'lava'
+          ? -Math.PI / 2 + Phaser.Math.FloatBetween(-0.45, 0.45)
+          : (i / count) * Math.PI * 2;
+      this.scene.tweens.add({
+        targets: bit,
+        x: x + Math.cos(angle) * Phaser.Math.Between(18, 58),
+        y: y + Math.sin(angle) * Phaser.Math.Between(20, 76),
+        alpha: 0,
+        rotation: Phaser.Math.FloatBetween(-2, 2),
+        duration: 650,
+        onComplete: () => bit.destroy(),
+      });
+    }
+  }
+
+  spawnZombieDefeat(x: number, y: number, color = 0x4ade80): void {
+    for (let i = 0; i < 12; i++) {
+      const bit = this.scene.add
+        .image(x, y, `chunk_crumble_${i % 3}`)
+        .setTint(color)
+        .setDepth(180)
+        .setScale(0.72);
+      const angle = (i / 12) * Math.PI * 2;
+      this.scene.tweens.add({
+        targets: bit,
+        x: x + Math.cos(angle) * Phaser.Math.Between(16, 48),
+        y: y + Math.sin(angle) * Phaser.Math.Between(12, 42),
+        alpha: 0,
+        rotation: Phaser.Math.FloatBetween(-2.5, 2.5),
+        duration: 520,
+        onComplete: () => bit.destroy(),
       });
     }
   }

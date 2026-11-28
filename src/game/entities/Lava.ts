@@ -6,6 +6,7 @@ export class Lava extends Phaser.GameObjects.Container {
   private bodyRect: Phaser.GameObjects.Rectangle;
   private waveLayer1: Phaser.GameObjects.TileSprite;
   private waveLayer2: Phaser.GameObjects.TileSprite;
+  private glowCrest: Phaser.GameObjects.TileSprite;
   private riseSpeed: number;
   private baseSpeed: number;
   private currentY: number;
@@ -37,9 +38,10 @@ export class Lava extends Phaser.GameObjects.Container {
     this.setDepth(100);
 
     this.hazeSprite = scene.add
-      .image(0, -110, 'lava_haze_normal')
+      .image(0, -148, 'lava_haze_normal')
       .setOrigin(0, 0)
-      .setDisplaySize(GAME_WIDTH, 110);
+      .setDisplaySize(GAME_WIDTH, 150)
+      .setBlendMode(Phaser.BlendModes.ADD);
     this.bodyRect = scene.add
       .rectangle(0, 34, GAME_WIDTH, GAME_HEIGHT + 400, color, 0.94)
       .setOrigin(0, 0);
@@ -51,7 +53,12 @@ export class Lava extends Phaser.GameObjects.Container {
       .setOrigin(0, 0)
       .setAlpha(0.48);
     this.waveLayer2.setScale(1, 0.82);
-    this.add([this.hazeSprite, this.bodyRect, this.waveLayer2, this.waveLayer1]);
+    this.glowCrest = scene.add
+      .tileSprite(0, -18, GAME_WIDTH, 48, 'lava_glow_crest')
+      .setOrigin(0, 0)
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setAlpha(0.78);
+    this.add([this.hazeSprite, this.bodyRect, this.waveLayer2, this.waveLayer1, this.glowCrest]);
 
     this.bubbles = scene.add.particles(0, 0, 'particle_glow', {
       x: { min: 12, max: GAME_WIDTH - 12 },
@@ -88,7 +95,9 @@ export class Lava extends Phaser.GameObjects.Container {
     this.waveLayer2.tilePositionX -= delta * 0.017;
     this.waveLayer1.y = Math.sin(time * 2.1) * 3;
     this.waveLayer2.y = 7 + Math.sin(time * 1.55 + 1.4) * 4;
-    this.hazeSprite.alpha = this.isRising ? 0.92 : 0.42;
+    this.hazeSprite.alpha = this.isRising ? 0.95 : 0.45;
+    this.glowCrest.tilePositionX += delta * 0.011;
+    this.glowCrest.alpha = this.freezeTimer > 0 ? 0.15 : 0.8 + Math.sin(time * 4.2) * 0.15;
     this.updateVisualState();
   }
 
@@ -104,6 +113,7 @@ export class Lava extends Phaser.GameObjects.Container {
     this.bodyRect.fillColor = frozen ? 0x155e75 : this.lavaColor;
     this.waveLayer1.setTint(frozen ? 0xffffff : this.lavaColor);
     this.waveLayer2.setTint(frozen ? 0xe0f2fe : 0xffc247);
+    this.glowCrest.setTint(frozen ? 0x67e8f9 : 0xffffff);
     this.bubbles.particleTint = frozen ? 0xcffafe : this.lavaColor;
   }
 

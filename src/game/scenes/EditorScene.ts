@@ -510,6 +510,7 @@ export class EditorScene extends Phaser.Scene {
 
   private async shareLevel(): Promise<void> {
     saveCustomLevel(this.level);
+    if (unlockAchievement('level_creator')) addCoins(20);
     await openShareLevelModal(buildShareUrl(this.level), encodeCustomLevel(this.level));
   }
 }

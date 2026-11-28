@@ -211,6 +211,25 @@ export class SoundEngine {
     this.tone(760, 0.07, 'sawtooth', 0.055, 0, 260);
   }
 
+  playAxeSwing(): void {
+    this.noise(0.14, 0.13, 1300);
+    this.tone(170, 0.18, 'sawtooth', 0.13, 0, 72);
+    this.tone(74, 0.11, 'triangle', 0.11, 0.05, 48);
+  }
+
+  playBurn(): void {
+    this.noise(0.34, 0.12, 2600);
+    this.noise(0.18, 0.07, 700, 0.05);
+    this.tone(190, 0.2, 'sawtooth', 0.045, 0, 120);
+  }
+
+  playLootChest(): void {
+    [523, 659, 784, 1046].forEach((frequency, index) => {
+      this.tone(frequency, 0.18, 'triangle', 0.09, index * 0.07, frequency * 1.2);
+    });
+    this.noise(0.1, 0.04, 4200, 0.25);
+  }
+
   playZombieStomp(): void {
     this.tone(210, 0.12, 'square', 0.13, 0, 92);
     this.tone(92, 0.08, 'triangle', 0.1, 0.04, 58);
@@ -403,24 +422,28 @@ export class SoundEngine {
       return;
     }
 
-    const start = this.context.currentTime + delay;
-    const oscillator = this.context.createOscillator();
-    const gain = this.context.createGain();
-    oscillator.type = type;
-    oscillator.frequency.setValueAtTime(frequency, start);
-    if (endFrequency !== undefined) {
-      oscillator.frequency.exponentialRampToValueAtTime(
-        Math.max(20, endFrequency),
-        start + duration
-      );
+    try {
+      const start = this.context.currentTime + delay;
+      const oscillator = this.context.createOscillator();
+      const gain = this.context.createGain();
+      oscillator.type = type;
+      oscillator.frequency.setValueAtTime(frequency, start);
+      if (endFrequency !== undefined) {
+        oscillator.frequency.exponentialRampToValueAtTime(
+          Math.max(20, endFrequency),
+          start + duration
+        );
+      }
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(volume, start + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+      oscillator.connect(gain);
+      gain.connect(this.sfxGain);
+      oscillator.start(start);
+      oscillator.stop(start + duration + 0.03);
+    } catch {
+      // AudioContext edge errors must never interrupt gameplay or UI.
     }
-    gain.gain.setValueAtTime(0.0001, start);
-    gain.gain.exponentialRampToValueAtTime(volume, start + 0.01);
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
-    oscillator.connect(gain);
-    gain.connect(this.sfxGain);
-    oscillator.start(start);
-    oscillator.stop(start + duration + 0.03);
   }
 
   private noise(duration: number, volume: number, frequency: number, delay = 0): void {
@@ -432,20 +455,24 @@ export class SoundEngine {
       return;
     }
 
-    const start = this.context.currentTime + delay;
-    const source = this.context.createBufferSource();
-    const filter = this.context.createBiquadFilter();
-    const gain = this.context.createGain();
-    source.buffer = this.getNoiseBuffer();
-    filter.type = 'lowpass';
-    filter.frequency.value = frequency;
-    gain.gain.setValueAtTime(volume, start);
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
-    source.connect(filter);
-    filter.connect(gain);
-    gain.connect(this.sfxGain);
-    source.start(start);
-    source.stop(start + duration + 0.02);
+    try {
+      const start = this.context.currentTime + delay;
+      const source = this.context.createBufferSource();
+      const filter = this.context.createBiquadFilter();
+      const gain = this.context.createGain();
+      source.buffer = this.getNoiseBuffer();
+      filter.type = 'lowpass';
+      filter.frequency.value = frequency;
+      gain.gain.setValueAtTime(volume, start);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+      source.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.sfxGain);
+      source.start(start);
+      source.stop(start + duration + 0.02);
+    } catch {
+      // AudioContext edge errors must never interrupt gameplay or UI.
+    }
   }
 
   private getNoiseBuffer(): AudioBuffer {

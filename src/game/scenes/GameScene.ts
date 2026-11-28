@@ -14,6 +14,8 @@ import {
   getBiomeById,
   getBiomeForFloor,
   getWeaponById,
+  isAxeWeapon,
+  rollVictoryAxeDrop,
 } from '../config';
 import {
   AchievementId,
@@ -50,6 +52,8 @@ import {
   unlockAchievement,
   getSelectedArmor,
   getSelectedWeapon,
+  getUnlockedWeapons,
+  unlockWeapon,
   gridColToX,
   gridRowToY,
 } from '../utils';
@@ -118,6 +122,7 @@ export class GameScene extends Phaser.Scene {
   private ghostSprite?: Phaser.GameObjects.Sprite;
   private ghostRecordTimer = 0;
   private runFinished = false;
+  private deathCause: 'lava' | 'zombie' = 'lava';
 
   constructor() {
     super({ key: SCENES.GAME });
@@ -482,7 +487,9 @@ export class GameScene extends Phaser.Scene {
     fireball.destroy();
     if (!this.player.canTakeDamage()) return;
     const hadShield = this.player.hasActiveShield();
+    this.deathCause = 'lava';
     const outcome = this.player.takeDamage(this.difficultySettings.damagePerHit);
+    if (outcome !== 'ignored') this.player.ignite(900);
     if (outcome === 'armor') this.player.knockback();
     if (!hadShield && outcome === 'health') {
       this.player.knockback();
@@ -719,6 +726,7 @@ export class GameScene extends Phaser.Scene {
     const danger = Phaser.Math.Clamp(1 - lavaDistance / GAME_HEIGHT, 0, 1);
     this.effects.updateDangerVignette(danger, time);
     soundEngine.setDangerLevel(danger);
+    this.player.setLavaProximity(danger);
     this.parallax.update(this.cameras.main.scrollY, floor, delta, this.customLevel?.biome);
 
     const finishY = this.getFinishY();
@@ -749,7 +757,7 @@ export class GameScene extends Phaser.Scene {
       weaponName:
         this.player.getWeaponTier() === 'none'
           ? ''
-          : getWeaponById(this.player.getWeaponTier()).nameRu.replace(' меч', ''),
+          : `${isAxeWeapon(this.player.getWeaponTier()) ? '🪓 ' : ''}${getWeaponById(this.player.getWeaponTier()).nameRu.replace(' меч', '').replace(' топор', '')}`,
       weaponColor: getWeaponById(this.player.getWeaponTier()).colorHex,
     });
     this.player.clearNearLadder();
@@ -849,6 +857,8 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     if (!this.player.canTakeDamage()) return;
+    zombie.triggerAttackAnimation(this.player.x);
+    this.deathCause = 'zombie';
     const outcome = this.player.takeDamage(zombie.getContactDamage());
     if (outcome === 'health') {
       this.player.knockback();
@@ -871,7 +881,7 @@ export class GameScene extends Phaser.Scene {
       const z = child as Zombie;
       if (!z.active || Math.abs(z.x - slash.x) > slash.range * 0.65 || Math.abs(z.y - slash.y) > 46)
         continue;
-      const r = z.takeHit(slash.damage, slash.facing);
+      const r = z.takeHit(slash.damage, slash.facing * (slash.knockback / 12));
       if (r.killed) this.onZombieKilled(z);
       else this.effects.spawnFloatingText(z.x, z.y - 24, `-${slash.damage}`, '#fbbf24', 16);
     }
@@ -899,6 +909,7 @@ export class GameScene extends Phaser.Scene {
     this.coinCount += reward;
     this.zombiesDefeated += 1;
     this.effects.spawnZombiePoof(zombie.x, zombie.y, 0x4ade80);
+    this.effects.spawnZombieDefeat(zombie.x, zombie.y, 0x4ade80);
     this.effects.spawnFloatingText(zombie.x, zombie.y - 22, `+${reward} 🪙`, '#4ade80', 18);
     soundEngine.playZombieDefeat();
     zombie.destroy();
@@ -1227,7 +1238,9 @@ export class GameScene extends Phaser.Scene {
   private checkLavaCollision(): void {
     if (this.player.y + 18 > this.lava.getY() && this.player.canTakeDamage()) {
       const hadShield = this.player.hasActiveShield();
+      this.deathCause = 'lava';
       const outcome = this.player.takeDamage(this.difficultySettings.damagePerHit);
+      if (outcome !== 'ignored') this.player.ignite(900);
       if (outcome === 'armor') this.player.knockback();
       if (!hadShield && outcome === 'health') {
         this.player.knockback();
@@ -1300,6 +1313,22 @@ export class GameScene extends Phaser.Scene {
       }
     }
 
+    let droppedAxe: GameData['droppedAxe'];
+    if (won) {
+      const axe = rollVictoryAxeDrop(this.difficulty, getUnlockedWeapons());
+      if (axe) {
+        unlockWeapon(axe.id);
+        if (unlockAchievement('axe_master')) {
+          addCoins(30);
+          newlyUnlockedAchievements.push('axe_master');
+        }
+        droppedAxe = axe.id;
+        soundEngine.playLootChest();
+      }
+    } else {
+      this.player.playDeathAnimation(this.deathCause);
+    }
+
     const gameData: GameData = {
       difficulty: this.difficulty,
       mode: this.mode,
@@ -1315,8 +1344,9 @@ export class GameScene extends Phaser.Scene {
       zombiesDefeated: this.zombiesDefeated,
       customLevel: this.customLevel,
       returnToEditor: this.returnToEditor,
+      droppedAxe,
     };
-    this.time.delayedCall(650, () => this.scene.start(SCENES.RESULT, gameData));
+    this.time.delayedCall(won ? 650 : 850, () => this.scene.start(SCENES.RESULT, gameData));
   }
 
   private getCurrentFloor(): number {

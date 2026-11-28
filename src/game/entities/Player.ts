@@ -1,5 +1,14 @@
 import Phaser from 'phaser';
-import { GAME_WIDTH, LAVA, PLAYER, WALL_THICKNESS, getArmorById, getWeaponById } from '../config';
+import {
+  GAME_WIDTH,
+  LAVA,
+  PLAYER,
+  WALL_THICKNESS,
+  getArmorById,
+  getWeaponById,
+  getWeaponTextureKey,
+  isAxeWeapon,
+} from '../config';
 import { getSkinById } from '../config/SkinsConfig';
 import { soundEngine } from '../managers/SoundEngine';
 import { EffectsManager } from '../systems/EffectsManager';
@@ -63,6 +72,12 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private swordImage: Phaser.GameObjects.Image | null = null;
   private attackCooldown = 0;
   private attackAnimTimer = 0;
+  private burnTimer = 0;
+  private flameSprites: Phaser.GameObjects.Image[] = [];
+  private lavaUnderglow: Phaser.GameObjects.Image;
+  private lavaProximity = 0;
+  private dead = false;
+  private controlsEnabled = true;
 
   constructor(
     scene: Phaser.Scene,
@@ -103,6 +118,14 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
     this.shieldGraphic = scene.add.image(x, y, 'fx_shield_ring').setDepth(99).setVisible(false);
     this.magnetGraphic = scene.add.image(x, y, 'fx_magnet_ring').setDepth(99).setVisible(false);
+    this.lavaUnderglow = scene.add
+      .image(x, y, 'fx_ring')
+      .setDepth(98)
+      .setVisible(false)
+      .setTint(0xff7a1a)
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setScale(1.1)
+      .setAlpha(0.25);
     if (armorTier !== 'none')
       this.armorHelmet = scene.add
         .image(x, y - 17, `armor_helmet_${armorTier}`)
@@ -110,17 +133,22 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         .setScale(0.95);
     if (weaponTier !== 'none')
       this.swordImage = scene.add
-        .image(x + 13, y + 4, `sword_${weaponTier}`)
+        .image(x + 13, y + 4, getWeaponTextureKey(weaponTier))
         .setDepth(101)
         .setScale(0.78);
     this.anims.play(`skin_${skinId}_idle`);
   }
 
   handleInput(input: PlayerInput): void {
+    if (!this.controlsEnabled || this.dead) return;
     this.currentInput = input;
   }
 
   update(delta: number): void {
+    if (this.dead) {
+      this.updatePowerupVisuals(delta);
+      return;
+    }
     this.updateTimers(delta);
     this.updateMovement(delta);
     this.updateJump();
@@ -160,6 +188,25 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         .setFlipX(this.flipX)
         .setRotation(facing * (this.attackAnimTimer > 0 ? 0.72 : 0.18));
     }
+    if (this.burnTimer > 0) {
+      this.burnTimer = Math.max(0, this.burnTimer - delta);
+      this.setTint(0xff9a3d);
+      this.flameSprites.forEach((flame, index) => {
+        flame
+          .setVisible(true)
+          .setPosition(this.x + (index - 1) * 8, this.y - 8 - index * 6)
+          .setTexture(`fx_flame_${(index + Math.floor(this.scene.time.now / 120)) % 2}`);
+      });
+      if (this.burnTimer === 0) {
+        this.clearTint();
+        this.flameSprites.forEach((flame) => flame.setVisible(false));
+      }
+    }
+    this.lavaUnderglow
+      .setVisible(this.lavaProximity > 0.03)
+      .setPosition(this.x, this.y + 5)
+      .setAlpha(this.lavaProximity * 0.42)
+      .setScale(0.8 + this.lavaProximity * 0.8);
     if (this.magnetTimer > 0) {
       this.magnetTimer = Math.max(0, this.magnetTimer - delta);
     }
@@ -196,7 +243,9 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   }
 
   private updateMovement(delta: number): void {
-    if (this.isClimbing) {
+    if (this.attackAnimTimer > 0) {
+      this.anims.play(`skin_${this.skinId}_attack`, true);
+    } else if (this.isClimbing) {
       return;
     }
 
@@ -563,24 +612,78 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     y: number;
     range: number;
     damage: number;
+    knockback: number;
+    isAxe: boolean;
     canDeflectFireball: boolean;
     facing: number;
   } | null {
     const weapon = getWeaponById(this.weaponTier);
-    if (this.weaponTier === 'none' || this.attackCooldown > 0) return null;
+    if (this.weaponTier === 'none' || this.attackCooldown > 0 || this.dead) return null;
     this.attackCooldown = weapon.cooldownMs;
-    this.attackAnimTimer = 170;
-    soundEngine.playSwordSwing();
-    this.effects.spawnSwordSlash(this.x, this.y, this.flipX, weapon.colorNum, weapon.range);
+    this.attackAnimTimer = 190;
+    const isAxe = isAxeWeapon(this.weaponTier);
+    if (isAxe) soundEngine.playAxeSwing();
+    else soundEngine.playSwordSwing();
     const facing = this.flipX ? -1 : 1;
+    this.effects.spawnAttackSlash(this.x, this.y, facing, weapon.colorNum, isAxe);
     return {
       x: this.x + facing * weapon.range * 0.52,
       y: this.y,
       range: weapon.range,
       damage: weapon.damage,
+      knockback: weapon.knockback ?? (isAxe ? 24 : 12),
+      isAxe,
       canDeflectFireball: !!weapon.canDeflectFireball,
       facing,
     };
+  }
+
+  ignite(durationMs = 950): void {
+    if (this.dead) return;
+    this.burnTimer = Math.max(this.burnTimer, durationMs);
+    if (!this.flameSprites.length) {
+      for (let index = 0; index < 3; index++)
+        this.flameSprites.push(
+          this.scene.add
+            .image(this.x, this.y, `fx_flame_${index % 2}`)
+            .setDepth(145)
+            .setScale(0.78)
+        );
+    }
+    soundEngine.playBurn();
+  }
+
+  setLavaProximity(value: number): void {
+    this.lavaProximity = Phaser.Math.Clamp(value, 0, 1);
+  }
+
+  setControlsEnabled(enabled: boolean): void {
+    this.controlsEnabled = enabled;
+    if (!enabled)
+      this.currentInput = { left: false, right: false, jump: false, up: false, down: false };
+  }
+
+  isDead(): boolean {
+    return this.dead;
+  }
+
+  playDeathAnimation(cause: 'lava' | 'zombie' | 'pvp'): void {
+    if (this.dead) return;
+    this.dead = true;
+    this.setControlsEnabled(false);
+    const body = this.body as Phaser.Physics.Arcade.Body;
+    body.enable = false;
+    this.effects.spawnDeathBurst(this.x, this.y, cause, this.glowColor);
+    if (cause === 'lava') this.ignite(1100);
+    this.scene.tweens.add({
+      targets: this,
+      rotation: cause === 'lava' ? 0 : this.flipX ? -2.4 : 2.4,
+      x: this.x + (cause === 'lava' ? 0 : this.flipX ? -48 : 48),
+      y: this.y + (cause === 'lava' ? 34 : -38),
+      alpha: 0.25,
+      duration: 760,
+      ease: cause === 'lava' ? 'Quad.easeIn' : 'Quad.easeOut',
+    });
   }
 
   stompBounce(): void {
@@ -617,6 +720,11 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   knockback(): void {
     const body = this.body as Phaser.Physics.Arcade.Body;
     body.setVelocityY(LAVA.KNOCKBACK_VELOCITY);
+  }
+
+  setHorizontalBounds(minX: number, maxX: number): void {
+    this.minX = minX;
+    this.maxX = maxX;
   }
 
   teleport(x: number, y: number): void {
@@ -679,6 +787,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.magnetGraphic.destroy();
     this.armorHelmet?.destroy();
     this.swordImage?.destroy();
+    this.lavaUnderglow.destroy();
+    this.flameSprites.forEach((flame) => flame.destroy());
     super.destroy(fromScene);
   }
 }

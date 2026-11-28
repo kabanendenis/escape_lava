@@ -1,10 +1,9 @@
 import Phaser from 'phaser';
-import { ACHIEVEMENTS, ARMORS, GAME_WIDTH, SCENES, SKINS, WEAPONS } from '../config';
+import { ACHIEVEMENTS, ARMORS, AXES, GAME_WIDTH, SCENES, SKINS, SWORDS } from '../config';
 import { soundEngine } from '../managers';
 import { ArmorTier, SkinId, WeaponTier } from '../types';
 import { createCrispButton, createCrispText } from '../ui';
 import {
-  addCoins,
   getAchievements,
   getCoinBank,
   getSelectedArmor,
@@ -14,20 +13,18 @@ import {
   getUnlockedSkins,
   getUnlockedWeapons,
   setSelectedArmor,
-  setSelectedSkin,
   setSelectedWeapon,
-  spendCoins,
-  unlockAchievement,
-  unlockArmor,
-  unlockSkin,
-  unlockWeapon,
+  purchaseArmor,
+  purchaseSkin,
+  purchaseWeapon,
 } from '../utils';
 
-type ShopTab = 'skins' | 'armor' | 'weapons' | 'achievements';
+type ShopTab = 'skins' | 'armor' | 'weapons' | 'axes' | 'achievements';
 
 export class ShopScene extends Phaser.Scene {
   private tab: ShopTab = 'skins';
   private content?: Phaser.GameObjects.Container;
+  private tabBar?: Phaser.GameObjects.Container;
   private bankText!: Phaser.GameObjects.Text;
 
   constructor() {
@@ -57,32 +54,39 @@ export class ShopScene extends Phaser.Scene {
       fontSize: '19px',
       color: '#ffd166',
     }).setOrigin(0.5, 0);
-    const tabs: Array<[ShopTab, string, number]> = [
-      ['skins', 'СКИНЫ (6)', 0],
-      ['armor', 'БРОНЯ (5)', 1],
-      ['weapons', 'ОРУЖИЕ (4)', 2],
-      ['achievements', 'ДОСТИЖЕНИЯ (10)', 3],
-    ];
-    tabs.forEach(([tab, label, index]) => {
-      this.add.existing(
-        createCrispButton(this, {
-          x: 185 + index * 195,
-          y: 76,
-          width: [155, 155, 165, 190][index],
-          height: 34,
-          label,
-          fontSize: 12,
-          fillColor: this.tab === tab ? 0x7c2d12 : 0x101a2c,
-          borderColor: this.tab === tab ? 0xfb923c : 0x38bdf8,
-          onClick: () => {
-            this.tab = tab;
-            this.scene.restart();
-          },
-        })
-      );
-    });
+    this.renderTabBar();
     this.input.keyboard?.on('keydown-ESC', () => this.scene.start(SCENES.MENU));
     this.renderContent();
+  }
+
+  private renderTabBar(): void {
+    this.tabBar?.destroy(true);
+    this.tabBar = this.add.container(0, 0);
+    const tabs: Array<[ShopTab, string]> = [
+      ['skins', 'СКИНЫ (6)'],
+      ['armor', 'БРОНЯ (5)'],
+      ['weapons', 'МЕЧИ (4)'],
+      ['axes', 'ТОПОРЫ (4)'],
+      ['achievements', 'АЧИВКИ (13)'],
+    ];
+    tabs.forEach(([tab, label], index) => {
+      const button = createCrispButton(this, {
+        x: 112 + index * 185,
+        y: 76,
+        width: [140, 140, 140, 145, 160][index],
+        height: 34,
+        label,
+        fontSize: 12,
+        fillColor: this.tab === tab ? 0x7c2d12 : 0x101a2c,
+        borderColor: this.tab === tab ? 0xfb923c : 0x38bdf8,
+        onClick: () => {
+          this.tab = tab;
+          this.renderTabBar();
+          this.renderContent();
+        },
+      });
+      this.tabBar?.add(button);
+    });
   }
 
   private renderContent(): void {
@@ -91,6 +95,7 @@ export class ShopScene extends Phaser.Scene {
     if (this.tab === 'skins') this.renderSkins();
     else if (this.tab === 'armor') this.renderArmor();
     else if (this.tab === 'weapons') this.renderWeapons();
+    else if (this.tab === 'axes') this.renderAxes();
     else this.renderAchievements();
   }
 
@@ -162,15 +167,11 @@ export class ShopScene extends Phaser.Scene {
       const label =
         selected === skin.id ? 'ВЫБРАН ✓' : owned ? 'ВЫБРАТЬ' : `КУПИТЬ • 🪙 ${skin.price}`;
       this.actionButton(x + 55, y + 54, label, selected !== skin.id, () => {
-        if (!owned) {
-          if (!spendCoins(skin.price)) return this.flashBank();
-          unlockSkin(skin.id as SkinId);
-          if (unlockAchievement('skin_buyer')) addCoins(15);
-          soundEngine.playBuy();
-        }
-        setSelectedSkin(skin.id as SkinId);
+        const result = purchaseSkin(skin.id as SkinId, skin.price);
+        if (!result.ok) return this.flashBank();
+        soundEngine.playBuy();
         this.refreshBank();
-        this.scene.restart();
+        this.renderContent();
       });
     });
   }
@@ -182,20 +183,20 @@ export class ShopScene extends Phaser.Scene {
       this.content?.add(
         createCrispButton(this, {
           x: 824,
-          y: 112,
+          y: 108,
           width: 118,
-          height: 28,
+          height: 24,
           label: 'Снять броню',
           fontSize: 11,
           onClick: () => {
             setSelectedArmor('none');
-            this.scene.restart();
+            this.renderContent();
           },
         })
       );
     ARMORS.filter((armor) => armor.id !== 'none').forEach((armor, index) => {
       const x = 190 + (index % 3) * 290,
-        y = index < 3 ? 205 : 405;
+        y = index < 3 ? 216 : 412;
       this.card(x, y, 260, 170);
       this.content?.add(this.add.image(x - 86, y - 10, `armor_icon_${armor.id}`).setScale(1.7));
       this.content?.add(
@@ -222,14 +223,11 @@ export class ShopScene extends Phaser.Scene {
       const label =
         selected === armor.id ? 'НАДЕТО ✓' : isOwned ? 'НАДЕТЬ' : `КУПИТЬ • 🪙 ${armor.price}`;
       this.actionButton(x + 52, y + 58, label, selected !== armor.id, () => {
-        if (!isOwned) {
-          if (!spendCoins(armor.price)) return this.flashBank();
-          unlockArmor(armor.id as ArmorTier);
-          soundEngine.playBuy();
-        }
-        setSelectedArmor(armor.id as ArmorTier);
+        const result = purchaseArmor(armor.id as ArmorTier, armor.price);
+        if (!result.ok) return this.flashBank();
+        soundEngine.playBuy();
         this.refreshBank();
-        this.scene.restart();
+        this.renderContent();
       });
     });
   }
@@ -250,18 +248,18 @@ export class ShopScene extends Phaser.Scene {
       this.content?.add(
         createCrispButton(this, {
           x: 845,
-          y: 112,
+          y: 108,
           width: 112,
-          height: 28,
+          height: 24,
           label: 'Снять меч',
           fontSize: 11,
           onClick: () => {
             setSelectedWeapon('none');
-            this.scene.restart();
+            this.renderContent();
           },
         })
       );
-    WEAPONS.filter((weapon) => weapon.id !== 'none').forEach((weapon, index) => {
+    SWORDS.forEach((weapon, index) => {
       const x = 260 + (index % 2) * 440,
         y = 235 + Math.floor(index / 2) * 205;
       this.card(x, y, 390, 176);
@@ -299,14 +297,88 @@ export class ShopScene extends Phaser.Scene {
       const label =
         selected === weapon.id ? 'В РУКАХ ✓' : isOwned ? 'ВЗЯТЬ' : `КУПИТЬ • 🪙 ${weapon.price}`;
       this.actionButton(x + 88, y + 58, label, selected !== weapon.id, () => {
-        if (!isOwned) {
-          if (!spendCoins(weapon.price)) return this.flashBank();
-          unlockWeapon(weapon.id as WeaponTier);
-          soundEngine.playBuy();
-        }
-        setSelectedWeapon(weapon.id as WeaponTier);
+        const result = purchaseWeapon(weapon.id as WeaponTier, weapon.price);
+        if (!result.ok) return this.flashBank();
+        soundEngine.playBuy();
         this.refreshBank();
-        this.scene.restart();
+        this.renderContent();
+      });
+    });
+  }
+
+  private renderAxes(): void {
+    this.content?.add(
+      createCrispText(
+        this,
+        64,
+        104,
+        'Тяжёлые боевые топоры: больше урона и отбрасывание. Иногда падают за победу!',
+        { fontSize: '12px', color: '#fdba74', fontFamily: 'Rubik, Arial' }
+      )
+    );
+    const owned = getUnlockedWeapons();
+    const selected = getSelectedWeapon();
+    if (selected !== 'none')
+      this.content?.add(
+        createCrispButton(this, {
+          x: 845,
+          y: 108,
+          width: 112,
+          height: 24,
+          label: 'Снять оружие',
+          fontSize: 11,
+          onClick: () => {
+            setSelectedWeapon('none');
+            this.renderContent();
+          },
+        })
+      );
+    AXES.forEach((weapon, index) => {
+      const x = 260 + (index % 2) * 440,
+        y = 235 + Math.floor(index / 2) * 205;
+      this.card(x, y, 390, 176);
+      this.content?.add(this.add.image(x - 135, y - 8, weapon.id).setScale(1.35));
+      this.content?.add(
+        createCrispText(this, x - 82, y - 68, weapon.nameRu, {
+          fontSize: '17px',
+          color: weapon.colorHex,
+        })
+      );
+      this.content?.add(
+        createCrispText(
+          this,
+          x - 82,
+          y - 40,
+          `⚔ Урон: ${weapon.damage} • Радиус: ${weapon.range} • Отброс: ${weapon.knockback}`,
+          { fontSize: '11px', color: '#ffd166' }
+        )
+      );
+      this.content?.add(
+        createCrispText(
+          this,
+          x - 82,
+          y - 13,
+          `${weapon.rarityRu} • Дроп за победу: ${Number(((weapon.dropChance ?? 0) * 100).toFixed(1))}%`,
+          { fontSize: '10px', color: '#f0abfc' }
+        )
+      );
+      this.content?.add(
+        createCrispText(this, x - 82, y + 7, weapon.descriptionRu, {
+          fontSize: '10px',
+          color: '#bae6fd',
+          fontFamily: 'Rubik, Arial',
+          wordWrap: { width: 210 },
+        })
+      );
+      const isOwned = owned.includes(weapon.id as WeaponTier);
+      const label =
+        selected === weapon.id ? 'В РУКАХ ✓' : isOwned ? 'ВЗЯТЬ' : `КУПИТЬ • 🪙 ${weapon.price}`;
+      this.actionButton(x + 88, y + 58, label, selected !== weapon.id, () => {
+        const result = purchaseWeapon(weapon.id as WeaponTier, weapon.price);
+        if (!result.ok) return this.flashBank();
+        soundEngine.playBuy();
+        this.refreshBank();
+        this.renderContent();
       });
     });
   }
@@ -315,15 +387,15 @@ export class ShopScene extends Phaser.Scene {
     const unlocked = getAchievements();
     ACHIEVEMENTS.forEach((achievement, index) => {
       const x = 250 + (index % 2) * 420,
-        y = 132 + Math.floor(index / 2) * 88;
+        y = 132 + Math.floor(index / 2) * 64;
       const done = unlocked.includes(achievement.id);
-      this.card(x, y, 390, 72, done ? 0x17351f : 0x101a2c);
+      this.card(x, y, 390, 54, done ? 0x17351f : 0x101a2c);
       this.content?.add(
-        createCrispText(this, x - 176, y - 24, achievement.icon, { fontSize: '25px' })
+        createCrispText(this, x - 176, y - 24, achievement.icon, { fontSize: '20px' })
       );
       this.content?.add(
-        createCrispText(this, x - 136, y - 25, achievement.nameRu, {
-          fontSize: '15px',
+        createCrispText(this, x - 136, y - 20, achievement.nameRu, {
+          fontSize: '13px',
           color: done ? '#86efac' : '#fff7ed',
         })
       );
@@ -334,7 +406,7 @@ export class ShopScene extends Phaser.Scene {
           y + 1,
           `${achievement.descriptionRu} • +${achievement.rewardCoins}🪙`,
           {
-            fontSize: '10px',
+            fontSize: '9.5px',
             color: '#bae6fd',
             fontFamily: 'Rubik, Arial',
             wordWrap: { width: 300 },

@@ -111,12 +111,15 @@ export class ResultScene extends Phaser.Scene {
   private modeName(): string {
     if (this.resultData.mode === 'DAILY') return 'Забег дня';
     if (this.resultData.mode === 'ENDLESS') return 'Бесконечный';
+    if (this.resultData.mode === 'SLOPE') return 'Побег по склону';
+    if (this.resultData.mode === 'RACE') return 'Гонка по склону';
+    if (this.resultData.mode === 'PVP') return 'PvP-арена';
     return DIFFICULTIES[this.resultData.difficulty].nameRu;
   }
 
   private createSummary(): void {
     this.glass(34, 42, 548, 482);
-    let title = 'ПОРАЖЕНИЕ';
+    let title = this.resultData.mode === 'PVP' ? 'ПОРАЖЕНИЕ • БЕЗ ЛУТА' : 'ПОРАЖЕНИЕ';
     let color = '#fb7185';
     if (this.resultData.mode === 'ENDLESS') {
       title = 'БЕСКОНЕЧНЫЙ ЗАБЕГ';
@@ -130,7 +133,14 @@ export class ResultScene extends Phaser.Scene {
       title = 'НОВЫЙ РЕКОРД!';
       color = '#ffd166';
     }
-    const heading = this.text(308, 68, title, 39, color, 'Russo One').setOrigin(0.5, 0);
+    const heading = this.text(
+      308,
+      68,
+      title,
+      title.length > 14 ? 25 : 39,
+      color,
+      'Russo One'
+    ).setOrigin(0.5, 0);
     this.tweens.add({ targets: heading, scale: 1.04, duration: 650, yoyo: true, repeat: -1 });
     this.text(
       308,
@@ -187,12 +197,22 @@ export class ResultScene extends Phaser.Scene {
     const actions: Array<[string, number, () => void]> = [
       ['ЗАНОВО', 132, () => this.retry()],
       [
-        editor ? 'В РЕДАКТОР' : 'МАГАЗИН',
+        editor
+          ? 'В РЕДАКТОР'
+          : this.resultData.mode === 'RACE' || this.resultData.mode === 'PVP'
+            ? 'В ЛОББИ'
+            : 'МАГАЗИН',
         308,
         () =>
           editor
             ? this.scene.start(SCENES.EDITOR, { level: this.resultData.customLevel })
-            : this.scene.start(SCENES.SHOP),
+            : this.resultData.mode === 'RACE' || this.resultData.mode === 'PVP'
+              ? this.scene.start(SCENES.LOBBY, {
+                  matchType: this.resultData.mode,
+                  isTwoPlayer: this.resultData.isTwoPlayer,
+                  difficulty: this.resultData.difficulty,
+                })
+              : this.scene.start(SCENES.SHOP),
       ],
       ['МЕНЮ', 484, () => this.scene.start(SCENES.MENU)],
     ];
@@ -261,6 +281,40 @@ ${level.targetFloors} этажей • ♥${level.hearts}
         );
       return;
     }
+    if (
+      this.resultData.mode === 'SLOPE' ||
+      this.resultData.mode === 'RACE' ||
+      this.resultData.mode === 'PVP'
+    ) {
+      this.leaderboardTitle.setText(
+        this.resultData.mode === 'RACE'
+          ? 'ИТОГИ ГОНКИ'
+          : this.resultData.mode === 'PVP'
+            ? 'СУНДУК ЛУТА'
+            : 'СКЛОН'
+      );
+      const reward = this.resultData.lootReward;
+      this.leaderboardText.setText(
+        [
+          `Победитель: ${this.resultData.winnerLabel ?? '—'}`,
+          `Место: ${this.resultData.matchPlacement ?? 1}/${this.resultData.matchPlayers ?? 1}`,
+          reward
+            ? `
+${reward.headlineRu}
++${reward.coins} 🪙`
+            : '',
+          reward?.unlockedArmor ? `Броня: ${reward.unlockedArmor}` : '',
+          reward?.unlockedWeapon ? `Топор: ${reward.unlockedWeapon}` : '',
+        ]
+          .filter(Boolean)
+          .join('\n')
+      );
+      if (this.resultData.droppedAxe) {
+        this.add.image(850, 210, this.resultData.droppedAxe).setScale(1.8);
+        this.text(850, 252, 'РЕДКИЙ ДРОП!', 12, '#c084fc', 'Russo One').setOrigin(0.5);
+      }
+      return;
+    }
     const result = await fetchLeaderboardWithSource(this.resultData.difficulty, 10);
     if (!this.scene.isActive()) return;
     this.leaderboardTitle.setText(result.source === 'remote' ? 'ТОП 10' : 'ТОП 10 • ЛОКАЛЬНО');
@@ -312,6 +366,22 @@ ${level.targetFloors} этажей • ♥${level.hearts}
 
   private retry(): void {
     if (this.modalOpen) return;
+    if (
+      this.resultData.mode === 'SLOPE' ||
+      this.resultData.mode === 'RACE' ||
+      this.resultData.mode === 'PVP'
+    ) {
+      this.scene.start(SCENES.SLOPE, {
+        difficulty: this.resultData.difficulty,
+        mode: this.resultData.mode,
+        isTwoPlayer: this.resultData.isTwoPlayer,
+        botCount: Math.max(
+          0,
+          (this.resultData.matchPlayers ?? 1) - 1 - (this.resultData.isTwoPlayer ? 1 : 0)
+        ),
+      });
+      return;
+    }
     this.scene.start(SCENES.GAME, {
       difficulty: this.resultData.difficulty,
       mode: this.resultData.mode as GameMode,

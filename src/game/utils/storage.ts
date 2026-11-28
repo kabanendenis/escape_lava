@@ -1,5 +1,7 @@
 import {
   AchievementId,
+  ArmorTier,
+  WeaponTier,
   DifficultyLevel,
   GhostSample,
   HighScoreEntry,
@@ -35,6 +37,15 @@ function getDefaultData(): HighScores {
 
 function normalizeData(data: Partial<HighScores>): HighScores {
   const defaults = getDefaultData();
+  const unique = <T>(value: unknown, fallback: T[]): T[] =>
+    Array.from(new Set(Array.isArray(value) ? (value as T[]) : fallback));
+  const unlockedSkins = unique<SkinId>(data.unlockedSkins, defaults.unlockedSkins);
+  const unlockedArmors = unique<ArmorTier>(data.unlockedArmors, defaults.unlockedArmors);
+  const unlockedWeapons = unique<WeaponTier>(data.unlockedWeapons, defaults.unlockedWeapons);
+  const achievements = unique<AchievementId>(data.achievements, defaults.achievements);
+  if (!unlockedSkins.includes('cyber')) unlockedSkins.push('cyber');
+  if (!unlockedArmors.includes('none')) unlockedArmors.push('none');
+  if (!unlockedWeapons.includes('none')) unlockedWeapons.push('none');
   return {
     ...defaults,
     ...data,
@@ -43,22 +54,19 @@ function normalizeData(data: Partial<HighScores>): HighScores {
     endlessBestFloor: data.endlessBestFloor ?? defaults.endlessBestFloor,
     dailyBestTimes: data.dailyBestTimes ?? defaults.dailyBestTimes,
     coins: data.coins ?? defaults.coins,
-    unlockedSkins:
-      data.unlockedSkins && data.unlockedSkins.length > 0
-        ? data.unlockedSkins
-        : defaults.unlockedSkins,
+    unlockedSkins,
     selectedSkin: data.selectedSkin ?? defaults.selectedSkin,
-    achievements: data.achievements ?? defaults.achievements,
+    achievements,
     soundMuted: data.soundMuted ?? defaults.soundMuted,
     musicMuted: data.musicMuted ?? defaults.musicMuted,
     ghosts: data.ghosts ?? defaults.ghosts,
     tutorialShown: data.tutorialShown ?? defaults.tutorialShown,
     playerName: data.playerName ?? defaults.playerName,
-    unlockedArmors: data.unlockedArmors?.length ? data.unlockedArmors : defaults.unlockedArmors,
+    unlockedArmors,
     selectedArmor: data.selectedArmor ?? defaults.selectedArmor,
-    unlockedWeapons: data.unlockedWeapons?.length ? data.unlockedWeapons : defaults.unlockedWeapons,
+    unlockedWeapons,
     selectedWeapon: data.selectedWeapon ?? defaults.selectedWeapon,
-    customLevels: data.customLevels ?? defaults.customLevels,
+    customLevels: Array.isArray(data.customLevels) ? data.customLevels : defaults.customLevels,
   };
 }
 
@@ -270,6 +278,7 @@ export function getSelectedArmor() {
 }
 export function setSelectedArmor(id: HighScores['selectedArmor']): void {
   const d = loadGameData();
+  if (!d.unlockedArmors.includes(id)) d.unlockedArmors.push(id);
   d.selectedArmor = id;
   saveGameData(d);
 }
@@ -286,6 +295,7 @@ export function getSelectedWeapon() {
 }
 export function setSelectedWeapon(id: HighScores['selectedWeapon']): void {
   const d = loadGameData();
+  if (!d.unlockedWeapons.includes(id)) d.unlockedWeapons.push(id);
   d.selectedWeapon = id;
   saveGameData(d);
 }
@@ -301,4 +311,70 @@ export function deleteCustomLevel(id: string): void {
   const d = loadGameData();
   d.customLevels = d.customLevels.filter((x) => x.id !== id);
   saveGameData(d);
+}
+
+export function purchaseSkin(
+  id: SkinId,
+  price: number
+): { ok: boolean; alreadyOwned?: boolean; achievementUnlocked?: boolean } {
+  const data = loadGameData();
+  if (data.unlockedSkins.includes(id)) {
+    data.selectedSkin = id;
+    saveGameData(data);
+    return { ok: true, alreadyOwned: true };
+  }
+  if (data.coins < price) return { ok: false };
+  data.coins -= price;
+  data.unlockedSkins.push(id);
+  data.selectedSkin = id;
+  let achievementUnlocked = false;
+  if (!data.achievements.includes('skin_buyer')) {
+    data.achievements.push('skin_buyer');
+    data.coins += 15;
+    achievementUnlocked = true;
+  }
+  saveGameData(data);
+  return { ok: true, achievementUnlocked };
+}
+
+export function purchaseArmor(
+  id: ArmorTier,
+  price: number
+): { ok: boolean; alreadyOwned?: boolean } {
+  const data = loadGameData();
+  if (data.unlockedArmors.includes(id)) {
+    data.selectedArmor = id;
+    saveGameData(data);
+    return { ok: true, alreadyOwned: true };
+  }
+  if (data.coins < price) return { ok: false };
+  data.coins -= price;
+  data.unlockedArmors.push(id);
+  data.selectedArmor = id;
+  saveGameData(data);
+  return { ok: true };
+}
+
+export function purchaseWeapon(
+  id: WeaponTier,
+  price: number
+): { ok: boolean; alreadyOwned?: boolean; achievementUnlocked?: boolean } {
+  const data = loadGameData();
+  if (data.unlockedWeapons.includes(id)) {
+    data.selectedWeapon = id;
+    saveGameData(data);
+    return { ok: true, alreadyOwned: true };
+  }
+  if (data.coins < price) return { ok: false };
+  data.coins -= price;
+  data.unlockedWeapons.push(id);
+  data.selectedWeapon = id;
+  let achievementUnlocked = false;
+  if (id.startsWith('axe_') && !data.achievements.includes('axe_master')) {
+    data.achievements.push('axe_master');
+    data.coins += 30;
+    achievementUnlocked = true;
+  }
+  saveGameData(data);
+  return { ok: true, achievementUnlocked };
 }

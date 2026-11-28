@@ -1,5 +1,15 @@
 import Phaser from 'phaser';
-import { BootScene, MenuScene, GameScene, ResultScene, ShopScene, EditorScene } from './scenes';
+import {
+  BootScene,
+  MenuScene,
+  GameScene,
+  ResultScene,
+  ShopScene,
+  EditorScene,
+  SlopeScene,
+  LobbyScene,
+  ArenaScene,
+} from './scenes';
 import { GAME_WIDTH, GAME_HEIGHT, COLORS } from './config/GameConstants';
 
 export const gameConfig: Phaser.Types.Core.GameConfig = {
@@ -33,5 +43,15 @@ export const gameConfig: Phaser.Types.Core.GameConfig = {
     antialias: true,
     roundPixels: true,
   },
-  scene: [BootScene, MenuScene, GameScene, ResultScene, ShopScene, EditorScene],
+  scene: [
+    BootScene,
+    MenuScene,
+    GameScene,
+    ResultScene,
+    ShopScene,
+    EditorScene,
+    SlopeScene,
+    LobbyScene,
+    ArenaScene,
+  ],
 };

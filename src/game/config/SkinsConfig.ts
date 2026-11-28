@@ -144,6 +144,27 @@ export const ACHIEVEMENTS: AchievementDefinition[] = [
     rewardCoins: 20,
     icon: '🧱',
   },
+  {
+    id: 'slope_runner',
+    nameRu: 'Покоритель склона',
+    descriptionRu: 'Сбегите от лавы по склону горы',
+    rewardCoins: 25,
+    icon: '🏔️',
+  },
+  {
+    id: 'pvp_champion',
+    nameRu: 'Чемпион арены',
+    descriptionRu: 'Победите соперника в PvP-бою',
+    rewardCoins: 40,
+    icon: '⚔️',
+  },
+  {
+    id: 'axe_master',
+    nameRu: 'Властелин топора',
+    descriptionRu: 'Купите или выбейте любой боевой топор',
+    rewardCoins: 30,
+    icon: '🪓',
+  },
 ];
 
 export function getAchievementById(id: AchievementId): AchievementDefinition {

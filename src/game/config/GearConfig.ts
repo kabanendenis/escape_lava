@@ -1,4 +1,10 @@
-import { ArmorDefinition, ArmorTier, WeaponDefinition, WeaponTier } from '../types';
+import {
+  ArmorDefinition,
+  ArmorTier,
+  DifficultyLevel,
+  WeaponDefinition,
+  WeaponTier,
+} from '../types';
 
 export const ARMORS: ArmorDefinition[] = [
   {
@@ -66,6 +72,7 @@ export const ARMORS: ArmorDefinition[] = [
 export const WEAPONS: WeaponDefinition[] = [
   {
     id: 'none',
+    kind: 'none',
     nameRu: 'Без оружия',
     descriptionRu: '',
     price: 0,
@@ -77,6 +84,7 @@ export const WEAPONS: WeaponDefinition[] = [
   },
   {
     id: 'copper',
+    kind: 'sword',
     nameRu: 'Медный меч',
     descriptionRu: 'Базовый клинок • 1 урон по зомби',
     price: 30,
@@ -88,6 +96,7 @@ export const WEAPONS: WeaponDefinition[] = [
   },
   {
     id: 'iron',
+    kind: 'sword',
     nameRu: 'Железный меч',
     descriptionRu: 'Острый клинок • 2 урона, шире взмах',
     price: 75,
@@ -99,6 +108,7 @@ export const WEAPONS: WeaponDefinition[] = [
   },
   {
     id: 'mithril',
+    kind: 'sword',
     nameRu: 'Мифриловый меч',
     descriptionRu: 'Быстрый и мощный • 3 урона по зомби',
     price: 140,
@@ -110,12 +120,74 @@ export const WEAPONS: WeaponDefinition[] = [
   },
   {
     id: 'obsidian',
+    kind: 'sword',
     nameRu: 'Обсидиановый меч',
     descriptionRu: 'Легенда! 4 урона + отбивает файерболы',
     price: 240,
     damage: 4,
     range: 94,
     cooldownMs: 250,
+    colorHex: '#c084fc',
+    colorNum: 0xc084fc,
+    canDeflectFireball: true,
+  },
+  {
+    id: 'axe_copper',
+    kind: 'axe',
+    nameRu: 'Медный топор',
+    descriptionRu: 'Тяжёлый топор • 2 урона и отбрасывание',
+    price: 55,
+    damage: 2,
+    range: 76,
+    cooldownMs: 520,
+    knockback: 28,
+    dropChance: 0.08,
+    rarityRu: 'Редкий',
+    colorHex: '#f97316',
+    colorNum: 0xf97316,
+  },
+  {
+    id: 'axe_iron',
+    kind: 'axe',
+    nameRu: 'Железный топор',
+    descriptionRu: 'Боевой топор • 3 урона, широкий замах',
+    price: 120,
+    damage: 3,
+    range: 84,
+    cooldownMs: 470,
+    knockback: 36,
+    dropChance: 0.04,
+    rarityRu: 'Очень редкий',
+    colorHex: '#e2e8f0',
+    colorNum: 0xe2e8f0,
+  },
+  {
+    id: 'axe_mithril',
+    kind: 'axe',
+    nameRu: 'Мифриловый топор',
+    descriptionRu: 'Мощнейший удар • 5 урона и ударная волна',
+    price: 210,
+    damage: 5,
+    range: 94,
+    cooldownMs: 410,
+    knockback: 44,
+    dropChance: 0.015,
+    rarityRu: 'Эпический',
+    colorHex: '#38bdf8',
+    colorNum: 0x38bdf8,
+  },
+  {
+    id: 'axe_obsidian',
+    kind: 'axe',
+    nameRu: 'Обсидиановый топор',
+    descriptionRu: 'ЛЕГЕНДА! 7 урона + отбивает файерболы',
+    price: 360,
+    damage: 7,
+    range: 104,
+    cooldownMs: 360,
+    knockback: 56,
+    dropChance: 0.005,
+    rarityRu: 'Легендарный',
     colorHex: '#c084fc',
     colorNum: 0xc084fc,
     canDeflectFireball: true,
@@ -127,4 +199,37 @@ export function getArmorById(id: ArmorTier): ArmorDefinition {
 }
 export function getWeaponById(id: WeaponTier): WeaponDefinition {
   return WEAPONS.find((w) => w.id === id) ?? WEAPONS[0];
+}
+
+export const SWORDS = WEAPONS.filter((weapon) => weapon.kind === 'sword');
+export const AXES = WEAPONS.filter((weapon) => weapon.kind === 'axe');
+
+export function isAxeWeapon(id: WeaponTier): boolean {
+  return id.startsWith('axe_');
+}
+
+export function getWeaponTextureKey(id: WeaponTier): string {
+  if (id === 'none') return '';
+  return id.startsWith('axe_') ? id : `sword_${id}`;
+}
+
+export function rollVictoryAxeDrop(
+  difficulty: DifficultyLevel,
+  ownedWeapons: WeaponTier[],
+  bonusMultiplier = 1
+): WeaponDefinition | null {
+  const multipliers: Record<DifficultyLevel, number> = {
+    [DifficultyLevel.VERY_EASY]: 0.6,
+    [DifficultyLevel.EASY]: 0.8,
+    [DifficultyLevel.NORMAL]: 1,
+    [DifficultyLevel.HARD]: 1.3,
+    [DifficultyLevel.HARDCORE]: 1.8,
+    [DifficultyLevel.EXTREME]: 2.6,
+  };
+  const diffMult = multipliers[difficulty] ?? 1;
+  for (const axe of [...AXES].reverse()) {
+    if (ownedWeapons.includes(axe.id)) continue;
+    if (Math.random() < (axe.dropChance ?? 0) * diffMult * bonusMultiplier) return axe;
+  }
+  return null;
 }
