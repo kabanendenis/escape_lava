@@ -73,6 +73,13 @@ export class ArenaScene extends Phaser.Scene {
   private keyup?: (event: KeyboardEvent) => void;
   private botWanderX = 0;
   private botWanderTimer = 0;
+  private arenaPlats: Array<{
+    sprite: Phaser.Physics.Arcade.Sprite;
+    tier: number;
+    widthPx: number;
+    crumbled: boolean;
+  }> = [];
+  private suddenDeathMs: number | null = null;
 
   constructor() {
     super({ key: SCENES.ARENA });
@@ -87,6 +94,8 @@ export class ArenaScene extends Phaser.Scene {
     this.attackHeld = { p1: false, p2: false };
     this.botWanderX = 0;
     this.botWanderTimer = 0;
+    this.arenaPlats = [];
+    this.suddenDeathMs = null;
   }
   create(): void {
     this.cameras.main.setBackgroundColor(0x120714);
@@ -145,22 +154,73 @@ export class ArenaScene extends Phaser.Scene {
     this.p1.clearNearLadder();
     this.p2.clearNearLadder();
     this.lava.update(delta);
+    this.updateSuddenDeath(delta);
     this.checkCombat();
     this.checkLavaHits();
     this.updateHud();
   }
+  private updateSuddenDeath(delta: number): void {
+    if (!this.lava.isStarted()) return;
+    if (this.suddenDeathMs === null) {
+      this.suddenDeathMs = 0;
+      soundEngine.playBurn();
+      const banner = createCrispText(this, 480, 150, 'ВНЕЗАДНАЯ СМЕРТЬ!\nПлатформы рушатся!', {
+        fontFamily: 'Russo One, Arial',
+        fontSize: '28px',
+        color: '#ff6b1a',
+        align: 'center',
+      })
+        .setOrigin(0.5)
+        .setDepth(800)
+        .setScrollFactor(0);
+      this.tweens.add({
+        targets: banner,
+        alpha: 0,
+        duration: 400,
+        delay: 2100,
+        onComplete: () => banner.destroy(),
+      });
+    }
+    this.suddenDeathMs += delta;
+    const seconds = this.suddenDeathMs / 1000;
+    this.lava.setSpeed(12 + seconds * 1.7);
+    const schedule: Array<[number, number]> = [
+      [2, 3],
+      [7, 2],
+      [12, 1],
+    ];
+    for (const [atSecond, tier] of schedule) {
+      if (seconds < atSecond) continue;
+      for (const plat of this.arenaPlats) {
+        if (plat.tier !== tier || plat.crumbled) continue;
+        plat.crumbled = true;
+        this.effects.spawnCrumbleDebris(plat.sprite.x, plat.sprite.y, plat.widthPx);
+        soundEngine.playCrumble();
+        plat.sprite.disableBody(true, true);
+      }
+    }
+  }
   private buildArena(): void {
-    const add = (x: number, y: number, key: string) => {
+    const add = (x: number, y: number, key: string, tier = -1) => {
       const p = this.platforms.create(x, y, key) as Phaser.Physics.Arcade.Sprite;
       p.refreshBody();
+      if (tier >= 0) {
+        const widthMatch = key.match(/_w(\d)$/);
+        this.arenaPlats.push({
+          sprite: p,
+          tier,
+          widthPx: (widthMatch ? parseInt(widthMatch[1], 10) : 4) * 32,
+          crumbled: false,
+        });
+      }
       return p;
     };
-    add(160, 470, 'plat_magma_w4');
-    add(800, 470, 'plat_magma_w4');
-    add(480, 420, 'plat_fortress_w5');
-    add(230, 310, 'plat_crystal_w3');
-    add(730, 310, 'plat_crystal_w3');
-    add(480, 215, 'plat_magma_w4');
+    add(160, 470, 'plat_magma_w4', 0);
+    add(800, 470, 'plat_magma_w4', 0);
+    add(480, 420, 'plat_fortress_w5', 1);
+    add(230, 310, 'plat_crystal_w3', 2);
+    add(730, 310, 'plat_crystal_w3', 2);
+    add(480, 215, 'plat_magma_w4', 3);
     const b1 = add(55, 430, 'plat_bouncy_w2') as Phaser.Physics.Arcade.Sprite;
     b1.setData('kind', 'bouncy');
     const b2 = add(905, 430, 'plat_bouncy_w2') as Phaser.Physics.Arcade.Sprite;
@@ -269,6 +329,18 @@ export class ArenaScene extends Phaser.Scene {
       this.swing(player, which === 'p1' ? this.p2 : this.p1);
     this.attackHeld[which] = input.attack;
   }
+  private platformUnder(player: Player): Phaser.Physics.Arcade.Sprite | null {
+    const body = player.body as Phaser.Physics.Arcade.Body;
+    if (!(body.blocked.down || body.touching.down)) return null;
+    for (const child of this.platforms.getChildren()) {
+      const plat = child as Phaser.Physics.Arcade.Sprite;
+      const pb = plat.body as Phaser.Physics.Arcade.StaticBody;
+      if (!pb.enable) continue;
+      if (Math.abs(body.bottom - pb.top) < 10 && body.x + body.width / 2 > pb.left - 4 && body.x + body.width / 2 < pb.right + 4)
+        return plat;
+    }
+    return null;
+  }
   private controlBot(delta: number): void {
     const dy = this.p1.y - this.p2.y;
     this.botWanderTimer -= delta;
@@ -288,6 +360,20 @@ export class ArenaScene extends Phaser.Scene {
       down: false,
       attack: Math.abs(realDx) < 82 && Math.abs(dy) < 56,
     };
+    if (dy > 30) {
+      // The player is below: walk off the nearest edge of the platform
+      // underfoot so the bot drops down to fight instead of camping.
+      const under = this.platformUnder(this.p2);
+      if (under) {
+        const ub = under.body as Phaser.Physics.Arcade.StaticBody;
+        const distLeft = this.p2.x - ub.left;
+        const distRight = ub.right - this.p2.x;
+        input.left = distLeft <= distRight;
+        input.right = distRight < distLeft;
+        input.jump = false;
+        input.up = false;
+      }
+    }
     this.p2.handleInput(input);
     if (input.attack && !this.attackHeld.p2) this.swing(this.p2, this.p1);
     this.attackHeld.p2 = input.attack;
