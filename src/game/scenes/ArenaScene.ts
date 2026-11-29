@@ -71,6 +71,8 @@ export class ArenaScene extends Phaser.Scene {
   private rightHudText!: Phaser.GameObjects.Text;
   private keydown?: (event: KeyboardEvent) => void;
   private keyup?: (event: KeyboardEvent) => void;
+  private botWanderX = 0;
+  private botWanderTimer = 0;
 
   constructor() {
     super({ key: SCENES.ARENA });
@@ -83,6 +85,8 @@ export class ArenaScene extends Phaser.Scene {
     this.pickupTimer = 9000;
     this.pressed.clear();
     this.attackHeld = { p1: false, p2: false };
+    this.botWanderX = 0;
+    this.botWanderTimer = 0;
   }
   create(): void {
     this.cameras.main.setBackgroundColor(0x120714);
@@ -265,34 +269,58 @@ export class ArenaScene extends Phaser.Scene {
       this.swing(player, which === 'p1' ? this.p2 : this.p1);
     this.attackHeld[which] = input.attack;
   }
-  private controlBot(_delta: number): void {
-    const dx = this.p1.x - this.p2.x,
-      dy = this.p1.y - this.p2.y;
+  private controlBot(delta: number): void {
+    const dy = this.p1.y - this.p2.y;
+    this.botWanderTimer -= delta;
+    if (this.botWanderTimer <= 0) {
+      this.botWanderTimer = Phaser.Math.Between(380, 850);
+      // When the player is below, wander much wider so the bot walks off
+      // ledges and drops down instead of camping on the top platform.
+      this.botWanderX = Phaser.Math.Between(-32, 32) * (dy > 30 ? 3 : 1);
+    }
+    const dx = this.p1.x + this.botWanderX - this.p2.x;
+    const realDx = this.p1.x - this.p2.x;
     const input: InputState = {
-      left: dx < -24,
-      right: dx > 24,
-      jump: dy < -38 || (Math.abs(dx) < 42 && dy < -10),
+      left: dx < -8,
+      right: dx > 8,
+      jump: dy < -38 || (Math.abs(realDx) < 42 && dy < -10),
       up: dy < -20,
       down: false,
-      attack: Math.abs(dx) < 82 && Math.abs(dy) < 56,
+      attack: Math.abs(realDx) < 82 && Math.abs(dy) < 56,
     };
     this.p2.handleInput(input);
     if (input.attack && !this.attackHeld.p2) this.swing(this.p2, this.p1);
     this.attackHeld.p2 = input.attack;
   }
+  private floorBlocksAttack(attacker: Player, target: Player): boolean {
+    const topY = Math.min(attacker.y, target.y);
+    const bottomY = Math.max(attacker.y, target.y);
+    if (bottomY - topY < 30) return false;
+    const xMin = Math.min(attacker.x, target.x) - 8;
+    const xMax = Math.max(attacker.x, target.x) + 8;
+    for (const child of this.platforms.getChildren()) {
+      const body = (child as Phaser.Physics.Arcade.Sprite)
+        .body as Phaser.Physics.Arcade.StaticBody;
+      if (!body.enable) continue;
+      if (body.top > topY + 18 && body.top < bottomY - 4 && body.right > xMin && body.left < xMax)
+        return true;
+    }
+    return false;
+  }
   private swing(attacker: Player, target: Player): void {
     const slash = attacker.tryAttack();
     if (!slash) return;
     if (Math.abs(target.x - slash.x) <= slash.range * 0.68 && Math.abs(target.y - slash.y) < 54) {
+      if (this.floorBlocksAttack(attacker, target)) return;
       const result = target.takeDamage(slash.damage);
       const body = target.body as Phaser.Physics.Arcade.Body;
       body.setVelocity(slash.facing * (170 + slash.knockback * 5), -230);
       this.effects.spawnFloatingText(
         target.x,
         target.y - 35,
-        `-${slash.damage}`,
-        slash.isAxe ? '#c084fc' : '#ffd166',
-        17
+        slash.isCrit ? `КРИТ! -${slash.damage}` : `-${slash.damage}`,
+        slash.isCrit ? '#ff6b1a' : slash.isAxe ? '#c084fc' : '#ffd166',
+        slash.isCrit ? 21 : 17
       );
       this.effects.flashDamage();
       soundEngine.playZombieStomp();

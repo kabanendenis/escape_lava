@@ -217,6 +217,12 @@ export class SoundEngine {
     this.tone(74, 0.11, 'triangle', 0.11, 0.05, 48);
   }
 
+  playCrit(): void {
+    this.tone(1180, 0.09, 'square', 0.09, 0, 1560);
+    this.tone(720, 0.12, 'sawtooth', 0.07, 0.03, 340);
+    this.noise(0.08, 0.1, 3800, 0.012);
+  }
+
   playBurn(): void {
     this.noise(0.34, 0.12, 2600);
     this.noise(0.18, 0.07, 700, 0.05);

@@ -614,6 +614,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     damage: number;
     knockback: number;
     isAxe: boolean;
+    isCrit: boolean;
     canDeflectFireball: boolean;
     facing: number;
   } | null {
@@ -624,15 +625,18 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     const isAxe = isAxeWeapon(this.weaponTier);
     if (isAxe) soundEngine.playAxeSwing();
     else soundEngine.playSwordSwing();
+    const isCrit = Math.random() < PLAYER.CRIT_CHANCE;
+    if (isCrit) soundEngine.playCrit();
     const facing = this.flipX ? -1 : 1;
     this.effects.spawnAttackSlash(this.x, this.y, facing, weapon.colorNum, isAxe);
     return {
       x: this.x + facing * weapon.range * 0.52,
       y: this.y,
       range: weapon.range,
-      damage: weapon.damage,
-      knockback: weapon.knockback ?? (isAxe ? 24 : 12),
+      damage: isCrit ? weapon.damage * PLAYER.CRIT_MULTIPLIER : weapon.damage,
+      knockback: (weapon.knockback ?? (isAxe ? 24 : 12)) * (isCrit ? 1.5 : 1),
       isAxe,
+      isCrit,
       canDeflectFireball: !!weapon.canDeflectFireball,
       facing,
     };

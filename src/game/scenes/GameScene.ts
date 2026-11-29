@@ -883,6 +883,8 @@ export class GameScene extends Phaser.Scene {
         continue;
       const r = z.takeHit(slash.damage, slash.facing * (slash.knockback / 12));
       if (r.killed) this.onZombieKilled(z);
+      else if (slash.isCrit)
+        this.effects.spawnFloatingText(z.x, z.y - 24, `КРИТ! -${slash.damage}`, '#ff6b1a', 20);
       else this.effects.spawnFloatingText(z.x, z.y - 24, `-${slash.damage}`, '#fbbf24', 16);
     }
     if (slash.canDeflectFireball) {

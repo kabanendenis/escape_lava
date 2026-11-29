@@ -618,6 +618,14 @@ export class SlopeScene extends Phaser.Scene {
         continue;
       const result = zombie.takeHit(slash.damage, slash.facing * (slash.knockback / 12));
       if (result.killed) this.onZombieKilled(zombie);
+      else if (slash.isCrit)
+        this.effects.spawnFloatingText(
+          zombie.x,
+          zombie.y - 24,
+          `КРИТ! -${slash.damage}`,
+          '#ff6b1a',
+          20
+        );
       else
         this.effects.spawnFloatingText(zombie.x, zombie.y - 24, `-${slash.damage}`, '#fbbf24', 16);
     }
