@@ -13,6 +13,7 @@ import {
   openShareLevelModal,
   promptPlayerNameModal,
 } from '../ui';
+import { menuText as t } from '../ui/menuLanguage';
 import {
   formatTime,
   getCoinBank,
@@ -113,7 +114,10 @@ export class ResultScene extends Phaser.Scene {
     if (this.resultData.mode === 'ENDLESS') return 'Бесконечный';
     if (this.resultData.mode === 'SLOPE') return 'Побег по склону';
     if (this.resultData.mode === 'RACE') return 'Гонка по склону';
-    if (this.resultData.mode === 'PVP') return 'PvP-арена';
+    if (this.resultData.mode === 'PVP')
+      return this.resultData.arenaRobots
+        ? `${t('robotArena', 'Арена роботов')} • 1 vs ${this.resultData.arenaRobots}`
+        : 'PvP-арена';
     return DIFFICULTIES[this.resultData.difficulty].nameRu;
   }
 
@@ -297,7 +301,9 @@ ${level.targetFloors} этажей • ♥${level.hearts}
       this.leaderboardText.setText(
         [
           `Победитель: ${this.resultData.winnerLabel ?? '—'}`,
-          `Место: ${this.resultData.matchPlacement ?? 1}/${this.resultData.matchPlayers ?? 1}`,
+          ...(this.resultData.arenaRobots
+            ? [`${t('robotArena', 'Арена роботов')}: 1 vs ${this.resultData.arenaRobots}`]
+            : [`Место: ${this.resultData.matchPlacement ?? 1}/${this.resultData.matchPlayers ?? 1}`]),
           reward
             ? `
 ${reward.headlineRu}
@@ -366,11 +372,15 @@ ${reward.headlineRu}
 
   private retry(): void {
     if (this.modalOpen) return;
-    if (
-      this.resultData.mode === 'SLOPE' ||
-      this.resultData.mode === 'RACE' ||
-      this.resultData.mode === 'PVP'
-    ) {
+    if (this.resultData.mode === 'PVP') {
+      this.scene.start(SCENES.ARENA, {
+        difficulty: this.resultData.difficulty,
+        isTwoPlayer: this.resultData.isTwoPlayer,
+        arenaRobots: this.resultData.arenaRobots,
+      });
+      return;
+    }
+    if (this.resultData.mode === 'SLOPE' || this.resultData.mode === 'RACE') {
       this.scene.start(SCENES.SLOPE, {
         difficulty: this.resultData.difficulty,
         mode: this.resultData.mode,

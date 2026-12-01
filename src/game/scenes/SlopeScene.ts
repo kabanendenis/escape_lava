@@ -29,6 +29,7 @@ import {
   getSelectedArmor,
   getSelectedSkin,
   getSelectedWeapon,
+  getArmorPlateBonus,
   getUnlockedArmors,
   getUnlockedWeapons,
   unlockAchievement,
@@ -387,7 +388,8 @@ export class SlopeScene extends Phaser.Scene {
       getSelectedSkin(),
       this.effects,
       getSelectedArmor(),
-      getSelectedWeapon()
+      getSelectedWeapon(),
+      getArmorPlateBonus()
     );
     this.player1.setHorizontalBounds(28, this.finishX + 420);
     (this.player1.body as Phaser.Physics.Arcade.Body).setAllowGravity(false);
@@ -408,7 +410,8 @@ export class SlopeScene extends Phaser.Scene {
         skin,
         this.effects,
         getSelectedArmor(),
-        getSelectedWeapon()
+        getSelectedWeapon(),
+        getArmorPlateBonus()
       );
       this.player2.setHorizontalBounds(28, this.finishX + 420);
       (this.player2.body as Phaser.Physics.Arcade.Body).setAllowGravity(false);

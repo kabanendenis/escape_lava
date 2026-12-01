@@ -3,8 +3,12 @@ import { ACHIEVEMENTS, ARMORS, AXES, GAME_WIDTH, SCENES, SKINS, SWORDS } from '.
 import { soundEngine } from '../managers';
 import { ArmorTier, SkinId, WeaponTier } from '../types';
 import { createCrispButton, createCrispText } from '../ui';
+import { menuText as t } from '../ui/menuLanguage';
 import {
+  ARMOR_SLOT_PRICES,
+  buyArmorSlot,
   getAchievements,
+  getArmorPlates,
   getCoinBank,
   getSelectedArmor,
   getSelectedSkin,
@@ -17,6 +21,7 @@ import {
   purchaseArmor,
   purchaseSkin,
   purchaseWeapon,
+  toggleArmorPlate,
 } from '../utils';
 
 type ShopTab = 'skins' | 'armor' | 'weapons' | 'axes' | 'achievements';
@@ -230,6 +235,60 @@ export class ShopScene extends Phaser.Scene {
         this.renderContent();
       });
     });
+    this.renderArmorSlots();
+  }
+
+  private renderArmorSlots(): void {
+    const plates = getArmorPlates();
+    const nextPrice = ARMOR_SLOT_PRICES[plates.length - 1];
+    this.content?.add(
+      createCrispText(this, 64, 512, t('armorSlots', 'УСИЛЕНИЕ БРОНИ'), {
+        fontSize: '14px',
+        color: '#fff7ed',
+      })
+    );
+    this.content?.add(
+      createCrispText(
+        this,
+        64,
+        531,
+        t('armorSlotsHelp', 'Каждая пластина блокирует ещё один удар, если надета броня.'),
+        { fontSize: '11px', color: '#bae6fd' }
+      )
+    );
+    plates.forEach((installed, index) => {
+      const button = createCrispButton(this, {
+        x: 130 + index * 143,
+        y: 569,
+        width: 132,
+        height: 32,
+        label: `${index + 1} • ${installed ? t('plateOn', 'ПЛАСТИНА ✓') : t('plateOff', 'ПУСТО')}`,
+        fontSize: 11,
+        onClick: () => {
+          toggleArmorPlate(index);
+          this.renderContent();
+        },
+      });
+      this.content?.add(button);
+    });
+    const failureText = createCrispText(this, 878, 533, t('notEnoughCoins', 'НЕ ХВАТАЕТ МОНЕТ'), {
+      fontSize: '11px',
+      color: '#f87171',
+    })
+      .setOrigin(1, 0)
+      .setVisible(false);
+    this.content?.add(failureText);
+    if (nextPrice !== undefined)
+      this.actionButton(812, 569, `${t('buySlot', 'СЛОТ')} • 🪙 ${nextPrice}`, true, () => {
+        if (!buyArmorSlot()) {
+          this.flashBank();
+          failureText.setVisible(true);
+          return;
+        }
+        soundEngine.playBuy();
+        this.refreshBank();
+        this.renderContent();
+      });
   }
 
   private renderWeapons(): void {

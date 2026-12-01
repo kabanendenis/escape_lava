@@ -11,6 +11,7 @@ import {
 
 const STORAGE_KEY = 'escape_lava_data';
 const CURRENT_VERSION = 3;
+export const ARMOR_SLOT_PRICES = [100, 200, 400] as const;
 
 function getDefaultData(): HighScores {
   return {
@@ -29,6 +30,7 @@ function getDefaultData(): HighScores {
     playerName: '',
     unlockedArmors: ['none'],
     selectedArmor: 'none',
+    armorPlates: [false],
     unlockedWeapons: ['none'],
     selectedWeapon: 'none',
     customLevels: [],
@@ -64,6 +66,9 @@ function normalizeData(data: Partial<HighScores>): HighScores {
     playerName: data.playerName ?? defaults.playerName,
     unlockedArmors,
     selectedArmor: data.selectedArmor ?? defaults.selectedArmor,
+    armorPlates: Array.isArray(data.armorPlates) && data.armorPlates.length
+      ? data.armorPlates.slice(0, ARMOR_SLOT_PRICES.length + 1).map((installed) => installed === true)
+      : defaults.armorPlates,
     unlockedWeapons,
     selectedWeapon: data.selectedWeapon ?? defaults.selectedWeapon,
     customLevels: Array.isArray(data.customLevels) ? data.customLevels : defaults.customLevels,
@@ -90,11 +95,13 @@ export function loadGameData(): HighScores {
   }
 }
 
-export function saveGameData(data: HighScores): void {
+export function saveGameData(data: HighScores): boolean {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...data, version: CURRENT_VERSION }));
+    return true;
   } catch {
     console.warn('Failed to save game data to localStorage');
+    return false;
   }
 }
 
@@ -281,6 +288,26 @@ export function setSelectedArmor(id: HighScores['selectedArmor']): void {
   if (!d.unlockedArmors.includes(id)) d.unlockedArmors.push(id);
   d.selectedArmor = id;
   saveGameData(d);
+}
+export function getArmorPlates(): boolean[] {
+  return loadGameData().armorPlates;
+}
+export function getArmorPlateBonus(): number {
+  return getArmorPlates().filter(Boolean).length;
+}
+export function toggleArmorPlate(index: number): void {
+  const data = loadGameData();
+  if (!Number.isInteger(index) || index < 0 || index >= data.armorPlates.length) return;
+  data.armorPlates[index] = !data.armorPlates[index];
+  saveGameData(data);
+}
+export function buyArmorSlot(): boolean {
+  const data = loadGameData();
+  const price = ARMOR_SLOT_PRICES[data.armorPlates.length - 1];
+  if (price === undefined || data.coins < price) return false;
+  data.coins -= price;
+  data.armorPlates.push(true);
+  return saveGameData(data);
 }
 export function getUnlockedWeapons() {
   return loadGameData().unlockedWeapons;

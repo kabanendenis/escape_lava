@@ -52,6 +52,7 @@ import {
   unlockAchievement,
   getSelectedArmor,
   getSelectedWeapon,
+  getArmorPlateBonus,
   getUnlockedWeapons,
   unlockWeapon,
   gridColToX,
@@ -239,7 +240,8 @@ export class GameScene extends Phaser.Scene {
       getSelectedSkin(),
       this.effects,
       getSelectedArmor(),
-      getSelectedWeapon()
+      getSelectedWeapon(),
+      getArmorPlateBonus()
     );
   }
 

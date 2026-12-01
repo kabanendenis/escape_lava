@@ -221,6 +221,7 @@ export interface HighScores {
   playerName?: string;
   unlockedArmors: ArmorTier[];
   selectedArmor: ArmorTier;
+  armorPlates: boolean[];
   unlockedWeapons: WeaponTier[];
   selectedWeapon: WeaponTier;
   customLevels: CustomLevelData[];
@@ -234,6 +235,8 @@ export enum GameState {
   WIN = 'WIN',
   LOSE = 'LOSE',
 }
+
+export type ArenaRobotCount = 2 | 3 | 4;
 
 export interface GameData {
   difficulty: DifficultyLevel;
@@ -255,5 +258,6 @@ export interface GameData {
   matchPlayers?: number;
   matchPlacement?: number;
   isTwoPlayer?: boolean;
+  arenaRobots?: ArenaRobotCount;
   winnerLabel?: string;
 }

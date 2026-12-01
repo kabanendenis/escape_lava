@@ -87,7 +87,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     skinId: SkinId,
     effects: EffectsManager,
     armorTier: ArmorTier = 'none',
-    weaponTier: WeaponTier = 'none'
+    weaponTier: WeaponTier = 'none',
+    armorPlateBonus = 0
   ) {
     super(scene, x, y, `skin_${skinId}_idle_0`);
 
@@ -97,7 +98,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.effects = effects;
     this.armorTier = armorTier;
     this.weaponTier = weaponTier;
-    this.maxArmor = getArmorById(armorTier).defense;
+    this.maxArmor = getArmorById(armorTier).defense + (armorTier === 'none' ? 0 : armorPlateBonus);
     this.armor = this.maxArmor;
     const skin = getSkinById(skinId);
     this.trailColor = skin.trailColor;

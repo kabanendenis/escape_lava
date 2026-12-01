@@ -15,6 +15,7 @@ import { soundEngine } from '../managers';
 import { EffectsManager } from '../systems/EffectsManager';
 import {
   AchievementId,
+  ArenaRobotCount,
   ArmorTier,
   DifficultyLevel,
   GameData,
@@ -23,11 +24,13 @@ import {
   WeaponTier,
 } from '../types';
 import { createCrispText } from '../ui';
+import { menuText as t } from '../ui/menuLanguage';
 import {
   addCoins,
   getSelectedArmor,
   getSelectedSkin,
   getSelectedWeapon,
+  getArmorPlateBonus,
   getUnlockedArmors,
   getUnlockedWeapons,
   unlockAchievement,
@@ -38,6 +41,7 @@ import {
 interface ArenaSceneData {
   difficulty?: DifficultyLevel;
   isTwoPlayer?: boolean;
+  arenaRobots?: ArenaRobotCount;
 }
 type InputState = {
   left: boolean;
@@ -51,9 +55,14 @@ type InputState = {
 export class ArenaScene extends Phaser.Scene {
   private difficulty = DifficultyLevel.NORMAL;
   private isTwoPlayer = false;
+  private arenaRobots?: ArenaRobotCount;
   private effects!: EffectsManager;
   private p1!: Player;
-  private p2!: Player;
+  private opponents: Player[] = [];
+  private botState = new Map<
+    Player,
+    { wanderX: number; wanderTimer: number; attackHeld: boolean }
+  >();
   private lava!: Lava;
   private platforms!: Phaser.Physics.Arcade.StaticGroup;
   private ladders!: Phaser.Physics.Arcade.StaticGroup;
@@ -71,8 +80,6 @@ export class ArenaScene extends Phaser.Scene {
   private rightHudText!: Phaser.GameObjects.Text;
   private keydown?: (event: KeyboardEvent) => void;
   private keyup?: (event: KeyboardEvent) => void;
-  private botWanderX = 0;
-  private botWanderTimer = 0;
   private arenaPlats: Array<{
     sprite: Phaser.Physics.Arcade.Sprite;
     tier: number;
@@ -87,15 +94,26 @@ export class ArenaScene extends Phaser.Scene {
   init(data: ArenaSceneData) {
     this.difficulty = data.difficulty ?? DifficultyLevel.NORMAL;
     this.isTwoPlayer = !!data.isTwoPlayer;
+    this.arenaRobots = data.isTwoPlayer ? undefined : data.arenaRobots;
     this.finished = false;
+    this.paused = false;
+    soundEngine.setPaused(false);
     this.elapsed = 0;
     this.pickupTimer = 9000;
     this.pressed.clear();
     this.attackHeld = { p1: false, p2: false };
-    this.botWanderX = 0;
-    this.botWanderTimer = 0;
+    this.botState.clear();
+    this.opponents = [];
     this.arenaPlats = [];
     this.suddenDeathMs = null;
+  }
+
+  private get fighters(): Player[] {
+    return [this.p1, ...this.opponents];
+  }
+
+  private get liveOpponents(): Player[] {
+    return this.opponents.filter((player) => !player.isDead());
   }
   create(): void {
     this.cameras.main.setBackgroundColor(0x120714);
@@ -113,25 +131,42 @@ export class ArenaScene extends Phaser.Scene {
       this,
       200,
       360,
-      DIFFICULTIES[this.difficulty].hearts,
+      this.arenaRobots ? 5 : DIFFICULTIES[this.difficulty].hearts,
       getSelectedSkin(),
       this.effects,
       armor,
-      weapon
+      weapon,
+      getArmorPlateBonus()
     );
-    const p2skin = getSelectedSkin() === 'magma' ? 'ninja' : 'magma';
-    const fairWeapon = this.isTwoPlayer ? weapon : this.botWeapon();
-    const fairArmor = this.isTwoPlayer ? armor : this.botArmor();
-    this.p2 = new Player(
-      this,
-      760,
-      360,
-      DIFFICULTIES[this.difficulty].hearts,
-      p2skin,
-      this.effects,
-      fairArmor,
-      fairWeapon
-    );
+    const positions = this.arenaRobots
+      ? [
+          [790, 380],
+          [475, 345],
+          [730, 235],
+          [480, 140],
+        ]
+      : [[760, 360]];
+    this.opponents = positions.slice(0, this.arenaRobots ?? 1).map(([x, y]) => {
+      const isRobotTeam = !!this.arenaRobots;
+      const p2skin = getSelectedSkin() === 'magma' ? 'ninja' : 'magma';
+      const fairWeapon = this.isTwoPlayer ? weapon : isRobotTeam ? 'iron' : this.botWeapon();
+      const fairArmor = this.isTwoPlayer ? armor : isRobotTeam ? 'copper' : this.botArmor();
+      const opponent = new Player(
+        this,
+        x,
+        y,
+        isRobotTeam ? 3 : DIFFICULTIES[this.difficulty].hearts,
+        isRobotTeam ? 'skeleton' : p2skin,
+        this.effects,
+        fairArmor,
+        fairWeapon,
+        this.isTwoPlayer ? getArmorPlateBonus() : 0
+      );
+      if (isRobotTeam) opponent.setTint(0x8de7ff);
+      if (!this.isTwoPlayer)
+        this.botState.set(opponent, { wanderX: 0, wanderTimer: 0, attackHeld: false });
+      return opponent;
+    });
     this.lava = new Lava(this, 555, 10, DIFFICULTIES[this.difficulty].lavaColor, 35000);
     this.setupCollisions();
     this.setupInput();
@@ -147,12 +182,15 @@ export class ArenaScene extends Phaser.Scene {
       this.pickupTimer = 9000;
     }
     this.controlHuman('p1', this.p1);
-    if (this.isTwoPlayer) this.controlHuman('p2', this.p2);
-    else this.controlBot(delta);
-    this.p1.update(delta);
-    this.p2.update(delta);
-    this.p1.clearNearLadder();
-    this.p2.clearNearLadder();
+    if (this.isTwoPlayer) {
+      if (this.opponents[0]) this.controlHuman('p2', this.opponents[0]);
+    } else {
+      this.liveOpponents.forEach((opponent) => this.controlBot(opponent, delta));
+    }
+    this.fighters.forEach((player) => {
+      player.update(delta);
+      player.clearNearLadder();
+    });
     this.lava.update(delta);
     this.updateSuddenDeath(delta);
     this.checkCombat();
@@ -233,7 +271,7 @@ export class ArenaScene extends Phaser.Scene {
     });
   }
   private setupCollisions(): void {
-    [this.p1, this.p2].forEach((player) => {
+    this.fighters.forEach((player) => {
       this.physics.add.collider(
         player,
         this.platforms,
@@ -274,32 +312,37 @@ export class ArenaScene extends Phaser.Scene {
       if (event.code.startsWith('Arrow') || event.code === 'Space') event.preventDefault();
       if (event.code === 'KeyP' || event.code === 'Escape') this.togglePause();
       if (event.code === 'KeyR')
-        this.scene.restart({ difficulty: this.difficulty, isTwoPlayer: this.isTwoPlayer });
+        this.scene.restart({
+          difficulty: this.difficulty,
+          isTwoPlayer: this.isTwoPlayer,
+          arenaRobots: this.arenaRobots,
+        });
     };
     this.keyup = (event: KeyboardEvent) => this.pressed.delete(event.code);
     window.addEventListener('keydown', this.keydown);
     window.addEventListener('keyup', this.keyup);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      soundEngine.setPaused(false);
       if (this.keydown) window.removeEventListener('keydown', this.keydown);
       if (this.keyup) window.removeEventListener('keyup', this.keyup);
     });
   }
   private togglePause(): void {
+    if (this.finished) return;
     this.paused = !this.paused;
     soundEngine.setPaused(this.paused);
     if (this.paused) {
       this.physics.pause();
       this.pauseText?.setVisible(true);
-      this.p1.setControlsEnabled(false);
-      this.p2.setControlsEnabled(false);
+      this.fighters.forEach((player) => player.setControlsEnabled(false));
     } else {
       this.physics.resume();
       this.pauseText?.setVisible(false);
-      this.p1.setControlsEnabled(true);
-      this.p2.setControlsEnabled(true);
+      this.fighters.forEach((player) => player.setControlsEnabled(true));
     }
   }
   private controlHuman(which: 'p1' | 'p2', player: Player): void {
+    if (player.isDead() || this.finished) return;
     const c = this.pressed;
     const solo = !this.isTwoPlayer;
     const input: InputState =
@@ -326,7 +369,7 @@ export class ArenaScene extends Phaser.Scene {
           };
     player.handleInput(input);
     if (input.attack && !this.attackHeld[which])
-      this.swing(player, which === 'p1' ? this.p2 : this.p1);
+      this.swing(player, which === 'p1' ? this.liveOpponents : [this.p1]);
     this.attackHeld[which] = input.attack;
   }
   private platformUnder(player: Player): Phaser.Physics.Arcade.Sprite | null {
@@ -341,17 +384,23 @@ export class ArenaScene extends Phaser.Scene {
     }
     return null;
   }
-  private controlBot(delta: number): void {
-    const dy = this.p1.y - this.p2.y;
-    this.botWanderTimer -= delta;
-    if (this.botWanderTimer <= 0) {
-      this.botWanderTimer = Phaser.Math.Between(380, 850);
+  private controlBot(player: Player, delta: number): void {
+    if (player.isDead() || this.p1.isDead() || this.finished) return;
+    let state = this.botState.get(player);
+    if (!state) {
+      state = { wanderX: 0, wanderTimer: 0, attackHeld: false };
+      this.botState.set(player, state);
+    }
+    const dy = this.p1.y - player.y;
+    state.wanderTimer -= delta;
+    if (state.wanderTimer <= 0) {
+      state.wanderTimer = Phaser.Math.Between(380, 850);
       // When the player is below, wander much wider so the bot walks off
       // ledges and drops down instead of camping on the top platform.
-      this.botWanderX = Phaser.Math.Between(-32, 32) * (dy > 30 ? 3 : 1);
+      state.wanderX = Phaser.Math.Between(-32, 32) * (dy > 30 ? 3 : 1);
     }
-    const dx = this.p1.x + this.botWanderX - this.p2.x;
-    const realDx = this.p1.x - this.p2.x;
+    const dx = this.p1.x + state.wanderX - player.x;
+    const realDx = this.p1.x - player.x;
     const input: InputState = {
       left: dx < -8,
       right: dx > 8,
@@ -363,20 +412,20 @@ export class ArenaScene extends Phaser.Scene {
     if (dy > 30) {
       // The player is below: walk off the nearest edge of the platform
       // underfoot so the bot drops down to fight instead of camping.
-      const under = this.platformUnder(this.p2);
+      const under = this.platformUnder(player);
       if (under) {
         const ub = under.body as Phaser.Physics.Arcade.StaticBody;
-        const distLeft = this.p2.x - ub.left;
-        const distRight = ub.right - this.p2.x;
+        const distLeft = player.x - ub.left;
+        const distRight = ub.right - player.x;
         input.left = distLeft <= distRight;
         input.right = distRight < distLeft;
         input.jump = false;
         input.up = false;
       }
     }
-    this.p2.handleInput(input);
-    if (input.attack && !this.attackHeld.p2) this.swing(this.p2, this.p1);
-    this.attackHeld.p2 = input.attack;
+    player.handleInput(input);
+    if (input.attack && (this.arenaRobots || !state.attackHeld)) this.swing(player, [this.p1]);
+    state.attackHeld = input.attack;
   }
   private floorBlocksAttack(attacker: Player, target: Player): boolean {
     const topY = Math.min(attacker.y, target.y);
@@ -393,11 +442,15 @@ export class ArenaScene extends Phaser.Scene {
     }
     return false;
   }
-  private swing(attacker: Player, target: Player): void {
+  private swing(attacker: Player, targets: Player[]): void {
     const slash = attacker.tryAttack();
     if (!slash) return;
-    if (Math.abs(target.x - slash.x) <= slash.range * 0.68 && Math.abs(target.y - slash.y) < 54) {
-      if (this.floorBlocksAttack(attacker, target)) return;
+    for (const target of targets) {
+      if (this.finished) break;
+      if (target.isDead()) continue;
+      if (Math.abs(target.x - slash.x) > slash.range * 0.68 || Math.abs(target.y - slash.y) >= 54)
+        continue;
+      if (this.floorBlocksAttack(attacker, target)) continue;
       const result = target.takeDamage(slash.damage);
       const body = target.body as Phaser.Physics.Arcade.Body;
       body.setVelocity(slash.facing * (170 + slash.knockback * 5), -230);
@@ -410,15 +463,19 @@ export class ArenaScene extends Phaser.Scene {
       );
       this.effects.flashDamage();
       soundEngine.playZombieStomp();
-      if (target.getHealth() <= 0 && result !== 'ignored') this.endMatch(attacker, target, 'pvp');
+      if (target.getHealth() <= 0 && result !== 'ignored') this.eliminate(target, 'pvp');
     }
   }
   private checkCombat(): void {
-    const pairs: Array<[Player, Player]> = [
-      [this.p1, this.p2],
-      [this.p2, this.p1],
-    ];
-    pairs.forEach(([attacker, victim]) => {
+    const pairs = this.liveOpponents.flatMap(
+      (opponent): Array<[Player, Player]> => [
+        [this.p1, opponent],
+        [opponent, this.p1],
+      ]
+    );
+    for (const [attacker, victim] of pairs) {
+      if (this.finished) break;
+      if (attacker.isDead() || victim.isDead()) continue;
       const ab = attacker.body as Phaser.Physics.Arcade.Body,
         vb = victim.body as Phaser.Physics.Arcade.Body;
       if (ab.velocity.y > 80 && ab.bottom <= vb.top + 18 && Math.abs(attacker.x - victim.x) < 28) {
@@ -426,20 +483,20 @@ export class ArenaScene extends Phaser.Scene {
         soundEngine.playZombieStomp();
         const result = victim.takeDamage(1);
         this.effects.spawnFloatingText(victim.x, victim.y - 34, 'БОНК! -1', '#86efac', 15);
-        if (victim.getHealth() <= 0 && result !== 'ignored') this.endMatch(attacker, victim, 'pvp');
+        if (victim.getHealth() <= 0 && result !== 'ignored') this.eliminate(victim, 'pvp');
       }
-    });
+    }
   }
   private checkLavaHits(): void {
-    [this.p1, this.p2].forEach((player) => {
-      if (player.y + 18 > this.lava.getY() && !player.isDead()) {
+    this.fighters.forEach((player) => {
+      if (this.finished || player.isDead()) return;
+      if (player.y + 18 > this.lava.getY()) {
         const result = player.takeDamage(1);
         player.ignite(900);
         const body = player.body as Phaser.Physics.Arcade.Body;
         body.setVelocityY(-520);
         body.setVelocityX(player.x < GAME_WIDTH / 2 ? 180 : -180);
-        if (player.getHealth() <= 0 && result !== 'ignored')
-          this.endMatch(player === this.p1 ? this.p2 : this.p1, player, 'lava');
+        if (player.getHealth() <= 0 && result !== 'ignored') this.eliminate(player, 'lava');
       }
     });
   }
@@ -454,14 +511,18 @@ export class ArenaScene extends Phaser.Scene {
     item.setData('kind', key === 'heart_pickup' ? 'heart' : key.replace('powerup_', ''));
     this.effects.spawnPickupBurst(480, 175, 0xffd166, 12);
   }
-  private endMatch(winner: Player, loser: Player, cause: 'lava' | 'pvp'): void {
+  private eliminate(loser: Player, cause: 'lava' | 'pvp'): void {
+    if (this.finished || loser.isDead()) return;
+    loser.playDeathAnimation(cause);
+    if (loser === this.p1) this.endMatch(false);
+    else if (!this.liveOpponents.length) this.endMatch(true);
+  }
+
+  private endMatch(p1won: boolean): void {
     if (this.finished) return;
     this.finished = true;
-    winner.setControlsEnabled(false);
-    loser.setControlsEnabled(false);
-    loser.playDeathAnimation(cause);
+    this.fighters.forEach((player) => player.setControlsEnabled(false));
     soundEngine.stopMusic();
-    const p1won = winner === this.p1;
     const banner = createCrispText(this, 480, 250, p1won ? 'ПОБЕДА!' : 'ПОРАЖЕНИЕ!', {
       fontFamily: 'Russo One, Arial',
       fontSize: '48px',
@@ -489,6 +550,7 @@ export class ArenaScene extends Phaser.Scene {
           : this.difficulty === DifficultyLevel.HARD
             ? 110
             : 90;
+      if (this.arenaRobots) bonus += (this.arenaRobots - 1) * 20;
       const next = (['iron', 'mithril', 'obsidian'] as ArmorTier[]).find(
         (a) => !getUnlockedArmors().includes(a)
       );
@@ -522,14 +584,17 @@ export class ArenaScene extends Phaser.Scene {
       newlyUnlockedAchievements: achievements,
       lootReward,
       droppedAxe,
-      matchPlayers: 2,
+      matchPlayers: 1 + this.opponents.length,
       matchPlacement: p1won ? 1 : 2,
       isTwoPlayer: this.isTwoPlayer,
+      arenaRobots: this.arenaRobots,
       winnerLabel: p1won
         ? 'ПОБЕДИЛ ИГРОК 1!'
         : this.isTwoPlayer
           ? 'ПОБЕДИЛ ИГРОК 2!'
-          : 'ПОБЕДИЛ СОПЕРНИК!',
+          : this.arenaRobots
+            ? t('robotsWon', 'ПОБЕДИЛА КОМАНДА РОБОТОВ!')
+            : 'ПОБЕДИЛ СОПЕРНИК!',
     };
   }
   private botArmor(): ArmorTier {
@@ -633,31 +698,40 @@ export class ArenaScene extends Phaser.Scene {
     this.hudText.setText(
       `${Math.floor(timer / 60)}:${String(timer % 60).padStart(2, '0')}${sudden}`
     );
-    const drawHealth = (x: number, player: Player, alignRight = false) => {
+    const drawHealth = (x: number, health: number, maxHealth: number, alignRight = false) => {
+      const ratio = maxHealth > 0 ? Math.max(0, health) / maxHealth : 0;
       this.hud.fillStyle(0x17243a, 1).fillRoundedRect(x, 27, 236, 13, 7);
       this.hud
         .fillStyle(0xef4444, 1)
-        .fillRoundedRect(
-          alignRight ? x + 236 * (1 - player.getHealth() / player.getMaxHealth()) : x,
-          27,
-          236 * (player.getHealth() / player.getMaxHealth()),
-          13,
-          7
-        );
+        .fillRoundedRect(alignRight ? x + 236 * (1 - ratio) : x, 27, 236 * ratio, 13, 7);
     };
-    drawHealth(20, this.p1);
-    drawHealth(704, this.p2, true);
+    drawHealth(20, this.p1.getHealth(), this.p1.getMaxHealth());
     const p1Weapon = getWeaponById(this.p1.getWeaponTier());
-    const p2Weapon = getWeaponById(this.p2.getWeaponTier());
+    this.leftHudText.setText(
+      `ИГРОК 1   🛡 ${this.p1.getArmor()}/${this.p1.getMaxArmor()}   ${p1Weapon.kind === 'axe' ? '🪓' : '⚔'} ${p1Weapon.nameRu}`
+    );
+    if (this.arenaRobots) {
+      drawHealth(
+        704,
+        this.opponents.reduce((sum, player) => sum + Math.max(0, player.getHealth()), 0),
+        this.opponents.reduce((sum, player) => sum + player.getMaxHealth(), 0),
+        true
+      );
+      this.rightHudText.setText(
+        `${t('robotsRemaining', 'РОБОТЫ')} ${this.liveOpponents.length}/${this.opponents.length}`
+      );
+      return;
+    }
+    const opponent = this.opponents[0];
+    if (!opponent) return;
+    drawHealth(704, opponent.getHealth(), opponent.getMaxHealth(), true);
+    const p2Weapon = getWeaponById(opponent.getWeaponTier());
     const botName =
       this.difficulty === DifficultyLevel.HARDCORE || this.difficulty === DifficultyLevel.EXTREME
         ? 'ObsidianKnight'
         : 'LavaKing';
-    this.leftHudText.setText(
-      `ИГРОК 1   🛡 ${this.p1.getArmor()}/${this.p1.getMaxArmor()}   ${p1Weapon.kind === 'axe' ? '🪓' : '⚔'} ${p1Weapon.nameRu}`
-    );
     this.rightHudText.setText(
-      `${this.isTwoPlayer ? 'ИГРОК 2' : botName}   🛡 ${this.p2.getArmor()}/${this.p2.getMaxArmor()}   ${p2Weapon.kind === 'axe' ? '🪓' : '⚔'} ${p2Weapon.nameRu}`
+      `${this.isTwoPlayer ? 'ИГРОК 2' : botName}   🛡 ${opponent.getArmor()}/${opponent.getMaxArmor()}   ${p2Weapon.kind === 'axe' ? '🪓' : '⚔'} ${p2Weapon.nameRu}`
     );
   }
 }

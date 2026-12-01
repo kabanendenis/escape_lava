@@ -1,0 +1,82 @@
+const en = {
+  shop: 'Shop',
+  tower: 'TOWER',
+  slope: 'SLOPE',
+  server: 'SERVER',
+  dailyEndless: 'DAILY/ENDLESS',
+  custom: 'CUSTOM',
+  floors: 'floors',
+  dailyRun: 'DAILY RUN',
+  dailyDescription: 'The same tower for everyone today',
+  endless: 'ENDLESS',
+  bestFloor: 'Best floor:',
+  slopeTitle: '2.5D SLOPE ESCAPE',
+  slopeDescription: 'Lava is coming from the left. Run downhill!',
+  distance: 'Distance:',
+  epic: 'epic',
+  quick: 'quick',
+  slopeWarning: 'Watch for lava and zombies!',
+  race: '\u{1F3C1} RACE',
+  raceDescription: 'Bots or 2 players on one PC',
+  pvp: '\u2694 PvP MATCH',
+  pvpDescription: 'Arena, lava and a champion chest',
+  enterLobby: 'ENTER LOBBY',
+  createLevel: '+ CREATE LEVEL',
+  importLevel: '\u{1F4E5} PASTE CODE / LINK',
+  sharedLevel: 'A FRIEND SHARED A LEVEL!',
+  by: 'by',
+  lava: 'lava',
+  gearShop: 'Armor and weapons shop \u2192',
+  play: 'PLAY',
+  controls: 'A D / Left Right: move | W / Space: jump | F / Shift: attack | P / Esc: pause',
+  top: 'TOP 10',
+  loading: 'Loading...',
+  records: 'RECORDS',
+  customRecords: 'Choose a level\nand try your tower!',
+  modeRecords: 'See records\non the mode card.',
+  localTop: 'TOP 10 - LOCAL',
+  robotArena: 'Robot Arena',
+  robotsRemaining: 'ROBOTS',
+  robotsWon: 'THE ROBOT TEAM WON!',
+  armorSlots: 'ARMOR REINFORCEMENT',
+  armorSlotsHelp: 'Each plate blocks one more hit while armor is equipped.',
+  plateOn: 'PLATE ON',
+  plateOff: 'EMPTY',
+  buySlot: 'SLOT',
+  notEnoughCoins: 'NOT ENOUGH COINS',
+  arena3d: '2.5D RUN',
+  noScores: 'No scores yet.\nBe the first to beat the tower!',
+};
+
+type MenuKey = keyof typeof en;
+
+const languages: ReadonlyArray<{ code: string; messages: Partial<Record<MenuKey, string>> }> = [
+  { code: 'ru', messages: {} },
+  { code: 'en', messages: en },
+];
+
+const storageKey = 'escape_lava_language';
+let current = 0;
+try {
+  const saved = localStorage.getItem(storageKey);
+  current = Math.max(0, languages.findIndex(({ code }) => code === saved));
+} catch {
+  /* Storage can be blocked. */
+}
+
+export function getMenuLanguage(): string {
+  return languages[current].code;
+}
+
+export function cycleMenuLanguage(): void {
+  current = (current + 1) % languages.length;
+  try {
+    localStorage.setItem(storageKey, getMenuLanguage());
+  } catch {
+    /* Keep the in-memory choice. */
+  }
+}
+
+export function menuText(key: MenuKey, russian: string): string {
+  return languages[current].messages[key] ?? russian;
+}

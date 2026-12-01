@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Escape Lava 3.2 - Downhill Escape</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --lava: #f97316;
+      --ember: #fb923c;
+      --cyan: #67e8f9;
+      --panel: rgba(7, 17, 31, 0.78);
+      --text: #fff7ed;
+    }
+    * { box-sizing: border-box; }
+    html, body { min-height: 100%; }
+    body {
+      margin: 0;
+      color: var(--text);
+      font-family: "Russo One", Impact, "Arial Narrow", Arial, sans-serif;
+      background:
+        radial-gradient(circle at 50% 112%, rgba(249, 115, 22, 0.5), transparent 34%),
+        radial-gradient(circle at 50% 74%, rgba(194, 65, 12, 0.26), transparent 36%),
+        linear-gradient(180deg, #060411 0%, #120711 52%, #250b08 100%);
+      overflow-x: hidden;
+    }
+    body::after {
+      content: "";
+      position: fixed;
+      inset: auto -8vw -18vh;
+      height: 44vh;
+      pointer-events: none;
+      background: radial-gradient(ellipse at center, rgba(255, 209, 102, 0.75) 0%, rgba(249, 115, 22, 0.52) 34%, rgba(124, 45, 18, 0.2) 64%, transparent 78%);
+      filter: blur(18px);
+    }
+    #runner {
+      position: relative;
+      z-index: 1;
+      width: min(1120px, 100%);
+      min-height: 100vh;
+      margin: 0 auto;
+      padding: clamp(12px, 2vw, 24px);
+      display: grid;
+      grid-template-rows: auto auto 1fr;
+      gap: 12px;
+    }
+    header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    h1 {
+      margin: 0;
+      font-size: clamp(25px, 4.2vw, 46px);
+      line-height: 1;
+      letter-spacing: 0.045em;
+      text-transform: uppercase;
+      text-shadow: 0 5px 26px rgba(249, 115, 22, 0.48);
+    }
+    .hint {
+      margin: 8px 0 0;
+      color: #bae6fd;
+      font-family: Rubik, Arial, sans-serif;
+      font-size: clamp(12px, 1.5vw, 14px);
+      letter-spacing: 0.01em;
+    }
+    #back {
+      flex: 0 0 auto;
+      color: var(--text);
+      text-decoration: none;
+      border: 1px solid rgba(103, 232, 249, 0.48);
+      border-radius: 13px;
+      background: var(--panel);
+      padding: 10px 14px;
+      font-weight: 900;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.3);
+    }
+    #back:hover { border-color: var(--cyan); background: rgba(16, 26, 44, 0.95); }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    .stat {
+      min-width: 0;
+      border: 1px solid rgba(103, 232, 249, 0.2);
+      border-radius: 14px;
+      background: rgba(7, 17, 31, 0.72);
+      padding: 9px 12px;
+      box-shadow: inset 0 0 24px rgba(103, 232, 249, 0.04);
+    }
+    .stat span {
+      display: block;
+      color: #94a3b8;
+      font-family: Rubik, Arial, sans-serif;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .stat strong {
+      display: block;
+      margin-top: 2px;
+      color: #ffd166;
+      font-size: clamp(19px, 3vw, 28px);
+      line-height: 1.1;
+    }
+    .gapline {
+      height: 7px;
+      margin-top: 7px;
+      overflow: hidden;
+      border-radius: 99px;
+      background: rgba(148, 163, 184, 0.22);
+    }
+    #gapFill {
+      display: block;
+      width: 100%;
+      height: 100%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, #ef4444, #f97316, #ffd166);
+      transform-origin: left center;
+    }
+    .stage {
+      position: relative;
+      width: min(100%, 960px, max(320px, calc((100dvh - 200px) * 1.6)));
+      aspect-ratio: 16 / 10;
+      margin: 0 auto;
+      overflow: hidden;
+      border: 1px solid rgba(251, 146, 60, 0.32);
+      border-radius: clamp(14px, 2.4vw, 26px);
+      background: #080510;
+      box-shadow: 0 24px 76px rgba(0, 0, 0, 0.42), inset 0 0 50px rgba(249, 115, 22, 0.08);
+    }
+    #track {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      outline: none;
+    }
+    #track:focus-visible { box-shadow: inset 0 0 0 3px rgba(103, 232, 249, 0.75); }
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      text-align: center;
+      background: radial-gradient(circle at center, rgba(8, 5, 16, 0.18), rgba(8, 5, 16, 0.72));
+      transition: opacity 160ms ease;
+    }
+    #runner[data-state="running"] .overlay {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .panel {
+      width: min(430px, 92%);
+      border: 1px solid rgba(251, 146, 60, 0.42);
+      border-radius: 22px;
+      background: rgba(7, 17, 31, 0.82);
+      padding: clamp(18px, 3vw, 28px);
+      box-shadow: 0 22px 70px rgba(0, 0, 0, 0.42), inset 0 0 32px rgba(249, 115, 22, 0.08);
+    }
+    #subtitle {
+      min-height: 3em;
+      margin: 0 0 18px;
+      color: #bae6fd;
+      font-family: Rubik, Arial, sans-serif;
+      font-size: clamp(14px, 2vw, 17px);
+      line-height: 1.45;
+    }
+    #action {
+      min-width: 190px;
+      border: 1px solid rgba(255, 209, 102, 0.72);
+      border-radius: 15px;
+      color: #fff7ed;
+      background: linear-gradient(180deg, #c2410c, #7c2d12);
+      padding: 13px 22px;
+      font: 900 18px/1 "Russo One", Impact, "Arial Narrow", Arial, sans-serif;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.36), 0 0 24px rgba(249, 115, 22, 0.26);
+    }
+    #action:hover { filter: brightness(1.12); }
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+    @media (max-width: 650px) {
+      #runner { gap: 9px; }
+      header { align-items: stretch; flex-direction: column-reverse; }
+      #back { align-self: flex-start; }
+      .stats { grid-template-columns: 1fr 1fr; }
+      .stat:last-child { grid-column: 1 / -1; }
+      .panel { padding: 16px; }
+    }
+    @media (max-width: 420px) {
+      .stats { grid-template-columns: 1fr; }
+      .stat:last-child { grid-column: auto; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .overlay { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <main id="runner" data-state="ready">
+    <header>
+      <div>
+        <h1 data-label="title">&#x41F;&#x43E;&#x431;&#x435;&#x433; &#x43F;&#x43E; &#x441;&#x43A;&#x43B;&#x43E;&#x43D;&#x443;</h1>
+        <p class="hint" id="hint" data-label="hint">A/D &#x438;&#x43B;&#x438; &#x441;&#x442;&#x440;&#x435;&#x43B;&#x43A;&#x438; - &#x434;&#x432;&#x438;&#x436;&#x435;&#x43D;&#x438;&#x435;, Space/W - &#x43F;&#x440;&#x44B;&#x436;&#x43E;&#x43A;, P/Esc - &#x43F;&#x430;&#x443;&#x437;&#x430;</p>
+      </div>
+      <a id="back" href="./" data-label="back" data-aria="backAria">&#x2190; &#x41C;&#x435;&#x43D;&#x44E;</a>
+    </header>
+    <section class="stats" aria-label="runner stats">
+      <div class="stat"><span data-label="distanceLabel">&#x414;&#x418;&#x421;&#x422;&#x410;&#x41D;&#x426;&#x418;&#x42F;</span><strong id="distance">0 &#x43C;</strong></div>
+      <div class="stat"><span data-label="bestLabel">&#x41B;&#x423;&#x427;&#x428;&#x418;&#x419;</span><strong id="best">0 &#x43C;</strong></div>
+      <div class="stat"><span data-label="gapLabel">&#x414;&#x41E; &#x41B;&#x410;&#x412;&#x42B;</span><strong id="gap">28 &#x43C;</strong><div class="gapline"><span id="gapFill"></span></div></div>
+    </section>
+    <section class="stage">
+      <canvas id="track" width="960" height="600" tabindex="0" aria-describedby="hint"></canvas>
+      <div class="overlay" id="overlay">
+        <div class="panel">
+          <p id="subtitle" data-label="readySubtitle">&#x41D;&#x438;&#x437;&#x43A;&#x438;&#x435; &#x431;&#x430;&#x440;&#x44C;&#x435;&#x440;&#x44B; &#x43F;&#x440;&#x44B;&#x433;&#x430;&#x439;, &#x432;&#x44B;&#x441;&#x43E;&#x43A;&#x438;&#x435; &#x441;&#x43A;&#x430;&#x43B;&#x44B; &#x43E;&#x431;&#x445;&#x43E;&#x434;&#x438;. &#x41D;&#x435; &#x434;&#x430;&#x439; &#x43B;&#x430;&#x432;&#x435; &#x434;&#x43E;&#x433;&#x43D;&#x430;&#x442;&#x44C;!</p>
+          <button id="action" type="button" data-label="start">&#x421;&#x422;&#x410;&#x420;&#x422;</button>
+        </div>
+      </div>
+      <div id="status" class="sr-only" aria-live="polite"></div>
+    </section>
+  </main>
+  <script type="module" src="./arena-runner.mjs"></script>
+</body>
+</html>
