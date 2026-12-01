@@ -44,7 +44,7 @@ const en = {
   plateOff: 'EMPTY',
   buySlot: 'SLOT',
   notEnoughCoins: 'NOT ENOUGH COINS',
-  arena3d: '2.5D RUN',
+  arena3d: '🔥 2.5D SUBWAY',
   noScores: 'No scores yet.\nBe the first to beat the tower!',
 };
 

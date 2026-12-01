@@ -18,6 +18,7 @@ import {
   promptImportLevelModal,
 } from '../ui';
 import { cycleMenuLanguage, getMenuLanguage, menuText as t } from '../ui/menuLanguage';
+import { isSubwayRunnerOpen, openSubwayRunner25D } from '../../runner25d';
 import {
   BUILTIN_CUSTOM_LEVELS,
   buildShareUrl,
@@ -37,6 +38,7 @@ import {
 } from '../utils';
 
 let sharedLevelHandled = false;
+let subwayDeepLinkHandled = false;
 
 const englishSkinNames: Record<string, string> = {
   cyber: 'Cyber Runner',
@@ -97,6 +99,26 @@ export class MenuScene extends Phaser.Scene {
     this.createLeaderboardPanel();
     this.refreshContent();
     this.setupKeyboard();
+    this.detectSubwayDeepLink();
+  }
+
+  private detectSubwayDeepLink(): void {
+    if (subwayDeepLinkHandled) return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('mode') === 'subway25d') {
+      subwayDeepLinkHandled = true;
+      window.history.replaceState({}, '', window.location.pathname);
+      this.launchSubway25D();
+    }
+  }
+
+  private launchSubway25D(): void {
+    soundEngine.stopMusic();
+    openSubwayRunner25D(() => {
+      if (this.scene.isActive()) {
+        this.scene.restart();
+      }
+    });
   }
 
   private createBackdrop(): void {
@@ -350,6 +372,23 @@ export class MenuScene extends Phaser.Scene {
         `${t('distance', 'Дистанция:')} ${DIFFICULTIES[this.difficulty].targetFloors >= 100 ? t('epic', 'эпическая') : t('quick', 'быстрая')} • ${t('slopeWarning', 'лава и зомби ждут!')}`,
         { fontSize: '12px', color: '#bae6fd' }
       )
+    );
+    this.content?.add(
+      createCrispButton(this, {
+        x: 315,
+        y: 365,
+        width: 310,
+        height: 40,
+        label:
+          getMenuLanguage() === 'en'
+            ? '🔥 PLAY 2.5D SUBWAY MODE'
+            : '🔥 ИГРАТЬ В 2.5D SUBWAY РЕЖИМ',
+        fontSize: 13,
+        fillColor: 0x0f2d4a,
+        hoverFillColor: 0x164e63,
+        borderColor: 0x67e8f9,
+        onClick: () => this.launchSubway25D(),
+      })
     );
   }
 
@@ -630,12 +669,13 @@ export class MenuScene extends Phaser.Scene {
         x: 442,
         y: 527,
         width: 190,
-        height: 32,
-        label: t('arena3d', 'ЗАБЕГ 2.5D'),
-        fontSize: 12,
-        onClick: () => {
-          window.location.assign(new URL(`${import.meta.env.BASE_URL}arena-3d.html`, window.location.origin));
-        },
+        height: 34,
+        label: t('arena3d', '🔥 2.5D SUBWAY'),
+        fontSize: 13,
+        fillColor: 0x0f2d4a,
+        hoverFillColor: 0x164e63,
+        borderColor: 0x67e8f9,
+        onClick: () => this.launchSubway25D(),
       })
     );
     createCrispText(
@@ -699,6 +739,7 @@ export class MenuScene extends Phaser.Scene {
 
   private setupKeyboard(): void {
     this.input.keyboard?.on('keydown', (event: KeyboardEvent) => {
+      if (isSubwayRunnerOpen()) return;
       if (
         document.activeElement?.tagName === 'INPUT' ||
         document.activeElement?.tagName === 'TEXTAREA'

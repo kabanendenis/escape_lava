@@ -202,7 +202,7 @@ export class ArenaScene extends Phaser.Scene {
     if (this.suddenDeathMs === null) {
       this.suddenDeathMs = 0;
       soundEngine.playBurn();
-      const banner = createCrispText(this, 480, 150, 'ВНЕЗАДНАЯ СМЕРТЬ!\nПлатформы рушатся!', {
+      const banner = createCrispText(this, 480, 150, 'ВНЕЗАПНАЯ СМЕРТЬ!\nПлатформы рушатся!', {
         fontFamily: 'Russo One, Arial',
         fontSize: '28px',
         color: '#ff6b1a',
@@ -673,6 +673,15 @@ export class ArenaScene extends Phaser.Scene {
       soundEngine.stopMusic();
       this.scene.start(SCENES.MENU);
     });
+    this.pauseText = createCrispText(this, 480, 290, 'ПАУЗА\nP / Esc — продолжить', {
+      fontFamily: 'Russo One, Arial',
+      fontSize: '34px',
+      color: '#ffd166',
+      align: 'center',
+    })
+      .setOrigin(0.5)
+      .setDepth(820)
+      .setVisible(false);
   }
 
   private createHudIcon(x: number, y: number, label: string, onClick: () => void): void {
