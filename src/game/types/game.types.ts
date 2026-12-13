@@ -21,7 +21,10 @@ export type WeaponTier =
   | 'axe_copper'
   | 'axe_iron'
   | 'axe_mithril'
-  | 'axe_obsidian';
+  | 'axe_obsidian'
+  | 'axe_obsidian_kb1'
+  | 'axe_obsidian_kb2'
+  | 'axe_obsidian_kb3';
 export type SkinId = 'cyber' | 'magma' | 'ninja' | 'astro_cat' | 'skeleton' | 'phoenix';
 export type BiomeId = 'magma' | 'fortress' | 'crystal' | 'sky';
 export type AchievementId =
@@ -129,6 +132,8 @@ export interface WeaponDefinition {
   knockback?: number;
   dropChance?: number;
   rarityRu?: string;
+  trophyOnly?: boolean;
+  knockbackLevel?: 1 | 2 | 3;
 }
 
 export interface LootReward {
@@ -238,6 +243,29 @@ export enum GameState {
 
 export type ArenaRobotCount = 2 | 3 | 4;
 
+export type MatchKind = 'SERVER' | 'CHAMPIONSHIP';
+export type MatchGameType = 'ARENA' | 'RACE';
+export type BotRank = 'NOOBS' | 'PROS' | 'CHAMPIONS';
+export type ChampionshipFormat = 'CUP' | 'CUSTOM';
+
+export interface MatchConfig {
+  matchKind: MatchKind;
+  gameType: MatchGameType;
+  allyCount: number; // 1..4 (includes human P1)
+  enemyCount: number; // 1..4
+  opponentRank: BotRank;
+  championshipFormat?: ChampionshipFormat;
+  round?: number; // 1-based
+  totalRounds?: number;
+}
+
+export interface SeriesStanding {
+  name: string;
+  team: 'ALLY' | 'ENEMY';
+  points: number;
+  isPlayer?: boolean;
+}
+
 export interface GameData {
   difficulty: DifficultyLevel;
   mode?: GameMode;
@@ -260,4 +288,8 @@ export interface GameData {
   isTwoPlayer?: boolean;
   arenaRobots?: ArenaRobotCount;
   winnerLabel?: string;
+  matchConfig?: MatchConfig;
+  seriesStandings?: SeriesStanding[];
+  teamResultLabel?: string;
+  canAdvanceRound?: boolean;
 }

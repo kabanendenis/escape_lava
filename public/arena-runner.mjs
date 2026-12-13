@@ -44,7 +44,7 @@ const copy = {
     caughtStatus: '\u041b\u0430\u0432\u0430 \u0434\u043e\u0433\u043d\u0430\u043b\u0430',
     meter: '\u043c',
     runLine: (distance, best) => `\u0417\u0430\u0431\u0435\u0433: ${distance} \u043c \u00b7 \u041b\u0443\u0447\u0448\u0438\u0439: ${best} \u043c`,
-    titleTag: 'Escape Lava 3.2 - \u041f\u043e\u0431\u0435\u0433 \u043f\u043e \u0441\u043a\u043b\u043e\u043d\u0443'
+    titleTag: 'Escape Lava 3.3 - \u041f\u043e\u0431\u0435\u0433 \u043f\u043e \u0441\u043a\u043b\u043e\u043d\u0443'
   },
   en: {
     title: 'Downhill Escape',
@@ -65,7 +65,7 @@ const copy = {
     caughtStatus: 'The lava caught you',
     meter: 'm',
     runLine: (distance, best) => `Run: ${distance} m \u00b7 Best: ${best} m`,
-    titleTag: 'Escape Lava 3.2 - Downhill Escape'
+    titleTag: 'Escape Lava 3.3 - Downhill Escape'
   }
 }[lang];
 

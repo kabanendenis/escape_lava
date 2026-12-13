@@ -192,6 +192,60 @@ export const WEAPONS: WeaponDefinition[] = [
     colorNum: 0xc084fc,
     canDeflectFireball: true,
   },
+  {
+    id: 'axe_obsidian_kb1',
+    kind: 'axe',
+    nameRu: 'Обсидиановый топор Чемпиона I',
+    descriptionRu: 'Трофей Чемпионата • Отбрасывание I • Нельзя купить',
+    price: 0,
+    damage: 7,
+    range: 108,
+    cooldownMs: 350,
+    knockback: 68,
+    knockbackLevel: 1,
+    dropChance: 0.45,
+    rarityRu: 'Мифический',
+    canDeflectFireball: true,
+    trophyOnly: true,
+    colorHex: '#a855f7',
+    colorNum: 0xa855f7,
+  },
+  {
+    id: 'axe_obsidian_kb2',
+    kind: 'axe',
+    nameRu: 'Обсидиановый топор Чемпиона II',
+    descriptionRu: 'Трофей Чемпионата • Отбрасывание II • Нельзя купить',
+    price: 0,
+    damage: 7,
+    range: 112,
+    cooldownMs: 340,
+    knockback: 80,
+    knockbackLevel: 2,
+    dropChance: 0.22,
+    rarityRu: 'Мифический',
+    canDeflectFireball: true,
+    trophyOnly: true,
+    colorHex: '#e879f9',
+    colorNum: 0xe879f9,
+  },
+  {
+    id: 'axe_obsidian_kb3',
+    kind: 'axe',
+    nameRu: 'Обсидиановый топор Чемпиона III',
+    descriptionRu: 'Трофей Чемпионата • Отбрасывание III • Нельзя купить',
+    price: 0,
+    damage: 7,
+    range: 116,
+    cooldownMs: 330,
+    knockback: 92,
+    knockbackLevel: 3,
+    dropChance: 0.1,
+    rarityRu: 'Мифический',
+    canDeflectFireball: true,
+    trophyOnly: true,
+    colorHex: '#f59e0b',
+    colorNum: 0xf59e0b,
+  },
 ];
 
 export function getArmorById(id: ArmorTier): ArmorDefinition {
@@ -202,7 +256,8 @@ export function getWeaponById(id: WeaponTier): WeaponDefinition {
 }
 
 export const SWORDS = WEAPONS.filter((weapon) => weapon.kind === 'sword');
-export const AXES = WEAPONS.filter((weapon) => weapon.kind === 'axe');
+export const AXES = WEAPONS.filter((weapon) => weapon.kind === 'axe' && !weapon.trophyOnly);
+export const TROPHY_AXES = WEAPONS.filter((weapon) => weapon.trophyOnly === true);
 
 export function isAxeWeapon(id: WeaponTier): boolean {
   return id.startsWith('axe_');
@@ -228,8 +283,23 @@ export function rollVictoryAxeDrop(
   };
   const diffMult = multipliers[difficulty] ?? 1;
   for (const axe of [...AXES].reverse()) {
+    if (axe.trophyOnly) continue;
     if (ownedWeapons.includes(axe.id)) continue;
     if (Math.random() < (axe.dropChance ?? 0) * diffMult * bonusMultiplier) return axe;
+  }
+  return null;
+}
+
+export function rollChampionshipTrophyDrop(
+  ownedWeapons: WeaponTier[],
+  guaranteedIfUnowned = false
+): WeaponDefinition | null {
+  for (const axe of [...TROPHY_AXES].reverse()) {
+    if (ownedWeapons.includes(axe.id)) continue;
+    if (Math.random() < (axe.dropChance ?? 0)) return axe;
+  }
+  if (guaranteedIfUnowned) {
+    return TROPHY_AXES.find((axe) => !ownedWeapons.includes(axe.id)) ?? null;
   }
   return null;
 }

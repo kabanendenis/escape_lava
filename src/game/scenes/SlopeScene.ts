@@ -7,6 +7,7 @@ import {
   POWERUP,
   SCENES,
   rollVictoryAxeDrop,
+  rollChampionshipTrophyDrop,
   getWeaponById,
 } from '../config';
 import { soundEngine } from '../managers';
@@ -16,10 +17,13 @@ import { Zombie } from '../entities/Zombie';
 import {
   AchievementId,
   ArmorTier,
+  BotRank,
   DifficultyLevel,
   GameData,
   LootReward,
+  MatchConfig,
   PowerUpKind,
+  SeriesStanding,
   SkinId,
   WeaponTier,
 } from '../types';
@@ -32,6 +36,7 @@ import {
   getArmorPlateBonus,
   getUnlockedArmors,
   getUnlockedWeapons,
+  getPlayerName,
   unlockAchievement,
   unlockArmor,
   unlockWeapon,
@@ -42,6 +47,8 @@ export interface SlopeSceneData {
   mode?: 'SLOPE' | 'RACE';
   isTwoPlayer?: boolean;
   botCount?: number;
+  matchConfig?: MatchConfig;
+  seriesStandings?: SeriesStanding[];
 }
 
 type InputState = {
@@ -70,6 +77,19 @@ type BotRunner = {
   speed: number;
   finished: boolean;
   color: number;
+  team: 'ALLY' | 'ENEMY';
+  rank: BotRank;
+  finishTimeMs?: number;
+};
+
+type RaceFinishReason = 'player1' | 'player2' | 'bot' | 'lava' | 'zombie';
+
+type RaceStandingEntry = {
+  name: string;
+  team: 'ALLY' | 'ENEMY';
+  isPlayer?: boolean;
+  x: number;
+  finishTimeMs?: number;
 };
 
 const COURSE_LENGTH: Record<DifficultyLevel, number> = {
@@ -90,11 +110,55 @@ const LAVA_SPEED: Record<DifficultyLevel, number> = {
   [DifficultyLevel.EXTREME]: 205,
 };
 
+const DIFFICULTY_INDEX: Record<DifficultyLevel, number> = {
+  [DifficultyLevel.VERY_EASY]: 0,
+  [DifficultyLevel.EASY]: 1,
+  [DifficultyLevel.NORMAL]: 2,
+  [DifficultyLevel.HARD]: 3,
+  [DifficultyLevel.HARDCORE]: 4,
+  [DifficultyLevel.EXTREME]: 5,
+};
+
+const PLACEMENT_POINTS = [10, 7, 5, 4, 3, 2, 1, 1] as const;
+
+const RANK_SPEED_MULTIPLIER: Record<BotRank, number> = {
+  NOOBS: 0.86,
+  PROS: 1.0,
+  CHAMPIONS: 1.12,
+};
+
+const RANK_INDEX: Record<BotRank, number> = {
+  NOOBS: 0,
+  PROS: 1,
+  CHAMPIONS: 2,
+};
+
+/** Rubber-band pressure factor per rank; NOOBS get gentler pressure. */
+const RANK_PRESSURE_FACTOR: Record<BotRank, number> = {
+  NOOBS: 0.5,
+  PROS: 1,
+  CHAMPIONS: 1,
+};
+
+const ALLY_SPEED_MULTIPLIER = 0.97;
+
+const ALLY_BOT_NAMES = ['Союзник_1', 'Бро_Лава', 'СкайРаннер'];
+const ALLY_BOT_SKINS: SkinId[] = ['cyber', 'ninja', 'astro_cat'];
+const ALLY_BOT_COLORS = [0x4ade80, 0x22d3ee, 0x34d399];
+
+const ENEMY_BOT_NAMES = ['Steve_99', 'LavaKing', 'CreeperPro', 'ObsidianX'];
+const ENEMY_BOT_SKINS: SkinId[] = ['magma', 'ninja', 'phoenix', 'skeleton'];
+const ENEMY_BOT_COLORS = [0xfb923c, 0xf87171, 0xa855f7, 0xef4444];
+
 export class SlopeScene extends Phaser.Scene {
   private difficulty = DifficultyLevel.EASY;
   private mode: 'SLOPE' | 'RACE' = 'SLOPE';
   private isTwoPlayer = false;
   private botCount = 0;
+  private matchConfig?: MatchConfig;
+  private initialSeriesStandings: SeriesStanding[] = [];
+  private p1FinishTimeMs?: number;
+  private p2FinishTimeMs?: number;
   private finishX = 2800;
   private worldHeight = 1750;
   private effects!: EffectsManager;
@@ -128,6 +192,7 @@ export class SlopeScene extends Phaser.Scene {
   private heartsText!: Phaser.GameObjects.Text;
   private gearText!: Phaser.GameObjects.Text;
   private p2HeartsText?: Phaser.GameObjects.Text;
+  private championshipText?: Phaser.GameObjects.Text;
   private timerText!: Phaser.GameObjects.Text;
   private placeText!: Phaser.GameObjects.Text;
   private countdownText!: Phaser.GameObjects.Text;
@@ -146,7 +211,23 @@ export class SlopeScene extends Phaser.Scene {
     this.difficulty = data.difficulty ?? DifficultyLevel.EASY;
     this.mode = data.mode ?? 'SLOPE';
     this.isTwoPlayer = !!data.isTwoPlayer;
-    this.botCount = data.botCount ?? (this.mode === 'RACE' && !this.isTwoPlayer ? 3 : 0);
+    this.matchConfig = data.matchConfig ? { ...data.matchConfig } : undefined;
+    this.initialSeriesStandings = data.seriesStandings
+      ? data.seriesStandings.map((standing) => ({ ...standing }))
+      : [];
+    this.p1FinishTimeMs = undefined;
+    this.p2FinishTimeMs = undefined;
+    if (this.matchConfig) {
+      const allyBots = Phaser.Math.Clamp(
+        this.matchConfig.allyCount - (this.isTwoPlayer ? 2 : 1),
+        0,
+        3
+      );
+      const enemyBots = Phaser.Math.Clamp(this.matchConfig.enemyCount, 0, 4);
+      this.botCount = allyBots + enemyBots;
+    } else {
+      this.botCount = data.botCount ?? (this.mode === 'RACE' && !this.isTwoPlayer ? 3 : 0);
+    }
     this.finishX = COURSE_LENGTH[this.difficulty];
     this.finished = false;
     this.started = false;
@@ -425,36 +506,106 @@ export class SlopeScene extends Phaser.Scene {
     }
   }
 
+  private isChampionshipCup(): boolean {
+    return (
+      this.matchConfig?.matchKind === 'CHAMPIONSHIP' &&
+      this.matchConfig.championshipFormat === 'CUP'
+    );
+  }
+
+  private getEffectiveOpponentRank(): BotRank {
+    const matchConfig = this.matchConfig;
+    if (!matchConfig) return 'PROS';
+    if (this.isChampionshipCup()) {
+      const round = matchConfig.round ?? 1;
+      if (round <= 1) return 'NOOBS';
+      if (round === 2) return 'PROS';
+      return 'CHAMPIONS';
+    }
+    return matchConfig.opponentRank ?? 'PROS';
+  }
+
+  private getPlayerRacerName(): string {
+    return getPlayerName().trim() || 'ИГРОК 1';
+  }
+
+  private compareFinishOrder(
+    a: { x: number; finishTimeMs?: number },
+    b: { x: number; finishTimeMs?: number }
+  ): number {
+    const aTime = a.finishTimeMs;
+    const bTime = b.finishTimeMs;
+    if (aTime !== undefined && bTime !== undefined) return aTime - bTime || b.x - a.x;
+    if (aTime !== undefined) return -1;
+    if (bTime !== undefined) return 1;
+    return b.x - a.x;
+  }
+
   private createBots(): void {
-    if (this.mode !== 'RACE' || this.isTwoPlayer || this.botCount <= 0) return;
-    const names = ['Steve_99', 'LavaKing', 'CreeperPro', 'DiamondFox'];
-    const skins: SkinId[] = ['magma', 'ninja', 'astro_cat', 'phoenix'];
-    const colors = [0xfb923c, 0x38bdf8, 0xa3e635, 0xc084fc];
-    const base = 178 + Object.values(COURSE_LENGTH).indexOf(this.finishX) * 7;
-    for (let index = 0; index < this.botCount; index++) {
-      const x = 152 - index * 32;
+    if (this.mode !== 'RACE' || (!this.matchConfig && this.isTwoPlayer) || this.botCount <= 0)
+      return;
+    const allyBotCount = this.matchConfig
+      ? Phaser.Math.Clamp(
+          this.matchConfig.allyCount - (this.isTwoPlayer ? 2 : 1),
+          0,
+          3
+        )
+      : 0;
+    const enemyBotCount = this.matchConfig
+      ? Phaser.Math.Clamp(this.matchConfig.enemyCount, 0, 4)
+      : Math.max(0, this.botCount);
+    const totalBots = allyBotCount + enemyBotCount;
+    if (totalBots <= 0) return;
+    const effectiveRank = this.getEffectiveOpponentRank();
+    const base = 178 + DIFFICULTY_INDEX[this.difficulty] * 7;
+    const spacing = totalBots > 4 ? 20 : 32;
+
+    type BotSpec = { team: 'ALLY' | 'ENEMY'; rank: BotRank; teamIndex: number };
+    const specs: BotSpec[] = [];
+    for (let index = 0; index < allyBotCount; index++)
+      specs.push({ team: 'ALLY', rank: 'PROS', teamIndex: index });
+    for (let index = 0; index < enemyBotCount; index++)
+      specs.push({ team: 'ENEMY', rank: effectiveRank, teamIndex: index });
+
+    specs.forEach((spec, spawnIndex) => {
+      const isAlly = spec.team === 'ALLY';
+      const names = isAlly ? ALLY_BOT_NAMES : ENEMY_BOT_NAMES;
+      const skins = isAlly ? ALLY_BOT_SKINS : ENEMY_BOT_SKINS;
+      const colors = isAlly ? ALLY_BOT_COLORS : ENEMY_BOT_COLORS;
+      // Safe modulo indexing: counts above the pool size reuse entries instead of
+      // producing undefined names/skins/colors (the old 4+ bot crash).
+      const name = names[spec.teamIndex % names.length];
+      const skin = skins[spec.teamIndex % skins.length];
+      const color = colors[spec.teamIndex % colors.length];
+      const x = 152 - spawnIndex * spacing;
       const y = 260;
       const sprite = this.add
-        .sprite(x, y, `skin_${skins[index]}_idle_0`)
+        .sprite(x, y, `skin_${skin}_idle_0`)
         .setDepth(96)
-        .play(`skin_${skins[index]}_run`);
-      const tag = createCrispText(this, x, y - 48, names[index], {
+        .play(`skin_${skin}_run`);
+      const tag = createCrispText(this, x, y - 48, name, {
         fontSize: '10px',
-        color: '#e0f2fe',
+        color: isAlly ? '#bbf7d0' : '#e0f2fe',
       })
         .setOrigin(0.5)
         .setDepth(150);
+      const speedMultiplier = isAlly
+        ? ALLY_SPEED_MULTIPLIER
+        : RANK_SPEED_MULTIPLIER[spec.rank];
       this.bots.push({
-        name: names[index],
+        name,
         sprite,
         tag,
         x,
         y,
-        speed: base + index * 5 + Phaser.Math.Between(-7, 8),
+        speed: (base + spec.teamIndex * 5 + Phaser.Math.Between(-7, 8)) * speedMultiplier,
         finished: false,
-        color: colors[index],
+        color,
+        team: spec.team,
+        rank: spec.rank,
+        finishTimeMs: undefined,
       });
-    }
+    });
   }
 
   private createLavaWall(): void {
@@ -576,8 +727,7 @@ export class SlopeScene extends Phaser.Scene {
     });
   }
 
-  private updatePlayerInput(which: 'p1' | 'p2', player: Player, delta: number): void {
-    void delta;
+  private updatePlayerInput(which: 'p1' | 'p2', player: Player, _delta: number): void {
     const codes = this.pressedCodes;
     const input: InputState =
       which === 'p1'
@@ -726,9 +876,15 @@ export class SlopeScene extends Phaser.Scene {
   }
 
   private updateBots(delta: number): void {
+    const isChampionship = this.matchConfig?.matchKind === 'CHAMPIONSHIP';
     this.bots.forEach((bot, index) => {
       if (bot.finished) return;
-      const pressure = Phaser.Math.Clamp((this.player1.x - bot.x) / 900, -0.08, 0.12);
+      // Championship races reduce rubber-banding so rank and skill matter.
+      const championshipFactor = isChampionship ? 0.3 : 1;
+      const pressure =
+        Phaser.Math.Clamp((this.player1.x - bot.x) / 900, -0.08, 0.12) *
+        RANK_PRESSURE_FACTOR[bot.rank] *
+        championshipFactor;
       bot.x += bot.speed * (1 + pressure) * (delta / 1000);
       const probeX = bot.x + 12;
       const current = this.ledges.find((ledge) => probeX >= ledge.x && probeX <= ledge.x2);
@@ -754,16 +910,45 @@ export class SlopeScene extends Phaser.Scene {
       bot.y += (targetY - bot.y) * Math.min(1, delta / 90);
       bot.sprite.setPosition(bot.x, bot.y);
       bot.tag.setPosition(bot.x, bot.y - 48);
-      if (bot.x >= this.finishX) {
+      if (bot.x >= this.finishX && bot.finishTimeMs === undefined) {
+        // Record the real finish time; do NOT abort the whole race just
+        // because one bot crossed the line first.
         bot.finished = true;
-        if (!this.finished) this.finishRace('bot', bot.name);
+        bot.finishTimeMs = this.elapsedMs;
       }
     });
   }
 
   private checkFinishers(): void {
-    if (this.player1.x >= this.finishX) this.finishRace('player1');
-    else if (this.player2 && this.player2.x >= this.finishX) this.finishRace('player2');
+    if (this.mode === 'SLOPE') {
+      // Solo slope keeps its original behaviour: first human finisher ends it.
+      if (this.p1FinishTimeMs === undefined && this.player1.x >= this.finishX) {
+        this.p1FinishTimeMs = this.elapsedMs;
+        this.finishRace('player1');
+      } else if (
+        this.player2 &&
+        this.p2FinishTimeMs === undefined &&
+        this.player2.x >= this.finishX
+      ) {
+        this.p2FinishTimeMs = this.elapsedMs;
+        this.finishRace('player2');
+      }
+      return;
+    }
+    // RACE: record human finish times; the race ends cleanly once P1
+    // finishes (P1 death is handled in handlePlayerDefeated). Bots and P2
+    // crossing earlier only record their times, they never abort the race.
+    if (
+      this.player2 &&
+      this.p2FinishTimeMs === undefined &&
+      this.player2.x >= this.finishX
+    ) {
+      this.p2FinishTimeMs = this.elapsedMs;
+    }
+    if (this.p1FinishTimeMs === undefined && this.player1.x >= this.finishX) {
+      this.p1FinishTimeMs = this.elapsedMs;
+      this.finishRace('player1');
+    }
   }
 
   private checkPitFalls(): void {
@@ -803,8 +988,15 @@ export class SlopeScene extends Phaser.Scene {
 
   private handlePlayerDefeated(player: Player, cause: 'lava' | 'zombie' = 'lava'): void {
     if (!player.isDead()) player.playDeathAnimation(cause);
-    if (player === this.player1) this.finishRace(this.player2 ? 'player2' : cause);
-    else this.finishRace('player1');
+    if (player === this.player1) {
+      // SLOPE keeps its original 2P semantics; in RACE, P1 death ends the
+      // race cleanly and final order comes from recorded finish times / x.
+      this.finishRace(this.mode === 'SLOPE' && this.player2 ? 'player2' : cause);
+    } else if (this.mode === 'SLOPE') {
+      this.finishRace('player1');
+    }
+    // RACE + P2 death: P1 is still racing, so the race continues until
+    // P1 finishes or dies; P2 keeps an unfinished estimated placement.
   }
 
   private togglePause(): void {
@@ -826,101 +1018,299 @@ export class SlopeScene extends Phaser.Scene {
     }
   }
 
-  private finishRace(
-    reason: 'player1' | 'player2' | 'bot' | 'lava' | 'zombie' | 'player2_dead',
-    botName?: string
-  ): void {
+  private finishRace(reason: RaceFinishReason, botName?: string): void {
     if (this.finished) return;
     this.finished = true;
     soundEngine.stopMusic();
     this.player1.setControlsEnabled(false);
     this.player2?.setControlsEnabled(false);
-    const p1Won = reason === 'player1';
-    const winnerLabel =
-      reason === 'player1'
-        ? 'ИГРОК 1'
-        : reason === 'player2'
-          ? 'ИГРОК 2'
-          : reason === 'bot'
-            ? (botName ?? 'БОТ')
-            : reason === 'zombie'
-              ? 'ЗОМБИ'
-              : 'ЛАВА';
     this.time.delayedCall(850, () =>
-      this.scene.start(SCENES.RESULT, this.buildResultData(p1Won, winnerLabel))
+      this.scene.start(SCENES.RESULT, this.buildResultData(reason, botName))
     );
   }
 
-  private buildResultData(p1Won: boolean, winnerLabel: string): GameData {
+  private buildResultData(reason: RaceFinishReason, botName?: string): GameData {
+    const matchConfig = this.matchConfig;
+    const isChampionship = matchConfig?.matchKind === 'CHAMPIONSHIP';
+    const isCup = isChampionship && matchConfig?.championshipFormat === 'CUP';
+    const round = matchConfig?.round ?? 1;
+    const totalRounds = matchConfig?.totalRounds ?? (isCup ? 3 : 1);
+    const isCupFinal = isCup && round >= totalRounds;
+    const allyCount = matchConfig?.allyCount ?? 1;
+    const enemyCount =
+      matchConfig?.enemyCount ?? this.bots.filter((bot) => bot.team === 'ENEMY').length;
+    const isTeamRace = !!matchConfig && (allyCount > 1 || enemyCount > 1);
+    const effectiveRank = this.getEffectiveOpponentRank();
+
+    // Final order: finished racers first by ascending finish time, then
+    // unfinished racers by descending x (estimated from distance remaining).
+    const racers: RaceStandingEntry[] = [
+      {
+        name: this.getPlayerRacerName(),
+        team: 'ALLY' as const,
+        isPlayer: true,
+        x: this.player1.x,
+        finishTimeMs: this.p1FinishTimeMs,
+      },
+      ...(this.player2
+        ? [
+            {
+              name: 'ИГРОК 2',
+              team: 'ALLY' as const,
+              x: this.player2.x,
+              finishTimeMs: this.p2FinishTimeMs,
+            },
+          ]
+        : []),
+      ...this.bots.map((bot) => ({
+        name: bot.name,
+        team: bot.team,
+        x: bot.x,
+        finishTimeMs: bot.finishTimeMs,
+      })),
+    ].sort((a, b) => this.compareFinishOrder(a, b));
+
+    const placement = Math.max(1, racers.findIndex((racer) => racer.isPlayer) + 1);
+    const topRacer = racers[0];
+    const allyWonRace = topRacer?.team === 'ALLY';
+    const allyRacePoints = racers.reduce(
+      (sum, racer, index) => sum + (racer.team === 'ALLY' ? (PLACEMENT_POINTS[index] ?? 1) : 0),
+      0
+    );
+    const enemyRacePoints = racers.reduce(
+      (sum, racer, index) => sum + (racer.team === 'ENEMY' ? (PLACEMENT_POINTS[index] ?? 1) : 0),
+      0
+    );
+
+    // Series standings: CUP carries points across rounds (matched by
+    // name + team); single-race team matches build standings from this race.
+    let seriesStandings: SeriesStanding[] | undefined;
+    if (this.mode === 'RACE' && matchConfig) {
+      if (isCup) {
+        const merged: SeriesStanding[] = this.initialSeriesStandings.map((standing) => ({
+          ...standing,
+        }));
+        racers.forEach((racer, index) => {
+          const points = PLACEMENT_POINTS[index] ?? 1;
+          const existing =
+            merged.find((standing) => standing.name === racer.name && standing.team === racer.team) ??
+            (racer.isPlayer
+              ? merged.find((standing) => standing.team === racer.team && standing.isPlayer)
+              : undefined);
+          if (existing) {
+            existing.points += points;
+            if (racer.isPlayer) existing.isPlayer = true;
+          } else {
+            merged.push({
+              name: racer.name,
+              team: racer.team,
+              points,
+              ...(racer.isPlayer ? { isPlayer: true } : {}),
+            });
+          }
+        });
+        merged.sort((a, b) => b.points - a.points);
+        seriesStandings = merged;
+      } else {
+        seriesStandings = racers
+          .map((racer, index) => ({
+            name: racer.name,
+            team: racer.team,
+            points: PLACEMENT_POINTS[index] ?? 1,
+            ...(racer.isPlayer ? { isPlayer: true } : {}),
+          }))
+          .sort((a, b) => b.points - a.points);
+      }
+    }
+    const allyTotalPoints = seriesStandings
+      ? seriesStandings
+          .filter((standing) => standing.team === 'ALLY')
+          .reduce((sum, standing) => sum + standing.points, 0)
+      : allyRacePoints;
+    const enemyTotalPoints = seriesStandings
+      ? seriesStandings
+          .filter((standing) => standing.team === 'ENEMY')
+          .reduce((sum, standing) => sum + standing.points, 0)
+      : enemyRacePoints;
+    // Cup winner: highest total team points in team races; in a solo-player
+    // race against the field, the player must top the individual standings.
+    let cupAllyWon = false;
+    if (isCupFinal) {
+      cupAllyWon =
+        allyCount > 1
+          ? allyTotalPoints > enemyTotalPoints
+          : seriesStandings?.[0]?.isPlayer === true;
+    }
+    const isCupFinalWin = isCupFinal && cupAllyWon;
+    const canAdvanceRound = isCup ? !isCupFinal : undefined;
+
+    const p1DeadBeforeFinish = this.p1FinishTimeMs === undefined && this.player1.isDead();
+    let won: boolean;
+    if (this.mode === 'SLOPE') won = reason === 'player1';
+    else if (isCupFinal) won = cupAllyWon;
+    else if (matchConfig)
+      won = allyWonRace && !(p1DeadBeforeFinish && topRacer?.isPlayer === true);
+    else won = placement === 1 && this.p1FinishTimeMs !== undefined;
+
+    let winnerLabel: string;
+    if (this.mode === 'SLOPE' && reason === 'zombie') winnerLabel = 'ЗОМБИ';
+    else if (this.mode === 'SLOPE' && reason === 'lava') winnerLabel = 'ЛАВА';
+    else if (this.mode === 'SLOPE' && reason === 'player2') winnerLabel = 'ИГРОК 2';
+    else if (this.mode === 'SLOPE' && reason === 'player1') winnerLabel = 'ИГРОК 1';
+    else if (!topRacer) winnerLabel = botName ?? '—';
+    else if (topRacer.isPlayer) winnerLabel = 'ИГРОК 1';
+    else winnerLabel = topRacer.name;
+
+    let teamResultLabel: string | undefined;
+    if (matchConfig && isTeamRace && this.mode === 'RACE') {
+      if (isCupFinal)
+        teamResultLabel = `🏆 Итог кубка • Союзники ${allyTotalPoints} — ${enemyTotalPoints} Враги`;
+      else if (isCup)
+        teamResultLabel = `🏆 Гонка ${round}/${totalRounds} • Союзники ${allyRacePoints} — ${enemyRacePoints} Враги`;
+      else teamResultLabel = `Союзники ${allyRacePoints} — ${enemyRacePoints} Враги`;
+    }
+
     const newlyUnlockedAchievements: AchievementId[] = [];
-    if (p1Won && this.mode === 'SLOPE' && unlockAchievement('slope_runner')) {
+    if (won && this.mode === 'SLOPE' && unlockAchievement('slope_runner')) {
       const achievement = ACHIEVEMENTS.find((item) => item.id === 'slope_runner');
       if (achievement) addCoins(achievement.rewardCoins);
       newlyUnlockedAchievements.push('slope_runner');
     }
+    const celebrateAxeDrop = (): void => {
+      if (unlockAchievement('axe_master')) {
+        addCoins(30);
+        newlyUnlockedAchievements.push('axe_master');
+      }
+      soundEngine.playLootChest();
+    };
+
     let lootReward: LootReward | undefined;
     let droppedAxe: WeaponTier | undefined;
-    if (p1Won) {
-      const axe = rollVictoryAxeDrop(
-        this.difficulty,
-        getUnlockedWeapons(),
-        this.mode === 'RACE' ? 1.5 : 1
-      );
-      if (axe) {
-        unlockWeapon(axe.id);
-        droppedAxe = axe.id;
-        if (unlockAchievement('axe_master')) {
-          addCoins(30);
-          newlyUnlockedAchievements.push('axe_master');
+    let bonusCoins = 0;
+    if (this.mode === 'RACE' && !matchConfig) {
+      // Legacy RACE without MatchConfig: preserved chest/armor rewards.
+      if (won) {
+        const axe = rollVictoryAxeDrop(this.difficulty, getUnlockedWeapons(), 1.5);
+        if (axe) {
+          unlockWeapon(axe.id);
+          droppedAxe = axe.id;
+          celebrateAxeDrop();
+        }
+        bonusCoins = Phaser.Math.Between(35, 65);
+        const armorOrder: ArmorTier[] = ['paper', 'copper', 'iron'];
+        const owned = getUnlockedArmors();
+        const nextArmor = armorOrder.find((armor) => !owned.includes(armor));
+        if (nextArmor) {
+          unlockArmor(nextArmor);
+          lootReward = {
+            coins: bonusCoins,
+            unlockedArmor: nextArmor,
+            unlockedWeapon: droppedAxe,
+            headlineRu: 'ГОНОЧНЫЙ СУНДУК!',
+            rarityRu: droppedAxe ? 'Оружейная редкость' : 'Броневой приз',
+          };
+        } else {
+          bonusCoins += 30;
+          lootReward = {
+            coins: bonusCoins,
+            unlockedWeapon: droppedAxe,
+            headlineRu: 'ГОНОЧНЫЙ СУНДУК!',
+            rarityRu: 'Монетный джекпот',
+          };
         }
         soundEngine.playLootChest();
       }
-    }
-    let bonusCoins = 0;
-    if (p1Won && this.mode === 'RACE') {
-      bonusCoins = Phaser.Math.Between(35, 65);
-      const armorOrder: ArmorTier[] = ['paper', 'copper', 'iron'];
-      const owned = getUnlockedArmors();
-      const nextArmor = armorOrder.find((armor) => !owned.includes(armor));
-      if (nextArmor) {
-        unlockArmor(nextArmor);
+    } else if (this.mode === 'RACE' && matchConfig?.matchKind === 'SERVER') {
+      if (won) {
+        bonusCoins = Phaser.Math.Clamp(
+          45 +
+            RANK_INDEX[effectiveRank] * 15 +
+            Math.max(0, enemyCount - 1) * 10 +
+            Phaser.Math.Between(0, 10),
+          45,
+          100
+        );
+        const axe = rollVictoryAxeDrop(this.difficulty, getUnlockedWeapons(), 1.5);
+        if (axe) {
+          unlockWeapon(axe.id);
+          droppedAxe = axe.id;
+          celebrateAxeDrop();
+        }
         lootReward = {
           coins: bonusCoins,
-          unlockedArmor: nextArmor,
           unlockedWeapon: droppedAxe,
           headlineRu: 'ГОНОЧНЫЙ СУНДУК!',
-          rarityRu: droppedAxe ? 'Оружейная редкость' : 'Броневой приз',
+          rarityRu: droppedAxe
+            ? (getWeaponById(droppedAxe).rarityRu ?? 'Боевой топор')
+            : 'Монетный бонус',
         };
-      } else {
-        bonusCoins += 30;
+        if (!droppedAxe) soundEngine.playLootChest();
+      }
+    } else if (this.mode === 'RACE' && matchConfig?.matchKind === 'CHAMPIONSHIP') {
+      if (isCup && !isCupFinal) {
+        bonusCoins = Phaser.Math.Clamp(
+          50 + (PLACEMENT_POINTS[placement - 1] ?? 1) * 12,
+          60,
+          180
+        );
         lootReward = {
           coins: bonusCoins,
+          headlineRu: `🏆 ЧЕМПИОНАТ • ГОНКА ${round}/${totalRounds}`,
+          rarityRu: 'Гонка чемпионата',
+        };
+      } else if (won) {
+        bonusCoins = Phaser.Math.Clamp(
+          200 +
+            RANK_INDEX[effectiveRank] * 200 +
+            Math.max(0, enemyCount - 1) * 100 +
+            (PLACEMENT_POINTS[placement - 1] ?? 1) * 10 +
+            (isCupFinal ? 200 : 100),
+          200,
+          1000
+        );
+        const trophy = rollChampionshipTrophyDrop(getUnlockedWeapons(), isCupFinalWin);
+        if (trophy) {
+          unlockWeapon(trophy.id);
+          droppedAxe = trophy.id;
+          celebrateAxeDrop();
+          lootReward = {
+            coins: bonusCoins,
+            unlockedWeapon: trophy.id,
+            headlineRu: 'ТРОФЕЙ ЧЕМПИОНАТА!',
+            rarityRu: 'Мифический',
+          };
+        } else {
+          lootReward = {
+            coins: bonusCoins,
+            headlineRu: isCupFinal ? '🏆 ПОБЕДА В КУБКЕ!' : '🏆 ЧЕМПИОНАТ!',
+            rarityRu: 'Чемпионат',
+          };
+        }
+      }
+      // Lost championship final / custom race: 0 bonus coins, no trophy.
+    } else if (this.mode === 'SLOPE' && won) {
+      const axe = rollVictoryAxeDrop(this.difficulty, getUnlockedWeapons(), 1);
+      if (axe) {
+        unlockWeapon(axe.id);
+        droppedAxe = axe.id;
+        celebrateAxeDrop();
+        lootReward = {
+          coins: 0,
           unlockedWeapon: droppedAxe,
-          headlineRu: 'ГОНОЧНЫЙ СУНДУК!',
-          rarityRu: 'Монетный джекпот',
+          headlineRu: 'РЕДКИЙ ТРОФЕЙ!',
+          rarityRu: 'Боевой топор',
         };
       }
-      soundEngine.playLootChest();
-    } else if (droppedAxe) {
-      lootReward = {
-        coins: 0,
-        unlockedWeapon: droppedAxe,
-        headlineRu: 'РЕДКИЙ ТРОФЕЙ!',
-        rarityRu: 'Боевой топор',
-      };
     }
+
+    if (won) soundEngine.playWin();
+    else soundEngine.playLose();
     addCoins(this.coinCount + bonusCoins);
-    const racers = [
-      { id: 'p1', x: this.player1.x },
-      ...(this.player2 ? [{ id: 'p2', x: this.player2.x }] : []),
-      ...this.bots.map((bot, index) => ({ id: `bot${index}`, x: bot.x })),
-    ].sort((a, b) => b.x - a.x);
-    const placement = racers.findIndex((racer) => racer.id === 'p1') + 1;
     return {
       difficulty: this.difficulty,
       mode: this.mode,
       finalTime: this.elapsedMs,
-      won: p1Won,
+      won,
       coinsCollected: this.coinCount,
       zombiesDefeated: this.zombiesDefeated,
       newlyUnlockedAchievements,
@@ -930,6 +1320,10 @@ export class SlopeScene extends Phaser.Scene {
       matchPlacement: placement,
       isTwoPlayer: this.isTwoPlayer,
       winnerLabel,
+      matchConfig: matchConfig ? { ...matchConfig } : undefined,
+      seriesStandings,
+      teamResultLabel,
+      canAdvanceRound,
     };
   }
 
@@ -1085,6 +1479,20 @@ export class SlopeScene extends Phaser.Scene {
       .setOrigin(0.5, 0)
       .setScrollFactor(0)
       .setDepth(501);
+    if (this.isChampionshipCup()) {
+      const round = this.matchConfig?.round ?? 1;
+      const totalRounds = this.matchConfig?.totalRounds ?? 3;
+      this.championshipText = createCrispText(
+        this,
+        GAME_WIDTH / 2,
+        68,
+        `🏆 ЧЕМПИОНАТ • ГОНКА ${round}/${totalRounds}`,
+        { fontSize: '12px', color: '#ffd166' }
+      )
+        .setOrigin(0.5, 0)
+        .setScrollFactor(0)
+        .setDepth(501);
+    }
     if (this.isTwoPlayer)
       this.p2HeartsText = createCrispText(this, 706, 43, '', { fontSize: '13px', color: '#fb923c' })
         .setScrollFactor(0)
@@ -1127,10 +1535,16 @@ export class SlopeScene extends Phaser.Scene {
         )}:${(totalSeconds % 60).toString().padStart(2, '0')}.${Math.floor((this.elapsedMs % 1000) / 100)}`
     );
     const racers = [
-      { id: 'p1', x: this.player1.x },
-      ...(this.player2 ? [{ id: 'p2', x: this.player2.x }] : []),
-      ...this.bots.map((bot, index) => ({ id: `bot${index}`, x: bot.x })),
-    ].sort((a, b) => b.x - a.x);
+      { id: 'p1', x: this.player1.x, finishTimeMs: this.p1FinishTimeMs },
+      ...(this.player2
+        ? [{ id: 'p2', x: this.player2.x, finishTimeMs: this.p2FinishTimeMs }]
+        : []),
+      ...this.bots.map((bot, index) => ({
+        id: `bot${index}`,
+        x: bot.x,
+        finishTimeMs: bot.finishTimeMs,
+      })),
+    ].sort((a, b) => this.compareFinishOrder(a, b));
     const placement = racers.findIndex((racer) => racer.id === 'p1') + 1;
     this.placeText.setText(
       this.mode === 'RACE'
@@ -1158,6 +1572,9 @@ export class SlopeScene extends Phaser.Scene {
       mode: this.mode,
       isTwoPlayer: this.isTwoPlayer,
       botCount: this.botCount,
+      // Full restart: keep the match setup, reset the series to round 1.
+      matchConfig: this.matchConfig ? { ...this.matchConfig, round: 1 } : undefined,
+      seriesStandings: undefined,
     };
   }
 }

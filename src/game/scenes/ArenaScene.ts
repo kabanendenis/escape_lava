@@ -6,6 +6,7 @@ import {
   GAME_WIDTH,
   POWERUP,
   SCENES,
+  rollChampionshipTrophyDrop,
   rollVictoryAxeDrop,
   getWeaponById,
 } from '../config';
@@ -17,10 +18,14 @@ import {
   AchievementId,
   ArenaRobotCount,
   ArmorTier,
+  BotRank,
   DifficultyLevel,
   GameData,
   LootReward,
+  MatchConfig,
   PowerUpKind,
+  SeriesStanding,
+  SkinId,
   WeaponTier,
 } from '../types';
 import { createCrispText } from '../ui';
@@ -38,11 +43,28 @@ import {
   unlockWeapon,
 } from '../utils';
 
+/** Milliseconds of match time before the lava sudden-death phase starts. */
+const SUDDEN_DEATH_DELAY_MS = 35000;
+
 interface ArenaSceneData {
   difficulty?: DifficultyLevel;
   isTwoPlayer?: boolean;
   arenaRobots?: ArenaRobotCount;
+  matchConfig?: MatchConfig;
+  seriesStandings?: SeriesStanding[];
 }
+
+type Team = 'ALLY' | 'ENEMY';
+
+interface Fighter {
+  player: Player;
+  team: Team;
+  isHuman: boolean;
+  name: string;
+  badge: Phaser.GameObjects.Text;
+  rank?: BotRank;
+}
+
 type InputState = {
   left: boolean;
   right: boolean;
@@ -52,13 +74,38 @@ type InputState = {
   attack: boolean;
 };
 
+const RANK_LABEL_RU: Record<BotRank, string> = {
+  NOOBS: 'НУБЫ',
+  PROS: 'ПРО',
+  CHAMPIONS: 'ЧЕМПИОНЫ',
+};
+
+const ALLY_BOT_NAMES = ['АСТРА', 'ВЕГА', 'БОР', 'ИРИС'];
+const ENEMY_NAMES: Record<BotRank, string[]> = {
+  NOOBS: ['НУБИК', 'БОРЯ', 'КЕКС', 'ПУПС'],
+  PROS: ['ГРОМ', 'ТИТАН', 'СНЕЙК', 'ФРОСТ'],
+  CHAMPIONS: ['КОРОЛЬ', 'ТИАМАТ', 'ЛЕГЕНДА', 'БОГ ВОЙНЫ'],
+};
+
 export class ArenaScene extends Phaser.Scene {
   private difficulty = DifficultyLevel.NORMAL;
   private isTwoPlayer = false;
   private arenaRobots?: ArenaRobotCount;
+  private matchConfig: MatchConfig = {
+    matchKind: 'SERVER',
+    gameType: 'ARENA',
+    allyCount: 1,
+    enemyCount: 1,
+    opponentRank: 'NOOBS',
+    round: 1,
+    totalRounds: 1,
+  };
+  private seriesStandings: SeriesStanding[] = [];
+  private effectiveRank: BotRank = 'NOOBS';
   private effects!: EffectsManager;
   private p1!: Player;
-  private opponents: Player[] = [];
+  private p2: Player | null = null;
+  private teamFighters: Fighter[] = [];
   private botState = new Map<
     Player,
     { wanderX: number; wanderTimer: number; attackHeld: boolean }
@@ -87,34 +134,126 @@ export class ArenaScene extends Phaser.Scene {
     crumbled: boolean;
   }> = [];
   private suddenDeathMs: number | null = null;
+  private p1DeathBannerShown = false;
 
   constructor() {
     super({ key: SCENES.ARENA });
   }
+
+  private static clampCount(value: number | undefined, fallback: number): number {
+    const n = value === undefined ? fallback : Math.floor(value);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.min(4, Math.max(1, n));
+  }
+
+  /** Backwards-compatible opponent rank derived from the legacy difficulty. */
+  private deriveLegacyRank(): BotRank {
+    if (this.arenaRobots) return 'PROS';
+    if (
+      this.difficulty === DifficultyLevel.HARDCORE ||
+      this.difficulty === DifficultyLevel.EXTREME
+    )
+      return 'CHAMPIONS';
+    if (this.difficulty === DifficultyLevel.HARD) return 'PROS';
+    return 'NOOBS';
+  }
+
+  private computeEffectiveRank(config: MatchConfig): BotRank {
+    if (config.matchKind === 'CHAMPIONSHIP' && config.championshipFormat === 'CUP') {
+      const round = Math.min(
+        config.totalRounds ?? 3,
+        Math.max(1, config.round ?? 1)
+      );
+      if (round <= 1) return 'NOOBS';
+      if (round === 2) return 'PROS';
+      return 'CHAMPIONS';
+    }
+    return config.opponentRank;
+  }
+
   init(data: ArenaSceneData) {
     this.difficulty = data.difficulty ?? DifficultyLevel.NORMAL;
     this.isTwoPlayer = !!data.isTwoPlayer;
     this.arenaRobots = data.isTwoPlayer ? undefined : data.arenaRobots;
+    this.seriesStandings = data.seriesStandings ? [...data.seriesStandings] : [];
+
+    if (data.matchConfig) {
+      const mc = data.matchConfig;
+      const totalRounds = Math.max(
+        1,
+        Math.floor(
+          mc.totalRounds ?? (mc.championshipFormat === 'CUP' ? 3 : 1)
+        ) || 1
+      );
+      this.matchConfig = {
+        matchKind: mc.matchKind ?? 'SERVER',
+        gameType: mc.gameType ?? 'ARENA',
+        allyCount: ArenaScene.clampCount(mc.allyCount, 1),
+        enemyCount: ArenaScene.clampCount(mc.enemyCount, 1),
+        opponentRank: mc.opponentRank ?? 'PROS',
+        championshipFormat: mc.championshipFormat,
+        round: Math.min(totalRounds, Math.max(1, Math.floor(mc.round ?? 1) || 1)),
+        totalRounds,
+      };
+    } else {
+      // Legacy launches (menu 1v1 / 2P / robot arena) get a compatible
+      // SERVER match config derived from the old init fields.
+      this.matchConfig = {
+        matchKind: 'SERVER',
+        gameType: 'ARENA',
+        allyCount: 1,
+        enemyCount: this.isTwoPlayer ? 1 : (data.arenaRobots ?? 1),
+        opponentRank: this.deriveLegacyRank(),
+        round: 1,
+        totalRounds: 1,
+      };
+    }
+    this.effectiveRank = this.computeEffectiveRank(this.matchConfig);
+
     this.finished = false;
     this.paused = false;
+    this.p2 = null;
+    this.teamFighters = [];
+    this.p1DeathBannerShown = false;
     soundEngine.setPaused(false);
     this.elapsed = 0;
     this.pickupTimer = 9000;
     this.pressed.clear();
     this.attackHeld = { p1: false, p2: false };
     this.botState.clear();
-    this.opponents = [];
     this.arenaPlats = [];
     this.suddenDeathMs = null;
   }
 
   private get fighters(): Player[] {
-    return [this.p1, ...this.opponents];
+    return this.teamFighters.map((fighter) => fighter.player);
   }
 
-  private get liveOpponents(): Player[] {
-    return this.opponents.filter((player) => !player.isDead());
+  private fighterOf(player: Player): Fighter | undefined {
+    return this.teamFighters.find((fighter) => fighter.player === player);
   }
+
+  private livingFighters(team: Team): Fighter[] {
+    return this.teamFighters.filter(
+      (fighter) => fighter.team === team && !fighter.player.isDead()
+    );
+  }
+
+  private static otherTeam(team: Team): Team {
+    return team === 'ALLY' ? 'ENEMY' : 'ALLY';
+  }
+
+  private currentRound(): number {
+    return Math.min(
+      this.matchConfig.totalRounds ?? 1,
+      Math.max(1, this.matchConfig.round ?? 1)
+    );
+  }
+
+  private totalRounds(): number {
+    return Math.max(1, this.matchConfig.totalRounds ?? 1);
+  }
+
   create(): void {
     this.cameras.main.setBackgroundColor(0x120714);
     this.physics.world.setBounds(0, 0, GAME_WIDTH, GAME_HEIGHT + 100);
@@ -124,55 +263,217 @@ export class ArenaScene extends Phaser.Scene {
     this.ladders = this.physics.add.staticGroup();
     this.pickups = this.physics.add.group({ allowGravity: false, immovable: true });
     this.buildArena();
+
+    const { allyCount, enemyCount } = this.matchConfig;
     const armor = getSelectedArmor();
     let weapon = getSelectedWeapon();
     if (weapon === 'none') weapon = 'copper';
+    const skin = getSelectedSkin();
+    const plateBonus = getArmorPlateBonus();
+    const p1Hearts =
+      enemyCount > 1 ? 5 : DIFFICULTIES[this.difficulty].hearts;
+
+    // Classic 2P stays a 1v1 duel; any other 2P launch is co-op on ALLY.
+    const classicTwoPlayer = this.isTwoPlayer && allyCount === 1 && enemyCount === 1;
+    const p2Team: Team | null = this.isTwoPlayer
+      ? classicTwoPlayer
+        ? 'ENEMY'
+        : 'ALLY'
+      : null;
+
+    const allyPositions: Array<[number, number]> = [
+      [200, 360],
+      [110, 395],
+      [230, 235],
+      [430, 140],
+    ];
+    const enemyPositions: Array<[number, number]> = [
+      [790, 360],
+      [850, 395],
+      [730, 235],
+      [530, 140],
+    ];
+    let allySpawnIndex = 0;
+    let enemySpawnIndex = 0;
+    const nextAllyPosition = (): [number, number] =>
+      allyPositions[Math.min(allySpawnIndex++, allyPositions.length - 1)];
+    const nextEnemyPosition = (): [number, number] =>
+      enemyPositions[Math.min(enemySpawnIndex++, enemyPositions.length - 1)];
+
+    const registerFighter = (
+      player: Player,
+      team: Team,
+      isHuman: boolean,
+      name: string,
+      badgeLabel: string,
+      badgeColor: string,
+      rank?: BotRank
+    ): Fighter => {
+      const badge = createCrispText(this, player.x, player.y - 40, badgeLabel, {
+        fontFamily: 'Russo One, Arial',
+        fontSize: '11px',
+        color: badgeColor,
+      })
+        .setOrigin(0.5)
+        .setDepth(500);
+      const fighter: Fighter = { player, team, isHuman, name, badge, rank };
+      this.teamFighters.push(fighter);
+      return fighter;
+    };
+
+    const pickSkin = (cycle: SkinId[], index: number): SkinId => {
+      let candidate = cycle[index % cycle.length];
+      if (candidate === skin) candidate = cycle[(index + 1) % cycle.length];
+      return candidate;
+    };
+
+    // --- P1 (human, ALLY) ---
+    const [p1x, p1y] = nextAllyPosition();
     this.p1 = new Player(
       this,
-      200,
-      360,
-      this.arenaRobots ? 5 : DIFFICULTIES[this.difficulty].hearts,
-      getSelectedSkin(),
+      p1x,
+      p1y,
+      p1Hearts,
+      skin,
       this.effects,
       armor,
       weapon,
-      getArmorPlateBonus()
+      plateBonus
     );
-    const positions = this.arenaRobots
-      ? [
-          [790, 380],
-          [475, 345],
-          [730, 235],
-          [480, 140],
-        ]
-      : [[760, 360]];
-    this.opponents = positions.slice(0, this.arenaRobots ?? 1).map(([x, y]) => {
-      const isRobotTeam = !!this.arenaRobots;
-      const p2skin = getSelectedSkin() === 'magma' ? 'ninja' : 'magma';
-      const fairWeapon = this.isTwoPlayer ? weapon : isRobotTeam ? 'iron' : this.botWeapon();
-      const fairArmor = this.isTwoPlayer ? armor : isRobotTeam ? 'copper' : this.botArmor();
-      const opponent = new Player(
+    registerFighter(this.p1, 'ALLY', true, 'ВЫ', '★ ВЫ', '#4ade80');
+
+    // --- P2 (human, ALLY co-op or ENEMY in classic 1v1) ---
+    if (this.isTwoPlayer && p2Team) {
+      const [p2x, p2y] =
+        p2Team === 'ALLY' ? nextAllyPosition() : nextEnemyPosition();
+      const p2skin: SkinId = skin === 'magma' ? 'ninja' : 'magma';
+      this.p2 = new Player(
         this,
-        x,
-        y,
-        isRobotTeam ? 3 : DIFFICULTIES[this.difficulty].hearts,
-        isRobotTeam ? 'skeleton' : p2skin,
+        p2x,
+        p2y,
+        p1Hearts,
+        p2skin,
         this.effects,
-        fairArmor,
-        fairWeapon,
-        this.isTwoPlayer ? getArmorPlateBonus() : 0
+        armor,
+        weapon,
+        plateBonus
       );
-      if (isRobotTeam) opponent.setTint(0x8de7ff);
-      if (!this.isTwoPlayer)
-        this.botState.set(opponent, { wanderX: 0, wanderTimer: 0, attackHeld: false });
-      return opponent;
-    });
-    this.lava = new Lava(this, 555, 10, DIFFICULTIES[this.difficulty].lavaColor, 35000);
+      registerFighter(
+        this.p2,
+        p2Team,
+        true,
+        'ИГРОК 2',
+        p2Team === 'ALLY' ? '★ ИГРОК 2' : 'ИГРОК 2',
+        p2Team === 'ALLY' ? '#22d3ee' : '#fb923c'
+      );
+    }
+
+    // --- Ally bots (balanced PROS gear) ---
+    const humansOnAlly = 1 + (p2Team === 'ALLY' ? 1 : 0);
+    const allyBotCount = Math.max(0, allyCount - humansOnAlly);
+    const allySkinCycle: SkinId[] = ['ninja', 'astro_cat', 'phoenix', 'skeleton'];
+    for (let i = 0; i < allyBotCount; i++) {
+      const [bx, by] = nextAllyPosition();
+      const bot = new Player(
+        this,
+        bx,
+        by,
+        4,
+        pickSkin(allySkinCycle, i),
+        this.effects,
+        i % 2 === 0 ? 'iron' : 'mithril',
+        i % 2 === 0 ? 'mithril' : 'iron',
+        0
+      );
+      const name = ALLY_BOT_NAMES[i % ALLY_BOT_NAMES.length];
+      registerFighter(
+        bot,
+        'ALLY',
+        false,
+        name,
+        `★ ${name}`,
+        i % 2 === 0 ? '#4ade80' : '#22d3ee',
+        'PROS'
+      );
+      this.botState.set(bot, { wanderX: 0, wanderTimer: 0, attackHeld: false });
+    }
+
+    // --- Enemy bots (gear by effective rank) ---
+    const enemyBotCount = p2Team === 'ENEMY' ? 0 : enemyCount;
+    const enemySkinCycle: SkinId[] = ['skeleton', 'magma', 'ninja', 'phoenix'];
+    for (let i = 0; i < enemyBotCount; i++) {
+      const [ex, ey] = nextEnemyPosition();
+      const gear = this.enemyGear(i);
+      const bot = new Player(
+        this,
+        ex,
+        ey,
+        gear.hearts,
+        pickSkin(enemySkinCycle, i),
+        this.effects,
+        gear.armor,
+        gear.weapon,
+        gear.plates
+      );
+      const name = ENEMY_NAMES[this.effectiveRank][i % 4];
+      const badgeLabel =
+        this.effectiveRank === 'CHAMPIONS' ? `👑 ${name}` : name;
+      const badgeColor =
+        this.effectiveRank === 'CHAMPIONS'
+          ? '#facc15'
+          : this.effectiveRank === 'PROS'
+            ? '#f87171'
+            : '#fdba74';
+      registerFighter(bot, 'ENEMY', false, name, badgeLabel, badgeColor, this.effectiveRank);
+      this.botState.set(bot, { wanderX: 0, wanderTimer: 0, attackHeld: false });
+    }
+
+    this.lava = new Lava(
+      this,
+      555,
+      10,
+      DIFFICULTIES[this.difficulty].lavaColor,
+      SUDDEN_DEATH_DELAY_MS
+    );
     this.setupCollisions();
     this.setupInput();
     this.createHud();
     soundEngine.startMusic();
   }
+
+  /** Gear table for enemy bots by effective rank. */
+  private enemyGear(index: number): {
+    armor: ArmorTier;
+    weapon: WeaponTier;
+    plates: number;
+    hearts: number;
+  } {
+    switch (this.effectiveRank) {
+      case 'NOOBS':
+        return {
+          armor: index % 2 === 0 ? 'paper' : 'copper',
+          weapon: 'copper',
+          plates: 0,
+          hearts: 2 + (index % 2),
+        };
+      case 'CHAMPIONS':
+        return {
+          armor: 'obsidian',
+          weapon: index % 2 === 0 ? 'axe_mithril' : 'axe_obsidian',
+          plates: 2,
+          hearts: 5,
+        };
+      case 'PROS':
+      default:
+        return {
+          armor: index % 2 === 0 ? 'iron' : 'mithril',
+          weapon: index % 2 === 0 ? 'mithril' : 'iron',
+          plates: 1,
+          hearts: 4,
+        };
+    }
+  }
+
   update(_time: number, delta: number): void {
     if (this.finished || this.paused) return;
     this.elapsed += delta;
@@ -181,11 +482,13 @@ export class ArenaScene extends Phaser.Scene {
       this.spawnArenaPickup();
       this.pickupTimer = 9000;
     }
-    this.controlHuman('p1', this.p1);
-    if (this.isTwoPlayer) {
-      if (this.opponents[0]) this.controlHuman('p2', this.opponents[0]);
-    } else {
-      this.liveOpponents.forEach((opponent) => this.controlBot(opponent, delta));
+    for (const fighter of this.teamFighters) {
+      if (fighter.player.isDead()) continue;
+      if (fighter.isHuman) {
+        this.controlHuman(fighter.player === this.p1 ? 'p1' : 'p2', fighter.player);
+      } else {
+        this.controlBot(fighter.player, delta);
+      }
     }
     this.fighters.forEach((player) => {
       player.update(delta);
@@ -195,8 +498,21 @@ export class ArenaScene extends Phaser.Scene {
     this.updateSuddenDeath(delta);
     this.checkCombat();
     this.checkLavaHits();
+    this.updateBadges();
     this.updateHud();
   }
+
+  /** Keep floating team/rank badges glued above every living fighter. */
+  private updateBadges(): void {
+    for (const fighter of this.teamFighters) {
+      if (fighter.player.isDead()) {
+        fighter.badge.setVisible(false);
+      } else {
+        fighter.badge.setVisible(true).setPosition(fighter.player.x, fighter.player.y - 40);
+      }
+    }
+  }
+
   private updateSuddenDeath(delta: number): void {
     if (!this.lava.isStarted()) return;
     if (this.suddenDeathMs === null) {
@@ -238,6 +554,7 @@ export class ArenaScene extends Phaser.Scene {
       }
     }
   }
+
   private buildArena(): void {
     const add = (x: number, y: number, key: string, tier = -1) => {
       const p = this.platforms.create(x, y, key) as Phaser.Physics.Arcade.Sprite;
@@ -270,6 +587,7 @@ export class ArenaScene extends Phaser.Scene {
       }
     });
   }
+
   private setupCollisions(): void {
     this.fighters.forEach((player) => {
       this.physics.add.collider(
@@ -304,6 +622,7 @@ export class ArenaScene extends Phaser.Scene {
       });
     });
   }
+
   private setupInput(): void {
     this.keydown = (event: KeyboardEvent) => {
       const tag = document.activeElement?.tagName;
@@ -316,6 +635,9 @@ export class ArenaScene extends Phaser.Scene {
           difficulty: this.difficulty,
           isTwoPlayer: this.isTwoPlayer,
           arenaRobots: this.arenaRobots,
+          // Restart the current match cleanly, preserving its round.
+          matchConfig: { ...this.matchConfig },
+          seriesStandings: [...this.seriesStandings],
         });
     };
     this.keyup = (event: KeyboardEvent) => this.pressed.delete(event.code);
@@ -327,6 +649,7 @@ export class ArenaScene extends Phaser.Scene {
       if (this.keyup) window.removeEventListener('keyup', this.keyup);
     });
   }
+
   private togglePause(): void {
     if (this.finished) return;
     this.paused = !this.paused;
@@ -341,6 +664,7 @@ export class ArenaScene extends Phaser.Scene {
       this.fighters.forEach((player) => player.setControlsEnabled(true));
     }
   }
+
   private controlHuman(which: 'p1' | 'p2', player: Player): void {
     if (player.isDead() || this.finished) return;
     const c = this.pressed;
@@ -368,10 +692,16 @@ export class ArenaScene extends Phaser.Scene {
             attack: c.has('Enter') || c.has('ShiftRight') || c.has('Slash'),
           };
     player.handleInput(input);
-    if (input.attack && !this.attackHeld[which])
-      this.swing(player, which === 'p1' ? this.liveOpponents : [this.p1]);
+    if (input.attack && !this.attackHeld[which]) {
+      const self = this.fighterOf(player);
+      const targets = self
+        ? this.livingFighters(ArenaScene.otherTeam(self.team)).map((f) => f.player)
+        : [];
+      this.swing(player, targets);
+    }
     this.attackHeld[which] = input.attack;
   }
+
   private platformUnder(player: Player): Phaser.Physics.Arcade.Sprite | null {
     const body = player.body as Phaser.Physics.Arcade.Body;
     if (!(body.blocked.down || body.touching.down)) return null;
@@ -384,49 +714,105 @@ export class ArenaScene extends Phaser.Scene {
     }
     return null;
   }
+
+  /** Nearest ladder sprite close enough for the bot to grab and descend. */
+  private ladderNear(player: Player): Phaser.Physics.Arcade.Sprite | null {
+    for (const child of this.ladders.getChildren()) {
+      const ladder = child as Phaser.Physics.Arcade.Sprite;
+      if (Math.abs(player.x - ladder.x) < 26 && Math.abs(player.y - ladder.y) < 44)
+        return ladder;
+    }
+    return null;
+  }
+
   private controlBot(player: Player, delta: number): void {
-    if (player.isDead() || this.p1.isDead() || this.finished) return;
+    if (player.isDead() || this.finished) return;
+    const self = this.fighterOf(player);
+    if (!self) return;
+    // Target the nearest living fighter on the opposite team — bots keep
+    // fighting each other even after P1 is eliminated.
+    const foes = this.livingFighters(ArenaScene.otherTeam(self.team));
+    if (!foes.length) return;
+    let target = foes[0];
+    let bestDist = Number.POSITIVE_INFINITY;
+    for (const foe of foes) {
+      const dx = foe.player.x - player.x;
+      const dy = foe.player.y - player.y;
+      const dist = dx * dx + dy * dy;
+      if (dist < bestDist) {
+        bestDist = dist;
+        target = foe;
+      }
+    }
+    const rank: BotRank = self.rank ?? 'PROS';
+
     let state = this.botState.get(player);
     if (!state) {
       state = { wanderX: 0, wanderTimer: 0, attackHeld: false };
       this.botState.set(player, state);
     }
-    const dy = this.p1.y - player.y;
+    const dy = target.player.y - player.y;
     state.wanderTimer -= delta;
     if (state.wanderTimer <= 0) {
-      state.wanderTimer = Phaser.Math.Between(380, 850);
-      // When the player is below, wander much wider so the bot walks off
+      // NOOBS react slowly, CHAMPIONS stay glued to their target.
+      state.wanderTimer =
+        rank === 'NOOBS'
+          ? Phaser.Math.Between(650, 1200)
+          : rank === 'CHAMPIONS'
+            ? Phaser.Math.Between(250, 600)
+            : Phaser.Math.Between(380, 850);
+      const spread = rank === 'NOOBS' ? 44 : rank === 'CHAMPIONS' ? 20 : 32;
+      // When the target is below, wander much wider so the bot walks off
       // ledges and drops down instead of camping on the top platform.
-      state.wanderX = Phaser.Math.Between(-32, 32) * (dy > 30 ? 3 : 1);
+      state.wanderX = Phaser.Math.Between(-spread, spread) * (dy > 30 ? 3 : 1);
     }
-    const dx = this.p1.x + state.wanderX - player.x;
-    const realDx = this.p1.x - player.x;
+    const dx = target.player.x + state.wanderX - player.x;
+    const realDx = target.player.x - player.x;
+    const jumpDy = rank === 'CHAMPIONS' ? -24 : rank === 'NOOBS' ? -52 : -38;
     const input: InputState = {
       left: dx < -8,
       right: dx > 8,
-      jump: dy < -38 || (Math.abs(realDx) < 42 && dy < -10),
+      jump: dy < jumpDy || (Math.abs(realDx) < 42 && dy < -10),
       up: dy < -20,
       down: false,
-      attack: Math.abs(realDx) < 82 && Math.abs(dy) < 56,
+      attack:
+        Math.abs(realDx) < (rank === 'CHAMPIONS' ? 92 : 82) && Math.abs(dy) < 56,
     };
     if (dy > 30) {
-      // The player is below: walk off the nearest edge of the platform
-      // underfoot so the bot drops down to fight instead of camping.
-      const under = this.platformUnder(player);
-      if (under) {
-        const ub = under.body as Phaser.Physics.Arcade.StaticBody;
-        const distLeft = player.x - ub.left;
-        const distRight = ub.right - player.x;
-        input.left = distLeft <= distRight;
-        input.right = distRight < distLeft;
+      const ladder = this.ladderNear(player);
+      if (ladder) {
+        // Target below and a ladder is at hand: steer onto it and descend.
+        input.down = true;
         input.jump = false;
         input.up = false;
+        input.left = player.x > ladder.x + 6;
+        input.right = player.x < ladder.x - 6;
+      } else {
+        // Walk off the nearest edge of the platform underfoot so the bot
+        // drops down to fight instead of camping.
+        const under = this.platformUnder(player);
+        if (under) {
+          const ub = under.body as Phaser.Physics.Arcade.StaticBody;
+          const distLeft = player.x - ub.left;
+          const distRight = ub.right - player.x;
+          input.left = distLeft <= distRight;
+          input.right = distRight < distLeft;
+          input.jump = false;
+          input.up = false;
+        }
       }
     }
     player.handleInput(input);
-    if (input.attack && (this.arenaRobots || !state.attackHeld)) this.swing(player, [this.p1]);
+    if (input.attack) {
+      // NOOBS only swing on the rising edge; the others may hold attacks
+      // (weapon cooldowns still gate the actual swings in tryAttack).
+      const edgeTriggered = rank === 'NOOBS';
+      if (!edgeTriggered || !state.attackHeld)
+        this.swing(player, foes.map((foe) => foe.player));
+    }
     state.attackHeld = input.attack;
   }
+
   private floorBlocksAttack(attacker: Player, target: Player): boolean {
     const topY = Math.min(attacker.y, target.y);
     const bottomY = Math.max(attacker.y, target.y);
@@ -442,16 +828,24 @@ export class ArenaScene extends Phaser.Scene {
     }
     return false;
   }
+
   private swing(attacker: Player, targets: Player[]): void {
+    const self = this.fighterOf(attacker);
+    if (!self) return;
     const slash = attacker.tryAttack();
     if (!slash) return;
     for (const target of targets) {
       if (this.finished) break;
       if (target.isDead()) continue;
+      // No friendly fire: a swing may only ever hurt the opposite team.
+      const targetFighter = this.fighterOf(target);
+      if (!targetFighter || targetFighter.team === self.team) continue;
       if (Math.abs(target.x - slash.x) > slash.range * 0.68 || Math.abs(target.y - slash.y) >= 54)
         continue;
       if (this.floorBlocksAttack(attacker, target)) continue;
       const result = target.takeDamage(slash.damage);
+      // i-frames: a whiffed hit applies no knockback, text or shake at all.
+      if (result === 'ignored') continue;
       const body = target.body as Phaser.Physics.Arcade.Body;
       body.setVelocity(slash.facing * (170 + slash.knockback * 5), -230);
       this.effects.spawnFloatingText(
@@ -463,43 +857,52 @@ export class ArenaScene extends Phaser.Scene {
       );
       this.effects.flashDamage();
       soundEngine.playZombieStomp();
-      if (target.getHealth() <= 0 && result !== 'ignored') this.eliminate(target, 'pvp');
+      if (target.getHealth() <= 0) this.eliminate(target, 'pvp');
     }
   }
+
   private checkCombat(): void {
-    const pairs = this.liveOpponents.flatMap(
-      (opponent): Array<[Player, Player]> => [
-        [this.p1, opponent],
-        [opponent, this.p1],
-      ]
-    );
-    for (const [attacker, victim] of pairs) {
+    // Stomps only ever connect across teams — never stomp a teammate.
+    const alive = this.teamFighters.filter((fighter) => !fighter.player.isDead());
+    for (const attackerFighter of alive) {
       if (this.finished) break;
-      if (attacker.isDead() || victim.isDead()) continue;
-      const ab = attacker.body as Phaser.Physics.Arcade.Body,
-        vb = victim.body as Phaser.Physics.Arcade.Body;
-      if (ab.velocity.y > 80 && ab.bottom <= vb.top + 18 && Math.abs(attacker.x - victim.x) < 28) {
-        attacker.stompBounce();
-        soundEngine.playZombieStomp();
-        const result = victim.takeDamage(1);
-        this.effects.spawnFloatingText(victim.x, victim.y - 34, 'БОНК! -1', '#86efac', 15);
-        if (victim.getHealth() <= 0 && result !== 'ignored') this.eliminate(victim, 'pvp');
+      for (const victimFighter of alive) {
+        if (this.finished) break;
+        if (attackerFighter.team === victimFighter.team) continue;
+        const attacker = attackerFighter.player;
+        const victim = victimFighter.player;
+        if (attacker.isDead() || victim.isDead()) continue;
+        const ab = attacker.body as Phaser.Physics.Arcade.Body,
+          vb = victim.body as Phaser.Physics.Arcade.Body;
+        if (ab.velocity.y > 80 && ab.bottom <= vb.top + 18 && Math.abs(attacker.x - victim.x) < 28) {
+          if (!victim.canTakeDamage()) continue;
+          const result = victim.takeDamage(1);
+          if (result === 'ignored') continue;
+          attacker.stompBounce();
+          soundEngine.playZombieStomp();
+          this.effects.spawnFloatingText(victim.x, victim.y - 34, 'БОНК! -1', '#86efac', 15);
+          if (victim.getHealth() <= 0) this.eliminate(victim, 'pvp');
+        }
       }
     }
   }
+
   private checkLavaHits(): void {
     this.fighters.forEach((player) => {
       if (this.finished || player.isDead()) return;
       if (player.y + 18 > this.lava.getY()) {
         const result = player.takeDamage(1);
+        // i-frames: no burn, knockback or elimination off an ignored hit.
+        if (result === 'ignored') return;
         player.ignite(900);
         const body = player.body as Phaser.Physics.Arcade.Body;
         body.setVelocityY(-520);
         body.setVelocityX(player.x < GAME_WIDTH / 2 ? 180 : -180);
-        if (player.getHealth() <= 0 && result !== 'ignored') this.eliminate(player, 'lava');
+        if (player.getHealth() <= 0) this.eliminate(player, 'lava');
       }
     });
   }
+
   private spawnArenaPickup(): void {
     const keys = ['heart_pickup', 'powerup_shield', 'powerup_magnet'];
     const key = keys[Phaser.Math.Between(0, 2)];
@@ -511,110 +914,202 @@ export class ArenaScene extends Phaser.Scene {
     item.setData('kind', key === 'heart_pickup' ? 'heart' : key.replace('powerup_', ''));
     this.effects.spawnPickupBurst(480, 175, 0xffd166, 12);
   }
+
   private eliminate(loser: Player, cause: 'lava' | 'pvp'): void {
-    if (this.finished || loser.isDead()) return;
+    if (this.finished) return;
+    const fighter = this.fighterOf(loser);
+    if (!fighter || loser.isDead()) return;
     loser.playDeathAnimation(cause);
-    if (loser === this.p1) this.endMatch(false);
-    else if (!this.liveOpponents.length) this.endMatch(true);
+    fighter.badge.setVisible(false);
+
+    const alliesAlive = this.livingFighters('ALLY').length;
+    const enemiesAlive = this.livingFighters('ENEMY').length;
+
+    if (loser === this.p1 && alliesAlive > 0 && !this.p1DeathBannerShown) {
+      // P1 is down but the team fight goes on — let the bots finish it.
+      this.p1DeathBannerShown = true;
+      const banner = createCrispText(
+        this,
+        480,
+        120,
+        'ВЫ ПОГИБЛИ — СОЮЗНИКИ СРАЖАЮТСЯ!',
+        {
+          fontFamily: 'Russo One, Arial',
+          fontSize: '22px',
+          color: '#7dd3fc',
+          align: 'center',
+        }
+      )
+        .setOrigin(0.5)
+        .setDepth(800)
+        .setScrollFactor(0);
+      this.tweens.add({
+        targets: banner,
+        alpha: 0,
+        duration: 500,
+        delay: 2600,
+        onComplete: () => banner.destroy(),
+      });
+    }
+
+    if (enemiesAlive === 0 && alliesAlive > 0) this.endMatch(true);
+    else if (alliesAlive === 0) this.endMatch(false);
   }
 
-  private endMatch(p1won: boolean): void {
+  private endMatch(allyTeamWon: boolean): void {
     if (this.finished) return;
     this.finished = true;
     this.fighters.forEach((player) => player.setControlsEnabled(false));
     soundEngine.stopMusic();
-    const banner = createCrispText(this, 480, 250, p1won ? 'ПОБЕДА!' : 'ПОРАЖЕНИЕ!', {
+    if (allyTeamWon) soundEngine.playWin();
+    else soundEngine.playLose();
+    const banner = createCrispText(this, 480, 250, allyTeamWon ? 'ПОБЕДА!' : 'ПОРАЖЕНИЕ!', {
       fontFamily: 'Russo One, Arial',
       fontSize: '48px',
-      color: p1won ? '#4ade80' : '#fb7185',
+      color: allyTeamWon ? '#4ade80' : '#fb7185',
     })
       .setOrigin(0.5)
       .setDepth(800);
     this.tweens.add({ targets: banner, scale: 1.08, duration: 220, yoyo: true, repeat: 2 });
-    this.time.delayedCall(950, () => this.scene.start(SCENES.RESULT, this.buildResult(p1won)));
+    this.time.delayedCall(950, () => this.scene.start(SCENES.RESULT, this.buildResult(allyTeamWon)));
   }
-  private buildResult(p1won: boolean): GameData {
+
+  private buildResult(allyTeamWon: boolean): GameData {
     const achievements: AchievementId[] = [];
     let lootReward: LootReward | undefined;
     let droppedAxe: WeaponTier | undefined;
-    let bonus = 0;
-    if (p1won) {
+    let coins = 0;
+    let canAdvanceRound = false;
+
+    const { allyCount, enemyCount } = this.matchConfig;
+    const teamResultLabel = allyTeamWon
+      ? `ПОБЕДА КОМАНДЫ (${allyCount} vs ${enemyCount})!`
+      : `ПОРАЖЕНИЕ КОМАНДЫ (${allyCount} vs ${enemyCount})!`;
+
+    if (allyTeamWon) {
       if (unlockAchievement('pvp_champion')) {
         const a = ACHIEVEMENTS.find((x) => x.id === 'pvp_champion');
         if (a) addCoins(a.rewardCoins);
         achievements.push('pvp_champion');
       }
-      bonus =
-        this.difficulty === DifficultyLevel.HARDCORE || this.difficulty === DifficultyLevel.EXTREME
-          ? 130
-          : this.difficulty === DifficultyLevel.HARD
-            ? 110
-            : 90;
-      if (this.arenaRobots) bonus += (this.arenaRobots - 1) * 20;
-      const next = (['iron', 'mithril', 'obsidian'] as ArmorTier[]).find(
+      // Legacy armor progression: keep unlocking the next armor tier found.
+      const nextArmor = (['iron', 'mithril', 'obsidian'] as ArmorTier[]).find(
         (a) => !getUnlockedArmors().includes(a)
       );
-      if (next) unlockArmor(next);
-      else bonus += 50;
-      const axe = rollVictoryAxeDrop(this.difficulty, getUnlockedWeapons(), 2.5);
-      if (axe) {
-        unlockWeapon(axe.id);
-        droppedAxe = axe.id;
-        if (unlockAchievement('axe_master')) {
-          addCoins(30);
-          achievements.push('axe_master');
+      if (nextArmor) unlockArmor(nextArmor);
+
+      let headlineRu = 'СУНДУК ЧЕМПИОНА PVP!';
+      let rarityRu: string | undefined = 'Чемпионская добыча';
+
+      if (this.matchConfig.matchKind === 'CHAMPIONSHIP') {
+        const round = this.currentRound();
+        const total = this.totalRounds();
+        const isCup = this.matchConfig.championshipFormat === 'CUP';
+        const isCupFinal = isCup && round >= total;
+        if (isCup && round < total) {
+          coins = Phaser.Math.Between(100, 350);
+          canAdvanceRound = true;
+          headlineRu = `🏆 РАУНД ${round}/${total} ПРОЙДЕН!`;
+        } else {
+          // Championship chest: modest for soft matchups, huge for strong
+          // ones (Champions / outnumbered allies / Cup Final), capped 3000.
+          const strongMatchup =
+            isCupFinal ||
+            this.effectiveRank === 'CHAMPIONS' ||
+            (allyCount === 1 && enemyCount >= 2) ||
+            enemyCount > allyCount;
+          coins = strongMatchup
+            ? Phaser.Math.Between(800, 3000)
+            : Phaser.Math.Between(100, 600);
+          coins = Math.min(3000, coins);
+          headlineRu = isCupFinal ? '🏆 ЧЕМПИОН ЧЕМПИОНАТА!' : '🏆 СУНДУК ЧЕМПИОНАТА!';
+          const trophy = rollChampionshipTrophyDrop(getUnlockedWeapons(), isCupFinal);
+          if (trophy) {
+            unlockWeapon(trophy.id);
+            droppedAxe = trophy.id;
+            rarityRu = 'Мифический';
+            if (unlockAchievement('axe_master')) {
+              addCoins(30);
+              achievements.push('axe_master');
+            }
+          }
+        }
+      } else {
+        // SERVER arena: 75–150 base scaled by enemy count and enemy rank.
+        const rankMult =
+          this.effectiveRank === 'CHAMPIONS'
+            ? 1.3
+            : this.effectiveRank === 'PROS'
+              ? 1.1
+              : 0.9;
+        const countMult = 1 + (enemyCount - 1) * 0.15;
+        const allyFactor =
+          allyCount === 1 ? 1.15 : allyCount === 2 ? 1 : allyCount === 3 ? 0.95 : 0.9;
+        coins = Phaser.Math.Clamp(
+          Math.round(Phaser.Math.Between(75, 150) * rankMult * countMult * allyFactor),
+          75,
+          150
+        );
+
+        const jackpot = allyCount === 1 && enemyCount === 4 && Math.random() < 0.35;
+        if (jackpot) {
+          coins = Phaser.Math.Between(450, 900);
+          headlineRu = '🔥 ДЖЕКПОТ 1 vs 4!';
+          rarityRu = 'Легендарный';
+        }
+
+        const axe = rollVictoryAxeDrop(this.difficulty, getUnlockedWeapons(), 2.5);
+        if (axe) {
+          unlockWeapon(axe.id);
+          droppedAxe = axe.id;
+          if (!jackpot) rarityRu = 'Легендарная добыча';
+          if (unlockAchievement('axe_master')) {
+            addCoins(30);
+            achievements.push('axe_master');
+          }
         }
       }
+
       lootReward = {
-        coins: bonus,
-        unlockedArmor: next,
+        coins,
+        unlockedArmor: nextArmor,
         unlockedWeapon: droppedAxe,
-        headlineRu: 'СУНДУК ЧЕМПИОНА PVP!',
-        rarityRu: droppedAxe ? 'Легендарная добыча' : 'Чемпионская добыча',
+        headlineRu,
+        rarityRu,
       };
-      addCoins(bonus);
+      addCoins(coins);
       soundEngine.playLootChest();
     }
+
     return {
       difficulty: this.difficulty,
       mode: 'PVP',
       finalTime: this.elapsed,
-      won: p1won,
-      coinsCollected: p1won ? bonus : 0,
+      won: allyTeamWon,
+      coinsCollected: allyTeamWon ? coins : 0,
       newlyUnlockedAchievements: achievements,
       lootReward,
       droppedAxe,
-      matchPlayers: 1 + this.opponents.length,
-      matchPlacement: p1won ? 1 : 2,
+      matchPlayers: this.teamFighters.length,
+      matchPlacement: allyTeamWon ? 1 : 2,
       isTwoPlayer: this.isTwoPlayer,
       arenaRobots: this.arenaRobots,
-      winnerLabel: p1won
+      matchConfig: { ...this.matchConfig },
+      seriesStandings: this.seriesStandings.length ? [...this.seriesStandings] : undefined,
+      teamResultLabel,
+      canAdvanceRound,
+      winnerLabel: allyTeamWon
         ? 'ПОБЕДИЛ ИГРОК 1!'
-        : this.isTwoPlayer
+        : this.isTwoPlayer && allyCount === 1 && enemyCount === 1
           ? 'ПОБЕДИЛ ИГРОК 2!'
           : this.arenaRobots
             ? t('robotsWon', 'ПОБЕДИЛА КОМАНДА РОБОТОВ!')
-            : 'ПОБЕДИЛ СОПЕРНИК!',
+            : enemyCount > 1
+              ? 'ПОБЕДИЛА КОМАНДА СОПЕРНИКОВ!'
+              : 'ПОБЕДИЛ СОПЕРНИК!',
     };
   }
-  private botArmor(): ArmorTier {
-    return this.difficulty === DifficultyLevel.EXTREME
-      ? 'obsidian'
-      : this.difficulty === DifficultyLevel.HARDCORE
-        ? 'mithril'
-        : this.difficulty === DifficultyLevel.HARD
-          ? 'iron'
-          : 'copper';
-  }
-  private botWeapon(): WeaponTier {
-    return this.difficulty === DifficultyLevel.EXTREME
-      ? 'axe_mithril'
-      : this.difficulty === DifficultyLevel.HARDCORE
-        ? 'mithril'
-        : this.difficulty === DifficultyLevel.HARD
-          ? 'iron'
-          : 'copper';
-  }
+
   private createBackground(): void {
     const g = this.add.graphics();
     g.fillGradientStyle(0x210c24, 0x150817, 0x070510, 0x070510, 1).fillRect(
@@ -698,14 +1193,23 @@ export class ArenaScene extends Phaser.Scene {
       .on('pointerdown', onClick);
   }
 
+  private modeBadgeText(): string {
+    if (this.matchConfig.matchKind === 'CHAMPIONSHIP') {
+      return this.matchConfig.championshipFormat === 'CUP'
+        ? `🏆 ЧЕМПИОНАТ • РАУНД ${this.currentRound()}/${this.totalRounds()}`
+        : '🏆 ЧЕМПИОНАТ';
+    }
+    return `🌐 СЕРВЕР • ${this.matchConfig.allyCount} vs ${this.matchConfig.enemyCount}`;
+  }
+
   private updateHud(): void {
     this.hud.clear();
     this.hud.fillStyle(0x07111f, 0.82).fillRoundedRect(8, 8, 944, 56, 14);
     this.hud.lineStyle(2, 0x38bdf8, 0.2).strokeRoundedRect(8, 8, 944, 56, 14);
     const timer = Math.floor(this.elapsed / 1000);
-    const sudden = this.elapsed >= 35000 ? ' • ВНЕЗАПНАЯ СМЕРТЬ!' : '';
+    const sudden = this.elapsed >= SUDDEN_DEATH_DELAY_MS ? ' • ВНЕЗАПНАЯ СМЕРТЬ!' : '';
     this.hudText.setText(
-      `${Math.floor(timer / 60)}:${String(timer % 60).padStart(2, '0')}${sudden}`
+      `${this.modeBadgeText()}  ${Math.floor(timer / 60)}:${String(timer % 60).padStart(2, '0')}${sudden}`
     );
     const drawHealth = (x: number, health: number, maxHealth: number, alignRight = false) => {
       const ratio = maxHealth > 0 ? Math.max(0, health) / maxHealth : 0;
@@ -714,33 +1218,30 @@ export class ArenaScene extends Phaser.Scene {
         .fillStyle(0xef4444, 1)
         .fillRoundedRect(alignRight ? x + 236 * (1 - ratio) : x, 27, 236 * ratio, 13, 7);
     };
-    drawHealth(20, this.p1.getHealth(), this.p1.getMaxHealth());
+
+    const allies = this.teamFighters.filter((fighter) => fighter.team === 'ALLY');
+    const enemies = this.teamFighters.filter((fighter) => fighter.team === 'ENEMY');
+    const alliesAlive = allies.filter((fighter) => !fighter.player.isDead()).length;
+    const enemiesAlive = enemies.filter((fighter) => !fighter.player.isDead()).length;
+
+    drawHealth(
+      20,
+      allies.reduce((sum, fighter) => sum + Math.max(0, fighter.player.getHealth()), 0),
+      allies.reduce((sum, fighter) => sum + fighter.player.getMaxHealth(), 0)
+    );
     const p1Weapon = getWeaponById(this.p1.getWeaponTier());
     this.leftHudText.setText(
-      `ИГРОК 1   🛡 ${this.p1.getArmor()}/${this.p1.getMaxArmor()}   ${p1Weapon.kind === 'axe' ? '🪓' : '⚔'} ${p1Weapon.nameRu}`
+      `СОЮЗНИКИ ${alliesAlive}/${allies.length}   🛡 ${this.p1.getArmor()}/${this.p1.getMaxArmor()}   ${p1Weapon.kind === 'axe' ? '🪓' : '⚔'} ${p1Weapon.nameRu}`
     );
-    if (this.arenaRobots) {
-      drawHealth(
-        704,
-        this.opponents.reduce((sum, player) => sum + Math.max(0, player.getHealth()), 0),
-        this.opponents.reduce((sum, player) => sum + player.getMaxHealth(), 0),
-        true
-      );
-      this.rightHudText.setText(
-        `${t('robotsRemaining', 'РОБОТЫ')} ${this.liveOpponents.length}/${this.opponents.length}`
-      );
-      return;
-    }
-    const opponent = this.opponents[0];
-    if (!opponent) return;
-    drawHealth(704, opponent.getHealth(), opponent.getMaxHealth(), true);
-    const p2Weapon = getWeaponById(opponent.getWeaponTier());
-    const botName =
-      this.difficulty === DifficultyLevel.HARDCORE || this.difficulty === DifficultyLevel.EXTREME
-        ? 'ObsidianKnight'
-        : 'LavaKing';
+
+    drawHealth(
+      704,
+      enemies.reduce((sum, fighter) => sum + Math.max(0, fighter.player.getHealth()), 0),
+      enemies.reduce((sum, fighter) => sum + fighter.player.getMaxHealth(), 0),
+      true
+    );
     this.rightHudText.setText(
-      `${this.isTwoPlayer ? 'ИГРОК 2' : botName}   🛡 ${opponent.getArmor()}/${opponent.getMaxArmor()}   ${p2Weapon.kind === 'axe' ? '🪓' : '⚔'} ${p2Weapon.nameRu}`
+      `СОПЕРНИКИ ${enemiesAlive}/${enemies.length} • ${RANK_LABEL_RU[this.effectiveRank]}`
     );
   }
 }

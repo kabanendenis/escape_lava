@@ -1,12 +1,21 @@
 import Phaser from 'phaser';
-import { ACHIEVEMENTS, ARMORS, AXES, GAME_WIDTH, SCENES, SKINS, SWORDS } from '../config';
+import {
+  ACHIEVEMENTS,
+  ARMORS,
+  AXES,
+  GAME_WIDTH,
+  SCENES,
+  SKINS,
+  SWORDS,
+  TROPHY_AXES,
+} from '../config';
 import { soundEngine } from '../managers';
 import { ArmorTier, SkinId, WeaponTier } from '../types';
 import { createCrispButton, createCrispText } from '../ui';
 import { menuText as t } from '../ui/menuLanguage';
 import {
-  ARMOR_SLOT_PRICES,
   buyArmorSlot,
+  getArmorSlotPrice,
   getAchievements,
   getArmorPlates,
   getCoinBank,
@@ -26,8 +35,12 @@ import {
 
 type ShopTab = 'skins' | 'armor' | 'weapons' | 'axes' | 'achievements';
 
+const PAGE_SIZE = 4;
+
 export class ShopScene extends Phaser.Scene {
   private tab: ShopTab = 'skins';
+  private armorPlatePage = 0;
+  private axesSubTab: 'SHOP' | 'TROPHY' = 'SHOP';
   private content?: Phaser.GameObjects.Container;
   private tabBar?: Phaser.GameObjects.Container;
   private bankText!: Phaser.GameObjects.Text;
@@ -71,7 +84,7 @@ export class ShopScene extends Phaser.Scene {
       ['skins', 'СКИНЫ (6)'],
       ['armor', 'БРОНЯ (5)'],
       ['weapons', 'МЕЧИ (4)'],
-      ['axes', 'ТОПОРЫ (4)'],
+      ['axes', 'ТОПОРЫ (7)'],
       ['achievements', 'АЧИВКИ (13)'],
     ];
     tabs.forEach(([tab, label], index) => {
@@ -240,27 +253,46 @@ export class ShopScene extends Phaser.Scene {
 
   private renderArmorSlots(): void {
     const plates = getArmorPlates();
-    const nextPrice = ARMOR_SLOT_PRICES[plates.length - 1];
+    const nextPrice = getArmorSlotPrice(plates.length);
+    const activeCount = plates.filter(Boolean).length;
+    const pageCount = Math.max(1, Math.ceil(plates.length / PAGE_SIZE));
+    this.armorPlatePage = Math.min(Math.max(0, this.armorPlatePage), pageCount - 1);
+    const pageStart = this.armorPlatePage * PAGE_SIZE;
+    const pagePlates = plates.slice(pageStart, pageStart + PAGE_SIZE);
     this.content?.add(
-      createCrispText(this, 64, 512, t('armorSlots', 'УСИЛЕНИЕ БРОНИ'), {
+      createCrispText(this, 64, 508, t('armorSlots', 'УСИЛЕНИЕ БРОНИ'), {
         fontSize: '14px',
         color: '#fff7ed',
+      })
+    );
+    this.content?.add(
+      createCrispText(this, 238, 511, `+${activeCount} защиты`, {
+        fontSize: '12px',
+        color: '#ffd166',
       })
     );
     this.content?.add(
       createCrispText(
         this,
         64,
-        531,
+        530,
         t('armorSlotsHelp', 'Каждая пластина блокирует ещё один удар, если надета броня.'),
         { fontSize: '11px', color: '#bae6fd' }
       )
     );
-    plates.forEach((installed, index) => {
+    const failureText = createCrispText(this, 896, 530, '', {
+      fontSize: '11px',
+      color: '#f87171',
+    })
+      .setOrigin(1, 0)
+      .setVisible(false);
+    this.content?.add(failureText);
+    pagePlates.forEach((installed, pageIndex) => {
+      const index = pageStart + pageIndex;
       const button = createCrispButton(this, {
-        x: 130 + index * 143,
+        x: 118 + pageIndex * 136,
         y: 569,
-        width: 132,
+        width: 124,
         height: 32,
         label: `${index + 1} • ${installed ? t('plateOn', 'ПЛАСТИНА ✓') : t('plateOff', 'ПУСТО')}`,
         fontSize: 11,
@@ -271,24 +303,65 @@ export class ShopScene extends Phaser.Scene {
       });
       this.content?.add(button);
     });
-    const failureText = createCrispText(this, 878, 533, t('notEnoughCoins', 'НЕ ХВАТАЕТ МОНЕТ'), {
-      fontSize: '11px',
-      color: '#f87171',
-    })
-      .setOrigin(1, 0)
-      .setVisible(false);
-    this.content?.add(failureText);
-    if (nextPrice !== undefined)
-      this.actionButton(812, 569, `${t('buySlot', 'СЛОТ')} • 🪙 ${nextPrice}`, true, () => {
-        if (!buyArmorSlot()) {
-          this.flashBank();
-          failureText.setVisible(true);
-          return;
-        }
-        soundEngine.playBuy();
-        this.refreshBank();
-        this.renderContent();
-      });
+    this.content?.add(
+      createCrispButton(this, {
+        x: 614,
+        y: 569,
+        width: 34,
+        height: 32,
+        label: '◀',
+        fontSize: 12,
+        fillColor: this.armorPlatePage > 0 ? 0x101a2c : 0x0a1220,
+        borderColor: 0x38bdf8,
+        onClick: () => {
+          if (this.armorPlatePage <= 0) return;
+          this.armorPlatePage -= 1;
+          this.renderContent();
+        },
+      })
+    );
+    this.content?.add(
+      createCrispText(
+        this,
+        668,
+        562,
+        `Стр. ${this.armorPlatePage + 1}/${pageCount}`,
+        { fontSize: '12px', color: '#bae6fd' }
+      ).setOrigin(0.5, 0)
+    );
+    this.content?.add(
+      createCrispButton(this, {
+        x: 722,
+        y: 569,
+        width: 34,
+        height: 32,
+        label: '▶',
+        fontSize: 12,
+        fillColor: this.armorPlatePage < pageCount - 1 ? 0x101a2c : 0x0a1220,
+        borderColor: 0x38bdf8,
+        onClick: () => {
+          if (this.armorPlatePage >= pageCount - 1) return;
+          this.armorPlatePage += 1;
+          this.renderContent();
+        },
+      })
+    );
+    this.actionButton(812, 569, `+ ПЛАСТИНА • 🪙 ${nextPrice}`, true, () => {
+      const res = buyArmorSlot();
+      if (!res.ok) {
+        this.flashBank();
+        failureText.setText(
+          `Не хватает ${res.missingCoins} 🪙 — заработай в Гонке или Чемпионате!`
+        );
+        failureText.setVisible(true);
+        return;
+      }
+      soundEngine.playBuy();
+      this.refreshBank();
+      const updatedPlates = getArmorPlates();
+      this.armorPlatePage = Math.max(0, Math.ceil(updatedPlates.length / PAGE_SIZE) - 1);
+      this.renderContent();
+    });
   }
 
   private renderWeapons(): void {
@@ -392,9 +465,96 @@ export class ShopScene extends Phaser.Scene {
           },
         })
       );
+    const subTabs: Array<['SHOP' | 'TROPHY', string]> = [
+      ['SHOP', t('shopAxes', 'ОБЫЧНЫЕ ТОПОРЫ (4)')],
+      ['TROPHY', t('trophyAxes', '🏆 ТРОФЕИ ЧЕМПИОНАТА (3)')],
+    ];
+    subTabs.forEach(([subTab, label], index) => {
+      this.content?.add(
+        createCrispButton(this, {
+          x: 200 + index * 280,
+          y: 140,
+          width: 260,
+          height: 30,
+          label,
+          fontSize: 11,
+          fillColor:
+            this.axesSubTab === subTab
+              ? subTab === 'TROPHY'
+                ? 0x581c87
+                : 0x7c2d12
+              : 0x101a2c,
+          borderColor: this.axesSubTab === subTab ? 0xe879f9 : 0x38bdf8,
+          onClick: () => {
+            this.axesSubTab = subTab;
+            this.renderContent();
+          },
+        })
+      );
+    });
+    if (this.axesSubTab === 'TROPHY') {
+      const knockbackRoman: Record<number, string> = { 1: 'I', 2: 'II', 3: 'III' };
+      TROPHY_AXES.forEach((weapon, index) => {
+        const x = 260 + (index % 2) * 440,
+          y = 252 + Math.floor(index / 2) * 205;
+        this.card(x, y, 390, 176, 0x2a1546);
+        this.content?.add(this.add.image(x - 135, y - 8, weapon.id).setScale(1.35));
+        this.content?.add(
+          createCrispText(this, x - 82, y - 68, weapon.nameRu, {
+            fontSize: '15px',
+            color: weapon.colorHex,
+          })
+        );
+        this.content?.add(
+          createCrispText(
+            this,
+            x - 82,
+            y - 40,
+            `⚔ Урон: ${weapon.damage} • Радиус: ${weapon.range} • Отбрасывание ${knockbackRoman[weapon.knockbackLevel ?? 1]}: ${weapon.knockback}`,
+            { fontSize: '10px', color: '#ffd166' }
+          )
+        );
+        this.content?.add(
+          createCrispText(
+            this,
+            x - 82,
+            y - 13,
+            `${weapon.rarityRu} • ТРОФЕЙ • Шанс в Чемпионате: ${Number(((weapon.dropChance ?? 0) * 100).toFixed(1))}%`,
+            { fontSize: '10px', color: '#f0abfc' }
+          )
+        );
+        this.content?.add(
+          createCrispText(this, x - 82, y + 7, weapon.descriptionRu, {
+            fontSize: '10px',
+            color: '#bae6fd',
+            fontFamily: 'Rubik, Arial',
+            wordWrap: { width: 210 },
+          })
+        );
+        const isOwned = owned.includes(weapon.id as WeaponTier);
+        if (!isOwned) {
+          this.content?.add(
+            createCrispText(this, x, y + 48, '🏆 ТОЛЬКО ЗА ЧЕМПИОНАТ • НЕЛЬЗЯ КУПИТЬ', {
+              fontSize: '10px',
+              color: '#e879f9',
+            }).setOrigin(0.5, 0)
+          );
+        } else {
+          const label = selected === weapon.id ? 'В РУКАХ ✓' : 'ВЗЯТЬ';
+          this.actionButton(x + 88, y + 58, label, selected !== weapon.id, () => {
+            const result = purchaseWeapon(weapon.id as WeaponTier, weapon.price);
+            if (!result.ok) return this.flashBank();
+            soundEngine.playBuy();
+            this.refreshBank();
+            this.renderContent();
+          });
+        }
+      });
+      return;
+    }
     AXES.forEach((weapon, index) => {
       const x = 260 + (index % 2) * 440,
-        y = 235 + Math.floor(index / 2) * 205;
+        y = 252 + Math.floor(index / 2) * 205;
       this.card(x, y, 390, 176);
       this.content?.add(this.add.image(x - 135, y - 8, weapon.id).setScale(1.35));
       this.content?.add(

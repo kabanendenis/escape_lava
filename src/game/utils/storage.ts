@@ -8,10 +8,18 @@ import {
   HighScores,
   SkinId,
 } from '../types';
+import { getWeaponById } from '../config/GearConfig';
 
 const STORAGE_KEY = 'escape_lava_data';
 const CURRENT_VERSION = 3;
+/** @deprecated Legacy first-3 plate prices; use {@link getArmorSlotPrice} for infinite scaling. */
 export const ARMOR_SLOT_PRICES = [100, 200, 400] as const;
+
+/** Price of the next armor plate given how many plates already exist (100, 200, 400, 600, 800, ...). */
+export function getArmorSlotPrice(plateCount: number): number {
+  const i = Math.max(0, plateCount - 1);
+  return i < 3 ? [100, 200, 400][i] : 400 + (i - 2) * 200;
+}
 
 function getDefaultData(): HighScores {
   return {
@@ -67,7 +75,7 @@ function normalizeData(data: Partial<HighScores>): HighScores {
     unlockedArmors,
     selectedArmor: data.selectedArmor ?? defaults.selectedArmor,
     armorPlates: Array.isArray(data.armorPlates) && data.armorPlates.length
-      ? data.armorPlates.slice(0, ARMOR_SLOT_PRICES.length + 1).map((installed) => installed === true)
+      ? data.armorPlates.slice(0, 999).map((installed) => installed === true)
       : defaults.armorPlates,
     unlockedWeapons,
     selectedWeapon: data.selectedWeapon ?? defaults.selectedWeapon,
@@ -301,13 +309,16 @@ export function toggleArmorPlate(index: number): void {
   data.armorPlates[index] = !data.armorPlates[index];
   saveGameData(data);
 }
-export function buyArmorSlot(): boolean {
+export function buyArmorSlot(): { ok: boolean; price: number; missingCoins: number } {
   const data = loadGameData();
-  const price = ARMOR_SLOT_PRICES[data.armorPlates.length - 1];
-  if (price === undefined || data.coins < price) return false;
+  const price = getArmorSlotPrice(data.armorPlates.length);
+  if (data.coins < price) {
+    return { ok: false, price, missingCoins: price - data.coins };
+  }
   data.coins -= price;
   data.armorPlates.push(true);
-  return saveGameData(data);
+  saveGameData(data);
+  return { ok: true, price, missingCoins: 0 };
 }
 export function getUnlockedWeapons() {
   return loadGameData().unlockedWeapons;
@@ -322,6 +333,7 @@ export function getSelectedWeapon() {
 }
 export function setSelectedWeapon(id: HighScores['selectedWeapon']): void {
   const d = loadGameData();
+  if (getWeaponById(id).trophyOnly && !d.unlockedWeapons.includes(id)) return;
   if (!d.unlockedWeapons.includes(id)) d.unlockedWeapons.push(id);
   d.selectedWeapon = id;
   saveGameData(d);
@@ -387,6 +399,14 @@ export function purchaseWeapon(
   price: number
 ): { ok: boolean; alreadyOwned?: boolean; achievementUnlocked?: boolean } {
   const data = loadGameData();
+  if (getWeaponById(id).trophyOnly) {
+    if (data.unlockedWeapons.includes(id)) {
+      data.selectedWeapon = id;
+      saveGameData(data);
+      return { ok: true, alreadyOwned: true };
+    }
+    return { ok: false, alreadyOwned: false };
+  }
   if (data.unlockedWeapons.includes(id)) {
     data.selectedWeapon = id;
     saveGameData(data);

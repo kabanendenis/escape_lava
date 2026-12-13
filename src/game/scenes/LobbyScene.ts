@@ -1,39 +1,73 @@
 import Phaser from 'phaser';
 import { DIFFICULTIES, GAME_WIDTH, SCENES } from '../config';
-import { DifficultyLevel } from '../types';
+import {
+  BotRank,
+  ChampionshipFormat,
+  DifficultyLevel,
+  MatchConfig,
+  MatchGameType,
+  MatchKind,
+} from '../types';
 import { createCrispButton, createCrispText } from '../ui';
+import { getMenuLanguage, menuText as t } from '../ui/menuLanguage';
 import { getCoinBank, getPlayerName } from '../utils';
 
 interface LobbySceneData {
+  preset?: MatchKind;
   matchType?: 'RACE' | 'PVP';
   isTwoPlayer?: boolean;
   difficulty?: DifficultyLevel;
+  matchConfig?: MatchConfig;
 }
 
+const ALLY_BOT_NAMES = ['Steve_99', 'LavaKing', 'CreeperPro'];
+const ENEMY_BOT_NAMES: Record<BotRank, string[]> = {
+  NOOBS: ['NoobSlayer', 'BabbleBot', 'CoolDude99'],
+  PROS: ['Steve_99', 'CreeperPro', 'LavaKing'],
+  CHAMPIONS: ['👑 LavaKing', '👑 CreeperPro', '👑 SteveX'],
+};
+
 export class LobbyScene extends Phaser.Scene {
-  private matchType: 'RACE' | 'PVP' = 'RACE';
+  private matchKind: MatchKind = 'SERVER';
+  private gameType: MatchGameType = 'ARENA';
+  private championshipFormat: ChampionshipFormat = 'CUP';
+  private allyCount = 1;
+  private enemyCount = 1;
+  private enemyCountTouched = false;
+  private opponentRank: BotRank = 'PROS';
   private isTwoPlayer = false;
   private difficulty = DifficultyLevel.NORMAL;
   private content?: Phaser.GameObjects.Container;
-  private countdownText!: Phaser.GameObjects.Text;
-  private rosterText!: Phaser.GameObjects.Text;
-  private onlineText!: Phaser.GameObjects.Text;
-  private countdownMs = 5000;
-  private paused = false;
-  private elapsedMs = 0;
   private onlineCount = Phaser.Math.Between(14, 28);
 
   constructor() {
     super({ key: SCENES.LOBBY });
   }
 
-  init(data: LobbySceneData): void {
-    this.matchType = data.matchType ?? 'RACE';
-    this.isTwoPlayer = !!data.isTwoPlayer;
+  init(data: LobbySceneData = {}): void {
+    this.onlineCount = Phaser.Math.Between(14, 28);
     this.difficulty = data.difficulty ?? DifficultyLevel.NORMAL;
-    this.countdownMs = 5000;
-    this.elapsedMs = 0;
-    this.paused = false;
+    this.isTwoPlayer = !!data.isTwoPlayer;
+    const config = data.matchConfig;
+    if (config) {
+      this.matchKind = config.matchKind;
+      this.gameType = config.gameType;
+      this.championshipFormat = config.championshipFormat ?? 'CUP';
+      this.allyCount = Phaser.Math.Clamp(Math.round(config.allyCount), 1, 4);
+      this.enemyCount = Phaser.Math.Clamp(Math.round(config.enemyCount), 1, 4);
+      this.enemyCountTouched = true;
+      this.opponentRank = config.opponentRank;
+    } else {
+      this.matchKind = data.preset ?? 'SERVER';
+      this.gameType = data.matchType === 'RACE' ? 'RACE' : 'ARENA';
+      this.championshipFormat = 'CUP';
+      this.allyCount = 1;
+      this.enemyCount = this.gameType === 'RACE' ? 3 : 1;
+      this.enemyCountTouched = false;
+      this.opponentRank = 'PROS';
+    }
+    if (data.preset) this.matchKind = data.preset;
+    if (this.isTwoPlayer) this.allyCount = Math.max(2, this.allyCount);
   }
 
   create(): void {
@@ -59,17 +93,30 @@ export class LobbyScene extends Phaser.Scene {
       fontSize: '18px',
       color: '#ffd166',
     }).setOrigin(0.5, 0);
+    this.input.keyboard?.on('keydown-ENTER', () => this.launchMatch());
+    this.input.keyboard?.on('keydown-SPACE', () => this.launchMatch());
     this.renderContent();
   }
 
-  update(_time: number, delta: number): void {
-    this.elapsedMs += delta;
-    this.updateRoster();
-    if (!this.paused && this.elapsedMs > 1500) {
-      this.countdownMs -= delta;
-      if (this.countdownMs <= 0) this.launchMatch();
+  private get isChampionshipCup(): boolean {
+    return this.matchKind === 'CHAMPIONSHIP' && this.championshipFormat === 'CUP';
+  }
+
+  private effectiveRank(): BotRank {
+    return this.isChampionshipCup ? 'NOOBS' : this.opponentRank;
+  }
+
+  private rankLabel(rank: BotRank): string {
+    if (rank === 'NOOBS') return t('rankNoobs', 'НУБЫ');
+    if (rank === 'PROS') return t('rankPros', 'ПРО');
+    return t('rankChampions', 'ЧЕМПИОНЫ');
+  }
+
+  private kindLabel(): string {
+    if (getMenuLanguage() === 'en') {
+      return this.matchKind === 'CHAMPIONSHIP' ? 'CHAMPIONSHIP' : 'SERVER MATCH';
     }
-    this.countdownText.setText(`СТАРТ ЧЕРЕЗ: ${Math.max(1, Math.ceil(this.countdownMs / 1000))}`);
+    return this.matchKind === 'CHAMPIONSHIP' ? 'ЧЕМПИОНАТ' : 'СЕРВЕРНЫЙ МАТЧ';
   }
 
   private renderContent(): void {
@@ -77,138 +124,287 @@ export class LobbyScene extends Phaser.Scene {
     this.content = this.add.container(0, 0);
     this.panel(34, 76, 526, 486);
     this.panel(590, 76, 336, 486);
-    this.text(72, 102, 'Режим матча', 14, '#94a3b8');
-    this.choice(140, 145, 178, '🏁 ГОНКА', this.matchType === 'RACE', () =>
-      this.setOptions('RACE')
+
+    // --- Left panel: match configuration ---
+    this.text(54, 88, 'Режим', 14, '#94a3b8', 'Russo One');
+    this.choice(172, 118, 236, t('serverMatch', '🌐 СЕРВЕРНЫЙ МАТЧ'), this.matchKind === 'SERVER', () =>
+      this.setMatchKind('SERVER')
     );
-    this.choice(350, 145, 178, '⚔ PvP-БОЙ', this.matchType === 'PVP', () => this.setOptions('PVP'));
-    this.text(72, 190, 'Игроки', 14, '#94a3b8');
-    this.choice(145, 234, 188, '🤖 Против ботов', !this.isTwoPlayer, () =>
-      this.setOptions(undefined, false)
+    this.choice(
+      424,
+      118,
+      236,
+      t('championship', '🏆 ЧЕМПИОНАТ'),
+      this.matchKind === 'CHAMPIONSHIP',
+      () => this.setMatchKind('CHAMPIONSHIP')
     );
-    this.choice(365, 234, 188, '👥 2 игрока (1 ПК)', this.isTwoPlayer, () =>
-      this.setOptions(undefined, true)
+
+    this.text(54, 142, 'Тип игры', 14, '#94a3b8', 'Russo One');
+    this.choice(172, 172, 236, t('gameTypeArena', '⚔ АРЕНА'), this.gameType === 'ARENA', () =>
+      this.setGameType('ARENA')
     );
-    if (this.isTwoPlayer)
-      this.text(72, 265, 'Игрок 1: WASD + F/E  •  Игрок 2: Стрелки + Enter/Shift', 11, '#7dd3fc');
-    this.text(72, 296, 'Сложность', 14, '#94a3b8');
+    this.choice(424, 172, 236, t('gameTypeRace', '🏁 ГОНКА ПО СКЛОНУ'), this.gameType === 'RACE', () =>
+      this.setGameType('RACE')
+    );
+
+    this.text(54, 196, 'Формат чемпионата', 14, '#94a3b8', 'Russo One');
+    const formatMuted = this.matchKind !== 'CHAMPIONSHIP';
+    this.choice(
+      172,
+      226,
+      236,
+      t('championshipCup', '🏆 КУБОК (3 РАУНДА)'),
+      !formatMuted && this.championshipFormat === 'CUP',
+      () => this.setChampionshipFormat('CUP'),
+      11,
+      32,
+      formatMuted
+    );
+    this.choice(
+      424,
+      226,
+      236,
+      t('championshipCustom', '⚔ СВОЙ МАТЧ'),
+      !formatMuted && this.championshipFormat === 'CUSTOM',
+      () => this.setChampionshipFormat('CUSTOM'),
+      11,
+      32,
+      formatMuted
+    );
+    if (this.isChampionshipCup)
+      this.text(54, 247, 'Раунд 1: Нубы → Раунд 2: Про → Раунд 3: Чемпионы', 11, '#fbbf24');
+
+    this.text(54, 270, t('allyTeam', 'Команда игрока (Союзники)'), 14, '#94a3b8', 'Russo One');
+    this.renderCountRow(296, this.allyCount, (count) => this.setAllyCount(count));
+
+    this.choice(
+      184,
+      340,
+      260,
+      '👥 2 ИГРОКА (1 ПК)',
+      this.isTwoPlayer,
+      () => this.toggleTwoPlayer(),
+      11,
+      28
+    );
+    this.text(
+      324,
+      333,
+      this.isTwoPlayer ? 'P1: WASD + F/E • P2: Стрелки + Shift' : 'Соло: P1 + боты-союзники',
+      10,
+      this.isTwoPlayer ? '#7dd3fc' : '#64748b'
+    );
+
+    this.text(54, 368, t('enemyTeam', 'Команда соперников (Враги)'), 14, '#94a3b8', 'Russo One');
+    this.renderCountRow(398, this.enemyCount, (count) => this.setEnemyCount(count));
+
+    this.text(54, 422, t('opponentRank', 'Ранг соперников'), 14, '#94a3b8', 'Russo One');
+    const ranks: BotRank[] = ['NOOBS', 'PROS', 'CHAMPIONS'];
+    ranks.forEach((rank, index) => {
+      this.choice(
+        132 + index * 168,
+        452,
+        156,
+        this.rankLabel(rank),
+        rank === this.opponentRank,
+        () => this.setOpponentRank(rank),
+        11,
+        30,
+        this.isChampionshipCup
+      );
+    });
+
+    this.text(54, 476, 'Сложность', 14, '#94a3b8', 'Russo One');
     const difficulties: Array<[DifficultyLevel, string]> = [
-      [DifficultyLevel.EASY, 'Лёгкий'],
-      [DifficultyLevel.NORMAL, 'Нормальный'],
-      [DifficultyLevel.HARD, 'Сложный'],
-      [DifficultyLevel.HARDCORE, 'Хардкор'],
+      [DifficultyLevel.EASY, 'Лёгкая'],
+      [DifficultyLevel.NORMAL, 'Обычная'],
+      [DifficultyLevel.HARD, 'Сложная'],
       [DifficultyLevel.EXTREME, 'Экстрим'],
     ];
     difficulties.forEach(([difficulty, label], index) => {
       this.choice(
-        105 + index * 92,
-        338,
-        84,
+        112 + index * 126,
+        506,
+        116,
         label,
         this.difficulty === difficulty,
-        () => this.setOptions(undefined, undefined, difficulty),
-        10
+        () => this.setDifficulty(difficulty),
+        11,
+        30
       );
     });
-    this.card(72, 382, 448, 136);
-    this.text(94, 402, 'Превью наград (Лут)', 15, '#ffd166');
+
     this.text(
-      94,
-      436,
-      this.matchType === 'RACE'
-        ? 'Победитель гонки: +40–65🪙 + броня (до Железной)\n+ ×1.5 шанс редкого боевого топора'
-        : 'Победитель PvP: +90–130🪙 + броня до Обсидиановой\n+ ×2.5 шанс топора! Проигравшему — 0 лута!',
+      54,
+      532,
+      `${this.matchKind === 'CHAMPIONSHIP' ? '🏆' : '🌐'} ${this.kindLabel()} • ${this.gameType === 'ARENA' ? '⚔ АРЕНА' : '🏁 ГОНКА'} • ${this.allyCount} vs ${this.enemyCount} • ${this.rankLabel(this.effectiveRank())}`,
       12,
-      '#bae6fd'
+      '#94a3b8',
+      'Russo One'
     );
 
-    this.onlineText = this.text(618, 101, '', 12, '#86efac');
-    this.rosterText = this.text(618, 150, '', 13, '#e0f2fe', 'JetBrains Mono');
-    this.countdownText = createCrispText(this, 758, 318, 'СТАРТ ЧЕРЕЗ: 5', {
+    // --- Right panel: roster preview and rewards ---
+    this.text(
+      618,
+      92,
+      `Онлайн на сервере: ${this.onlineCount}  •  ${DIFFICULTIES[this.difficulty].nameRu}`,
+      12,
+      '#86efac'
+    );
+    const kindIcon = this.matchKind === 'CHAMPIONSHIP' ? '🏆' : '🌐';
+    createCrispText(this, 758, 114, `${kindIcon} ${this.allyCount} vs ${this.enemyCount}`, {
       fontFamily: 'Russo One, Arial',
       fontSize: '24px',
-      color: '#ffd166',
-    }).setOrigin(0.5);
-    this.content.add(this.countdownText);
-    this.content.add(
+      color: this.matchKind === 'CHAMPIONSHIP' ? '#ffd166' : '#7dd3fc',
+    }).setOrigin(0.5, 0);
+    this.content.add(this.text(618, 150, this.rosterText(), 12, '#e0f2fe', 'JetBrains Mono'));
+    this.text(618, 352, 'НАГРАДА ЗА ПОБЕДУ', 12, '#ffd166', 'Russo One');
+    const rewardText = this.text(618, 374, this.rewardText(), 13, '#bae6fd');
+    rewardText.setWordWrapWidth(296);
+    this.content?.add(
       createCrispButton(this, {
         x: 758,
-        y: 402,
-        width: 238,
+        y: 476,
+        width: 272,
         height: 52,
-        label: 'СТАРТ СЕЙЧАС',
+        label: t('startMatch', '▶ НАЧАТЬ МАТЧ'),
         fontSize: 18,
         fillColor: 0x7c2d12,
+        hoverFillColor: 0x9a3412,
         borderColor: 0xffd166,
         onClick: () => this.launchMatch(),
       })
     );
-    this.content.add(
+    this.content?.add(
       createCrispButton(this, {
         x: 758,
-        y: 466,
-        width: 190,
+        y: 532,
+        width: 210,
         height: 34,
-        label: this.paused ? 'ПРОДОЛЖИТЬ' : 'ПАУЗА ТАЙМЕРА',
-        fontSize: 12,
-        onClick: () => {
-          this.paused = !this.paused;
-          this.renderContent();
-        },
+        label: '← НАЗАД В МЕНЮ',
+        fontSize: 13,
+        onClick: () => this.scene.start(SCENES.MENU),
       })
     );
-    this.updateRoster();
   }
 
-  private setOptions(
-    matchType?: 'RACE' | 'PVP',
-    isTwoPlayer?: boolean,
-    difficulty?: DifficultyLevel
-  ): void {
-    if (matchType) this.matchType = matchType;
-    if (isTwoPlayer !== undefined) this.isTwoPlayer = isTwoPlayer;
-    if (difficulty) this.difficulty = difficulty;
-    this.countdownMs = 5000;
-    this.elapsedMs = 0;
+  private renderCountRow(y: number, selected: number, onSelect: (count: number) => void): void {
+    ([1, 2, 3, 4] as const).forEach((count, index) => {
+      this.choice(112 + index * 126, y, 116, `${count}`, count === selected, () => onSelect(count), 13, 30);
+    });
+  }
+
+  private rosterText(): string {
+    const playerName = getPlayerName();
+    const allies: string[] = [`${playerName || 'Вы'}${playerName ? ' (Вы)' : ''}`];
+    if (this.isTwoPlayer) allies.push('Игрок 2 (Стрелки)');
+    for (let botIndex = 0; allies.length < this.allyCount; botIndex++) {
+      allies.push(`${ALLY_BOT_NAMES[botIndex] ?? `Бот ${botIndex + 1}`} 🤖`);
+    }
+    const rank = this.effectiveRank();
+    const enemies = ENEMY_BOT_NAMES[rank]
+      .slice(0, this.enemyCount)
+      .map((name) => `${name} 🤖`);
+    return [
+      `🟢 КОМАНДА ИГРОКА (${this.allyCount})`,
+      ...allies.map((name, index) => `  ${index + 1}. ${name}`),
+      '',
+      `🔴 СОПЕРНИКИ (${this.enemyCount}) • ${this.rankLabel(rank)}`,
+      ...enemies.map((name, index) => `  ${index + 1}. ${name}`),
+    ].join('\n');
+  }
+
+  private rewardText(): string {
+    if (this.matchKind === 'CHAMPIONSHIP') {
+      return this.gameType === 'ARENA'
+        ? '100–3000 🪙 + 🏆 Мифический топор\n(Отбрасывание I–III)'
+        : '200–1000 🪙 + 🏆 Мифический топор';
+    }
+    if (this.gameType === 'ARENA') {
+      const lines = ['75–150 🪙'];
+      if (this.allyCount === 1 && this.enemyCount === 4)
+        lines.push('🔥 Джекпот 1 vs 4: до 900 🪙!');
+      return lines.join('\n');
+    }
+    return '45–100 🪙';
+  }
+
+  private setMatchKind(matchKind: MatchKind): void {
+    this.matchKind = matchKind;
     this.renderContent();
   }
 
-  private updateRoster(): void {
-    const two = this.isTwoPlayer;
-    const max = two ? 2 : this.matchType === 'RACE' ? 4 : 2;
-    const names = [getPlayerName() || 'Вы'];
-    if (two) names.push('Игрок 2 (Стрелки)');
-    else {
-      const bots = ['Steve_99', 'LavaKing', 'CreeperPro'].slice(0, max - 1);
-      bots.forEach((name, index) => {
-        if (this.elapsedMs > 450 + index * 450) names.push(`${name} 🤖`);
-      });
-    }
-    this.rosterText?.setText(
-      [
-        `ИГРОКОВ В ЛОББИ: ${names.length} / ${max}`,
-        '',
-        ...names.map((name, index) => `${index + 1}. ${name}`),
-      ].join('\n')
-    );
-    this.onlineText?.setText(
-      `Онлайн на сервере: ${this.onlineCount}  •  ${DIFFICULTIES[this.difficulty].nameRu}`
-    );
+  private setGameType(gameType: MatchGameType): void {
+    if (gameType === this.gameType) return;
+    this.gameType = gameType;
+    if (!this.enemyCountTouched) this.enemyCount = gameType === 'RACE' ? 3 : 1;
+    this.renderContent();
+  }
+
+  private setChampionshipFormat(format: ChampionshipFormat): void {
+    this.championshipFormat = format;
+    this.matchKind = 'CHAMPIONSHIP';
+    this.renderContent();
+  }
+
+  private setAllyCount(count: number): void {
+    this.allyCount = count;
+    if (count < 2) this.isTwoPlayer = false;
+    this.renderContent();
+  }
+
+  private setEnemyCount(count: number): void {
+    this.enemyCount = count;
+    this.enemyCountTouched = true;
+    this.renderContent();
+  }
+
+  private setOpponentRank(rank: BotRank): void {
+    this.opponentRank = rank;
+    if (this.isChampionshipCup) this.championshipFormat = 'CUSTOM';
+    this.renderContent();
+  }
+
+  private setDifficulty(difficulty: DifficultyLevel): void {
+    this.difficulty = difficulty;
+    this.renderContent();
+  }
+
+  private toggleTwoPlayer(): void {
+    this.isTwoPlayer = !this.isTwoPlayer;
+    if (this.isTwoPlayer && this.allyCount < 2) this.allyCount = 2;
+    this.renderContent();
   }
 
   private launchMatch(): void {
-    if (this.matchType === 'RACE')
+    const matchConfig: MatchConfig = {
+      matchKind: this.matchKind,
+      gameType: this.gameType,
+      allyCount: this.allyCount,
+      enemyCount: this.enemyCount,
+      opponentRank: this.effectiveRank(),
+      ...(this.matchKind === 'CHAMPIONSHIP'
+        ? { championshipFormat: this.championshipFormat }
+        : {}),
+      round: 1,
+      totalRounds:
+        this.matchKind === 'CHAMPIONSHIP' && this.championshipFormat === 'CUP' ? 3 : 1,
+    };
+    if (this.gameType === 'ARENA') {
+      this.scene.start(SCENES.ARENA, {
+        difficulty: this.difficulty,
+        isTwoPlayer: this.isTwoPlayer,
+        matchConfig,
+      });
+    } else {
       this.scene.start(SCENES.SLOPE, {
         mode: 'RACE',
         difficulty: this.difficulty,
         isTwoPlayer: this.isTwoPlayer,
-        botCount: this.isTwoPlayer ? 0 : 3,
+        botCount: matchConfig.enemyCount,
+        matchConfig,
       });
-    else
-      this.scene.start(SCENES.ARENA, {
-        difficulty: this.difficulty,
-        isTwoPlayer: this.isTwoPlayer,
-      });
+    }
   }
 
   private choice(
@@ -218,31 +414,33 @@ export class LobbyScene extends Phaser.Scene {
     label: string,
     active: boolean,
     onClick: () => void,
-    fontSize = 11
+    fontSize = 11,
+    height = 32,
+    muted = false
   ): void {
     this.content?.add(
       createCrispButton(this, {
         x,
         y,
         width,
-        height: 34,
+        height,
         label,
         fontSize,
-        fillColor: active ? 0x7c2d12 : 0x101a2c,
-        borderColor: active ? 0xfb923c : 0x38bdf8,
+        fillColor: muted ? 0x0f172a : active ? 0x7c2d12 : 0x101a2c,
+        borderColor: muted ? 0x475569 : active ? 0xfb923c : 0x38bdf8,
+        textColor: muted ? '#94a3b8' : '#ffffff',
         onClick,
       })
     );
   }
+
   private panel(x: number, y: number, w: number, h: number): void {
     const g = this.add.graphics();
     g.fillStyle(0x0b1220, 0.82).fillRoundedRect(x, y, w, h, 18);
     g.lineStyle(2, 0x38bdf8, 0.2).strokeRoundedRect(x, y, w, h, 18);
     this.content?.add(g);
   }
-  private card(x: number, y: number, w: number, h: number): void {
-    this.panel(x, y, w, h);
-  }
+
   private text(
     x: number,
     y: number,

@@ -1,5 +1,14 @@
 ﻿import Phaser from 'phaser';
-import { ACHIEVEMENTS, DIFFICULTIES, GAME_HEIGHT, GAME_WIDTH, SCENES } from '../config';
+import {
+  ACHIEVEMENTS,
+  DIFFICULTIES,
+  GAME_HEIGHT,
+  GAME_WIDTH,
+  SCENES,
+  getArmorById,
+  getWeaponById,
+  getWeaponTextureKey,
+} from '../config';
 import { soundEngine } from '../managers';
 import { DifficultyLevel, GameData, GameMode } from '../types';
 import {
@@ -52,9 +61,52 @@ export class ResultScene extends Phaser.Scene {
     this.createSummary();
     this.createActions();
     this.createRightPanel();
+    this.playResultSound();
     void this.loadLeaderboard();
-    this.input.keyboard?.on('keydown-ENTER', () => this.retry());
+    this.input.keyboard?.on('keydown-ENTER', () => {
+      if (this.resultData.canAdvanceRound && this.resultData.matchConfig) this.advanceRound();
+      else this.retry();
+    });
     this.input.keyboard?.on('keydown-R', () => this.retry());
+  }
+
+  private playResultSound(): void {
+    const mode = this.resultData.mode;
+    const isMatchOutcome =
+      mode === 'PVP' || mode === 'RACE' || mode === 'SLOPE' || !!this.resultData.matchConfig;
+    if (!isMatchOutcome) return;
+    // Win/lose jingles already play in ArenaScene/SlopeScene at match end;
+    // only the loot-chest fanfare for weapon/trophy unlocks plays here.
+    if (this.resultData.lootReward?.unlockedWeapon || this.resultData.droppedAxe) {
+      this.time.delayedCall(480, () => soundEngine.playLootChest());
+    }
+  }
+
+  private allyTeamWon(): boolean | undefined {
+    const label = this.resultData.teamResultLabel?.toUpperCase();
+    if (!label) return undefined;
+    const allyPhrase = label.includes('КОМАНДА ИГРОКА') || label.includes('ALLY TEAM');
+    const enemyPhrase =
+      label.includes('КОМАНДА ПРОТИВНИК') ||
+      label.includes('КОМАНДА СОПЕРНИК') ||
+      label.includes('ENEMY TEAM');
+    const wonPhrase = label.includes('ПОБЕДИЛА') || label.includes('WON');
+    if (!wonPhrase) return undefined;
+    if (allyPhrase) return true;
+    if (enemyPhrase) return false;
+    return undefined;
+  }
+
+  private player2Won(): boolean {
+    if (!this.resultData.isTwoPlayer) return false;
+    const winner = this.resultData.winnerLabel?.toLowerCase() ?? '';
+    return winner.includes('игрок 2') || winner.includes('player 2');
+  }
+
+  private isWinningResult(): boolean {
+    const teamWon = this.allyTeamWon();
+    if (teamWon !== undefined) return teamWon;
+    return !!this.resultData.won || this.player2Won();
   }
 
   private text(
@@ -76,7 +128,7 @@ export class ResultScene extends Phaser.Scene {
   private glass(x: number, y: number, width: number, height: number): Phaser.GameObjects.Graphics {
     const g = this.add.graphics();
     g.fillStyle(0x0b1220, 0.76).fillRoundedRect(x, y, width, height, 22);
-    g.lineStyle(2, this.resultData.won ? 0x67e8f9 : 0xff5e1a, 0.3).strokeRoundedRect(
+    g.lineStyle(2, this.isWinningResult() ? 0x67e8f9 : 0xff5e1a, 0.3).strokeRoundedRect(
       x,
       y,
       width,
@@ -94,7 +146,7 @@ export class ResultScene extends Phaser.Scene {
       GAME_WIDTH,
       GAME_HEIGHT
     );
-    const celebratory = this.resultData.won || this.resultData.isNewRecord;
+    const celebratory = this.isWinningResult() || this.resultData.isNewRecord;
     this.add.particles(GAME_WIDTH / 2, celebratory ? 80 : GAME_HEIGHT + 20, 'particle_spark', {
       x: { min: -GAME_WIDTH / 2, max: GAME_WIDTH / 2 },
       y: celebratory ? { min: -50, max: 150 } : { min: -20, max: 30 },
@@ -121,15 +173,25 @@ export class ResultScene extends Phaser.Scene {
     return DIFFICULTIES[this.resultData.difficulty].nameRu;
   }
 
+  private matchKindBadge(): string {
+    const config = this.resultData.matchConfig;
+    if (!config) return '';
+    if (config.matchKind === 'CHAMPIONSHIP') {
+      return `🏆 ЧЕМПИОНАТ • РАУНД ${config.round ?? 1}/${config.totalRounds ?? 1}`;
+    }
+    return '🌐 СЕРВЕРНЫЙ МАТЧ';
+  }
+
   private createSummary(): void {
     this.glass(34, 42, 548, 482);
+    const winning = this.isWinningResult();
     let title = this.resultData.mode === 'PVP' ? 'ПОРАЖЕНИЕ • БЕЗ ЛУТА' : 'ПОРАЖЕНИЕ';
     let color = '#fb7185';
     if (this.resultData.mode === 'ENDLESS') {
       title = 'БЕСКОНЕЧНЫЙ ЗАБЕГ';
       color = '#d8b4fe';
     }
-    if (this.resultData.won) {
+    if (winning) {
       title = 'ПОБЕДА!';
       color = '#4ade80';
     }
@@ -157,6 +219,23 @@ export class ResultScene extends Phaser.Scene {
       'Russo One'
     ).setOrigin(0.5, 0);
 
+    let detailsY = 148;
+    const badge = this.matchKindBadge();
+    if (badge) {
+      this.text(308, detailsY, badge, 13, '#ffd166', 'Russo One').setOrigin(0.5, 0);
+      detailsY += 20;
+    }
+    if (this.resultData.teamResultLabel) {
+      this.text(308, detailsY, this.resultData.teamResultLabel, 16, winning ? '#4ade80' : '#fb7185', 'Russo One').setOrigin(
+        0.5,
+        0
+      );
+      detailsY += 24;
+    }
+    const hasMatchDetails = detailsY > 148;
+    const rowsStartY = hasMatchDetails ? detailsY + 6 : 168;
+    const rowGap = hasMatchDetails ? 36 : 44;
+
     const rows: Array<[string, string, string]> = [
       ['Время', formatTime(this.resultData.finalTime ?? 0, true), '#67e8f9'],
       ['Этаж', `${this.resultData.maxFloor ?? 1}`, '#fff7ed'],
@@ -170,7 +249,7 @@ export class ResultScene extends Phaser.Scene {
       ['Банк', `🪙 ${getCoinBank()}`, '#ffd166'],
     ];
     rows.forEach(([label, value, rowColor], index) => {
-      const y = 168 + index * 44;
+      const y = rowsStartY + index * rowGap;
       this.text(78, y, label, 15, '#94a3b8');
       this.text(520, y - 4, value, 20, rowColor, 'JetBrains Mono').setOrigin(1, 0);
     });
@@ -198,38 +277,80 @@ export class ResultScene extends Phaser.Scene {
       this.resultData.mode === 'CUSTOM' &&
       this.resultData.returnToEditor &&
       this.resultData.customLevel;
-    const actions: Array<[string, number, () => void]> = [
-      ['ЗАНОВО', 132, () => this.retry()],
-      [
-        editor
-          ? 'В РЕДАКТОР'
-          : this.resultData.mode === 'RACE' || this.resultData.mode === 'PVP'
-            ? 'В ЛОББИ'
-            : 'МАГАЗИН',
-        308,
-        () =>
-          editor
-            ? this.scene.start(SCENES.EDITOR, { level: this.resultData.customLevel })
-            : this.resultData.mode === 'RACE' || this.resultData.mode === 'PVP'
-              ? this.scene.start(SCENES.LOBBY, {
-                  matchType: this.resultData.mode,
-                  isTwoPlayer: this.resultData.isTwoPlayer,
-                  difficulty: this.resultData.difficulty,
-                })
-              : this.scene.start(SCENES.SHOP),
-      ],
-      ['МЕНЮ', 484, () => this.scene.start(SCENES.MENU)],
-    ];
-    actions.forEach(([label, x, callback]) => {
+    const goToLobby =
+      !editor &&
+      (this.resultData.mode === 'RACE' || this.resultData.mode === 'PVP' || !!this.resultData.matchConfig);
+    const secondaryLabel = editor ? 'В РЕДАКТОР' : goToLobby ? 'В ЛОББИ' : 'МАГАЗИН';
+    const secondaryAction = (): void => {
+      if (editor) {
+        this.scene.start(SCENES.EDITOR, { level: this.resultData.customLevel });
+      } else if (goToLobby) {
+        this.scene.start(SCENES.LOBBY, {
+          preset: this.resultData.matchConfig?.matchKind ?? 'SERVER',
+          matchType: this.resultData.mode === 'PVP' ? 'PVP' : 'RACE',
+          difficulty: this.resultData.difficulty,
+          isTwoPlayer: this.resultData.isTwoPlayer,
+          matchConfig: this.resultData.matchConfig
+            ? { ...this.resultData.matchConfig, round: 1 }
+            : undefined,
+        });
+      } else {
+        this.scene.start(SCENES.SHOP);
+      }
+    };
+    const canAdvance = !!(this.resultData.canAdvanceRound && this.resultData.matchConfig);
+    const actions: Array<{
+      label: string;
+      x: number;
+      width: number;
+      fontSize: number;
+      fillColor?: number;
+      hoverFillColor?: number;
+      borderColor?: number;
+      textColor?: string;
+      onClick: () => void;
+    }> = canAdvance
+      ? [
+          {
+            label: t('nextRound', 'СЛЕДУЮЩИЙ РАУНД →'),
+            x: 144,
+            width: 168,
+            fontSize: 11,
+            fillColor: 0x166534,
+            hoverFillColor: 0x15803d,
+            borderColor: 0xffd166,
+            textColor: '#fef9c3',
+            onClick: () => this.advanceRound(),
+          },
+          { label: 'ЗАНОВО', x: 289, width: 106, fontSize: 13, onClick: () => this.retry() },
+          { label: secondaryLabel, x: 403, width: 106, fontSize: 13, onClick: secondaryAction },
+          { label: 'МЕНЮ', x: 517, width: 106, fontSize: 13, onClick: () => this.scene.start(SCENES.MENU) },
+        ]
+      : [
+          { label: 'ЗАНОВО', x: 132, width: 136, fontSize: 15, onClick: () => this.retry() },
+          {
+            label: secondaryLabel,
+            x: 308,
+            width: secondaryLabel === 'В РЕДАКТОР' ? 158 : 136,
+            fontSize: 15,
+            onClick: secondaryAction,
+          },
+          { label: 'МЕНЮ', x: 484, width: 136, fontSize: 15, onClick: () => this.scene.start(SCENES.MENU) },
+        ];
+    actions.forEach((action) => {
       this.add.existing(
         createCrispButton(this, {
-          x,
+          x: action.x,
           y: 485,
-          width: label === 'В РЕДАКТОР' ? 158 : 136,
+          width: action.width,
           height: 42,
-          label,
-          fontSize: 15,
-          onClick: callback,
+          label: action.label,
+          fontSize: action.fontSize,
+          fillColor: action.fillColor,
+          hoverFillColor: action.hoverFillColor,
+          borderColor: action.borderColor,
+          textColor: action.textColor,
+          onClick: action.onClick,
         })
       );
     });
@@ -301,7 +422,7 @@ ${level.targetFloors} этажей • ♥${level.hearts}
       this.leaderboardText.setText(
         [
           `Победитель: ${this.resultData.winnerLabel ?? '—'}`,
-          ...(this.resultData.arenaRobots
+          ...(this.resultData.arenaRobots && !this.resultData.matchConfig
             ? [`${t('robotArena', 'Арена роботов')}: 1 vs ${this.resultData.arenaRobots}`]
             : [`Место: ${this.resultData.matchPlacement ?? 1}/${this.resultData.matchPlayers ?? 1}`]),
           reward
@@ -309,16 +430,14 @@ ${level.targetFloors} этажей • ♥${level.hearts}
 ${reward.headlineRu}
 +${reward.coins} 🪙`
             : '',
-          reward?.unlockedArmor ? `Броня: ${reward.unlockedArmor}` : '',
-          reward?.unlockedWeapon ? `Топор: ${reward.unlockedWeapon}` : '',
+          reward?.unlockedArmor ? `Броня: ${getArmorById(reward.unlockedArmor).nameRu}` : '',
         ]
           .filter(Boolean)
           .join('\n')
       );
-      if (this.resultData.droppedAxe) {
-        this.add.image(850, 210, this.resultData.droppedAxe).setScale(1.8);
-        this.text(850, 252, 'РЕДКИЙ ДРОП!', 12, '#c084fc', 'Russo One').setOrigin(0.5);
-      }
+      let nextY = 164 + this.leaderboardText.height + 14;
+      nextY = this.renderLootWeapon(nextY);
+      this.renderSeriesStandings(nextY + 4);
       return;
     }
     const result = await fetchLeaderboardWithSource(this.resultData.difficulty, 10);
@@ -335,6 +454,57 @@ ${reward.headlineRu}
       this.promptedForScore = true;
       void this.promptAndSubmit();
     }
+  }
+
+  private renderLootWeapon(startY: number): number {
+    const weaponId = this.resultData.lootReward?.unlockedWeapon ?? this.resultData.droppedAxe;
+    if (!weaponId || weaponId === 'none') return startY;
+    const weapon = getWeaponById(weaponId);
+    // getWeaponById falls back to 'none' for unknown ids: render nothing
+    // rather than a bogus name and a missing-texture image.
+    if (weapon.id === 'none') return startY;
+    const isTrophy = !!weapon.trophyOnly;
+    if (isTrophy) {
+      const highlight = this.add.graphics();
+      highlight.fillStyle(0x3b0764, 0.55).fillRoundedRect(626, startY - 4, 286, 46, 12);
+      highlight.lineStyle(2, 0xe9d5ff, 0.85).strokeRoundedRect(626, startY - 4, 286, 46, 12);
+    }
+    const textureKey = getWeaponTextureKey(weaponId);
+    if (textureKey && this.textures.exists(textureKey))
+      this.add.image(650, startY + 19, textureKey).setScale(1.5);
+    const nameColor = isTrophy ? '#e9d5ff' : '#c084fc';
+    this.text(682, startY, `${isTrophy ? '🏆 ' : ''}${weapon.nameRu}`, 15, nameColor, 'Russo One');
+    const detail = isTrophy
+      ? `МИФИЧЕСКИЙ ТРОФЕЙ${weapon.rarityRu ? ` • ${weapon.rarityRu}` : ''}${
+          weapon.knockbackLevel ? ` • Отбрасывание ${weapon.knockbackLevel}` : ''
+        }`
+      : weaponId === this.resultData.droppedAxe
+        ? 'РЕДКИЙ ДРОП!'
+        : (weapon.rarityRu ?? '');
+    if (detail) this.text(682, startY + 22, detail, 11, isTrophy ? '#fbbf24' : '#94a3b8');
+    return startY + 52;
+  }
+
+  private renderSeriesStandings(startY: number): void {
+    const standings = this.resultData.seriesStandings;
+    if (!standings?.length) return;
+    const sorted = [...standings].sort((a, b) => b.points - a.points);
+    this.text(634, startY, '🏆 ОБЩИЙ ЗАЧЁТ СЕРИИ', 15, '#ffd166', 'Russo One');
+    const firstRowY = startY + 26;
+    const maxRows = Math.max(0, Math.floor((500 - firstRowY) / 18));
+    const medals = ['🥇', '🥈', '🥉'];
+    sorted.slice(0, Math.min(sorted.length, maxRows)).forEach((standing, index) => {
+      const isAlly = standing.team === 'ALLY';
+      const prefix = medals[index] ?? `${index + 1}.`;
+      this.text(
+        634,
+        firstRowY + index * 18,
+        `${isAlly ? '🟢' : '🔴'} ${prefix} ${standing.isPlayer ? '⭐ ' : ''}${standing.name} — ${standing.points} оч.`,
+        12,
+        isAlly ? '#7dd3fc' : '#fb923c',
+        'JetBrains Mono'
+      );
+    });
   }
 
   private renderLeaderboard(rows: LeaderboardEntry[]): void {
@@ -370,13 +540,40 @@ ${reward.headlineRu}
     }
   }
 
+  private advanceRound(): void {
+    if (this.modalOpen) return;
+    const config = this.resultData.matchConfig;
+    if (!config) return;
+    const nextConfig = { ...config, round: (config.round ?? 1) + 1 };
+    if (config.gameType === 'ARENA' || (!config.gameType && this.resultData.mode === 'PVP')) {
+      this.scene.start(SCENES.ARENA, {
+        difficulty: this.resultData.difficulty,
+        isTwoPlayer: this.resultData.isTwoPlayer,
+        matchConfig: nextConfig,
+        seriesStandings: this.resultData.seriesStandings,
+      });
+      return;
+    }
+    this.scene.start(SCENES.SLOPE, {
+      mode: 'RACE',
+      difficulty: this.resultData.difficulty,
+      isTwoPlayer: this.resultData.isTwoPlayer,
+      botCount: nextConfig.enemyCount,
+      matchConfig: nextConfig,
+      seriesStandings: this.resultData.seriesStandings,
+    });
+  }
+
   private retry(): void {
     if (this.modalOpen) return;
+    const resetConfig = this.resultData.matchConfig
+      ? { ...this.resultData.matchConfig, round: 1 }
+      : undefined;
     if (this.resultData.mode === 'PVP') {
       this.scene.start(SCENES.ARENA, {
         difficulty: this.resultData.difficulty,
         isTwoPlayer: this.resultData.isTwoPlayer,
-        arenaRobots: this.resultData.arenaRobots,
+        ...(resetConfig ? { matchConfig: resetConfig } : { arenaRobots: this.resultData.arenaRobots }),
       });
       return;
     }
@@ -385,10 +582,13 @@ ${reward.headlineRu}
         difficulty: this.resultData.difficulty,
         mode: this.resultData.mode,
         isTwoPlayer: this.resultData.isTwoPlayer,
-        botCount: Math.max(
-          0,
-          (this.resultData.matchPlayers ?? 1) - 1 - (this.resultData.isTwoPlayer ? 1 : 0)
-        ),
+        botCount: resetConfig
+          ? resetConfig.enemyCount
+          : Math.max(
+              0,
+              (this.resultData.matchPlayers ?? 1) - 1 - (this.resultData.isTwoPlayer ? 1 : 0)
+            ),
+        matchConfig: resetConfig,
       });
       return;
     }

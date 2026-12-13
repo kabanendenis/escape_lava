@@ -9,7 +9,7 @@ import {
   getWeaponById,
 } from '../config';
 import { soundEngine } from '../managers';
-import { CustomLevelData, DifficultyLevel, GameMode } from '../types';
+import { CustomLevelData, DifficultyLevel, GameMode, MatchConfig } from '../types';
 import { fetchLeaderboardWithSource, LeaderboardEntry } from '../../telemetry/leaderboard';
 import {
   createCrispButton,
@@ -158,7 +158,7 @@ export class MenuScene extends Phaser.Scene {
       fontSize: '38px',
       color: '#fff7ed',
     });
-    createCrispText(this, 307, 27, '3.2', { fontSize: '17px', color: '#67e8f9' });
+    createCrispText(this, 307, 27, '3.3', { fontSize: '17px', color: '#67e8f9' });
     const languageButton = createCrispButton(this, {
       x: 576,
       y: 34,
@@ -343,7 +343,7 @@ export class MenuScene extends Phaser.Scene {
       92,
       t('slopeTitle', 'ПОБЕГ ПО СКЛОНУ 2.5D'),
       t('slopeDescription', 'Волна лавы гонится слева • убегай вправо вниз!'),
-      () => {}
+      () => this.scene.start(SCENES.SLOPE, { difficulty: this.difficulty, mode: 'SLOPE' })
     );
     Object.values(DifficultyLevel).forEach((difficulty, index) => {
       const x = 108 + index * 76;
@@ -393,55 +393,119 @@ export class MenuScene extends Phaser.Scene {
   }
 
   private renderServerMode(): void {
+    const openServerLobby = (): void => {
+      this.scene.start(SCENES.LOBBY, {
+        preset: 'SERVER',
+        difficulty: this.difficulty,
+        matchType: 'PVP',
+      });
+    };
+    const openChampionshipLobby = (): void => {
+      this.scene.start(SCENES.LOBBY, {
+        preset: 'CHAMPIONSHIP',
+        difficulty: this.difficulty,
+        matchType: 'PVP',
+      });
+    };
     this.summaryCard(
       70,
       132,
       220,
-      150,
-      t('race', '🏁 ГОНКА'),
-      t('raceDescription', 'Боты или 2 игрока на одном ПК'),
-      () => this.scene.start(SCENES.LOBBY, { matchType: 'RACE', difficulty: this.difficulty })
+      118,
+      t('server', '🌐 СЕРВЕР'),
+      '⚔ Арена: 75–150 🪙 • Джекпот 1 vs 4 до 900 🪙\n🏁 Гонка: 45–100 🪙',
+      openServerLobby
     );
     this.summaryCard(
       340,
       132,
       220,
-      150,
-      t('pvp', '⚔ PvP-БОЙ'),
-      t('pvpDescription', 'Арена, лава и сундук чемпиона'),
-      () => this.scene.start(SCENES.LOBBY, { matchType: 'PVP', difficulty: this.difficulty })
+      118,
+      t('championship', '🏆 ЧЕМПИОНАТ'),
+      '⚔ Арена: 100–3000 🪙 + 🏆 Мифический топор\n🏁 Гонка: 200–1000 🪙 + 🏆 Мифический топор',
+      openChampionshipLobby
     );
     this.content?.add(
       createCrispButton(this, {
-        x: 310,
-        y: 338,
-        width: 230,
-        height: 42,
-        label: t('enterLobby', 'ВОЙТИ В ЛОББИ'),
-        fontSize: 15,
-        fillColor: 0x7c2d12,
-        borderColor: 0xffd166,
-        onClick: () =>
-          this.scene.start(SCENES.LOBBY, { matchType: 'RACE', difficulty: this.difficulty }),
+        x: 180,
+        y: 282,
+        width: 220,
+        height: 46,
+        label: t('serverMatch', '🌐 СЕРВЕРНЫЙ МАТЧ'),
+        fontSize: 14,
+        fillColor: 0x0f2d4a,
+        hoverFillColor: 0x164e63,
+        borderColor: 0x38bdf8,
+        onClick: openServerLobby,
       })
     );
-    ([2, 3, 4] as const).forEach((arenaRobots, index) => {
-      this.content?.add(
-        createCrispButton(this, {
-          x: 150 + index * 160,
-          y: 385,
-          width: 148,
-          height: 32,
-          label: `1 vs ${arenaRobots} ${t('robotsRemaining', 'РОБОТОВ')}`,
-          fontSize: 12,
-          onClick: () =>
-            this.scene.start(SCENES.ARENA, {
-              difficulty: DifficultyLevel.EXTREME,
-              arenaRobots,
-            }),
-        })
-      );
-    });
+    this.content?.add(
+      createCrispButton(this, {
+        x: 450,
+        y: 282,
+        width: 220,
+        height: 46,
+        label: t('championship', '🏆 ЧЕМПИОНАТ'),
+        fontSize: 15,
+        fillColor: 0x7c2d12,
+        hoverFillColor: 0x9a3412,
+        borderColor: 0xffd166,
+        onClick: openChampionshipLobby,
+      })
+    );
+    const arena1v4Config: MatchConfig = {
+      matchKind: 'SERVER',
+      gameType: 'ARENA',
+      allyCount: 1,
+      enemyCount: 4,
+      opponentRank: 'PROS',
+      round: 1,
+      totalRounds: 1,
+    };
+    const championshipRaceConfig: MatchConfig = {
+      matchKind: 'CHAMPIONSHIP',
+      gameType: 'RACE',
+      allyCount: 1,
+      enemyCount: 3,
+      opponentRank: 'NOOBS',
+      championshipFormat: 'CUP',
+      round: 1,
+      totalRounds: 3,
+    };
+    this.content?.add(
+      createCrispButton(this, {
+        x: 180,
+        y: 336,
+        width: 220,
+        height: 36,
+        label: '⚔ 1 vs 4 АРЕНА',
+        fontSize: 12,
+        onClick: () =>
+          this.scene.start(SCENES.LOBBY, {
+            preset: 'SERVER',
+            difficulty: DifficultyLevel.EXTREME,
+            matchType: 'PVP',
+            matchConfig: arena1v4Config,
+          }),
+      })
+    );
+    this.content?.add(
+      createCrispButton(this, {
+        x: 450,
+        y: 336,
+        width: 220,
+        height: 36,
+        label: '🏁 ГОНКА ЧЕМПИОНАТА',
+        fontSize: 12,
+        onClick: () =>
+          this.scene.start(SCENES.LOBBY, {
+            preset: 'CHAMPIONSHIP',
+            difficulty: this.difficulty,
+            matchType: 'RACE',
+            matchConfig: championshipRaceConfig,
+          }),
+      })
+    );
   }
 
   private summaryCard(
@@ -772,7 +836,7 @@ export class MenuScene extends Phaser.Scene {
       return;
     }
     if (this.mode === 'RACE') {
-      this.scene.start(SCENES.LOBBY, { matchType: 'RACE', difficulty: this.difficulty });
+      this.scene.start(SCENES.LOBBY, { preset: 'SERVER', difficulty: this.difficulty });
       return;
     }
     this.scene.start(SCENES.GAME, { difficulty: this.difficulty, mode: this.mode });
