@@ -245,7 +245,8 @@ export type ArenaRobotCount = 2 | 3 | 4;
 
 export type MatchKind = 'SERVER' | 'CHAMPIONSHIP';
 export type MatchGameType = 'ARENA' | 'RACE';
-export type BotRank = 'NOOBS' | 'PROS' | 'CHAMPIONS';
+export type BotRank = 'NOOBS' | 'FIGHTERS' | 'PROS' | 'CHAMPIONS' | 'LEGENDS';
+export type BotPersonality = 'ASSASSIN' | 'BRUISER' | 'TRICKSTER';
 export type ChampionshipFormat = 'CUP' | 'CUSTOM';
 
 export interface MatchConfig {
@@ -254,6 +255,8 @@ export interface MatchConfig {
   allyCount: number; // 1..4 (includes human P1)
   enemyCount: number; // 1..4
   opponentRank: BotRank;
+  /** 1 (NOOBS) .. 5 (LEGENDS); mirrors `opponentRank`, kept for slope/lobby senders. */
+  aiLevel?: 1 | 2 | 3 | 4 | 5;
   championshipFormat?: ChampionshipFormat;
   round?: number; // 1-based
   totalRounds?: number;

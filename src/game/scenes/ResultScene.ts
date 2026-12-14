@@ -1,4 +1,5 @@
 ﻿import Phaser from 'phaser';
+import { BOT_RANK_META } from '../ai';
 import {
   ACHIEVEMENTS,
   DIFFICULTIES,
@@ -10,7 +11,7 @@ import {
   getWeaponTextureKey,
 } from '../config';
 import { soundEngine } from '../managers';
-import { DifficultyLevel, GameData, GameMode } from '../types';
+import { BotRank, DifficultyLevel, GameData, GameMode } from '../types';
 import {
   fetchLeaderboardWithSource,
   LeaderboardEntry,
@@ -22,7 +23,7 @@ import {
   openShareLevelModal,
   promptPlayerNameModal,
 } from '../ui';
-import { menuText as t } from '../ui/menuLanguage';
+import { getMenuLanguage, menuText as t } from '../ui/menuLanguage';
 import {
   formatTime,
   getCoinBank,
@@ -182,6 +183,28 @@ export class ResultScene extends Phaser.Scene {
     return '🌐 СЕРВЕРНЫЙ МАТЧ';
   }
 
+  private matchRankBadge(): { label: string; color: string } | null {
+    const config = this.resultData.matchConfig;
+    if (!config) return null;
+    // Championship CUP stores the round-1 rank in opponentRank and derives
+    // the fought rank from the round (Slope/Arena getEffectiveOpponentRank):
+    // R1 NOOBS, R2 PROS, R3 CHAMPIONS — show the rank actually fought.
+    let rank: BotRank | undefined = config.opponentRank;
+    if (config.matchKind === 'CHAMPIONSHIP' && config.championshipFormat === 'CUP') {
+      const round = config.round ?? 1;
+      rank = round <= 1 ? 'NOOBS' : round === 2 ? 'PROS' : 'CHAMPIONS';
+    }
+    if (!rank) return null;
+    const meta = BOT_RANK_META[rank];
+    const isEnglish = getMenuLanguage() === 'en';
+    return {
+      label: `${meta.badge} ${isEnglish ? 'Lv.' : 'Ур.'}${meta.level} ${
+        isEnglish ? meta.nameEn : meta.nameRu
+      }`,
+      color: meta.colorHex,
+    };
+  }
+
   private createSummary(): void {
     this.glass(34, 42, 548, 482);
     const winning = this.isWinningResult();
@@ -225,6 +248,11 @@ export class ResultScene extends Phaser.Scene {
       this.text(308, detailsY, badge, 13, '#ffd166', 'Russo One').setOrigin(0.5, 0);
       detailsY += 20;
     }
+    const aiBadge = this.matchRankBadge();
+    if (aiBadge) {
+      this.text(308, detailsY, aiBadge.label, 13, aiBadge.color, 'Russo One').setOrigin(0.5, 0);
+      detailsY += 20;
+    }
     if (this.resultData.teamResultLabel) {
       this.text(308, detailsY, this.resultData.teamResultLabel, 16, winning ? '#4ade80' : '#fb7185', 'Russo One').setOrigin(
         0.5,
@@ -234,7 +262,7 @@ export class ResultScene extends Phaser.Scene {
     }
     const hasMatchDetails = detailsY > 148;
     const rowsStartY = hasMatchDetails ? detailsY + 6 : 168;
-    const rowGap = hasMatchDetails ? 36 : 44;
+    const rowGap = aiBadge ? 33 : hasMatchDetails ? 36 : 44;
 
     const rows: Array<[string, string, string]> = [
       ['Время', formatTime(this.resultData.finalTime ?? 0, true), '#67e8f9'],

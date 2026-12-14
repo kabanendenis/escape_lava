@@ -10,6 +10,7 @@ import {
   rollChampionshipTrophyDrop,
   getWeaponById,
 } from '../config';
+import { BOT_RANK_LEVEL, BOT_RANK_META, SLOPE_RANK_PROFILES } from '../ai';
 import { soundEngine } from '../managers';
 import { EffectsManager } from '../systems/EffectsManager';
 import { Player } from '../entities/Player';
@@ -80,6 +81,16 @@ type BotRunner = {
   team: 'ALLY' | 'ENEMY';
   rank: BotRank;
   finishTimeMs?: number;
+  /** Sprint-surge window (race-clock ms): straightaway burst or crisp-landing kick. */
+  burstUntilMs: number;
+  /** Race-clock ms at which this bot next rolls for a straightaway burst. */
+  nextBurstCheckMs: number;
+  /** Clumsy-landing slowdown window (race-clock ms) after a gap, low ranks only. */
+  stumbleUntilMs: number;
+  /** True while the last probe was over a gap between ledges (landing edge-detection). */
+  wasOverGap: boolean;
+  /** Subtle floating icon (⚡ burst / 💫 stumble) shown above the bot. */
+  calloutText?: Phaser.GameObjects.Text;
 };
 
 type RaceFinishReason = 'player1' | 'player2' | 'bot' | 'lava' | 'zombie';
@@ -121,25 +132,8 @@ const DIFFICULTY_INDEX: Record<DifficultyLevel, number> = {
 
 const PLACEMENT_POINTS = [10, 7, 5, 4, 3, 2, 1, 1] as const;
 
-const RANK_SPEED_MULTIPLIER: Record<BotRank, number> = {
-  NOOBS: 0.86,
-  PROS: 1.0,
-  CHAMPIONS: 1.12,
-};
-
-const RANK_INDEX: Record<BotRank, number> = {
-  NOOBS: 0,
-  PROS: 1,
-  CHAMPIONS: 2,
-};
-
-/** Rubber-band pressure factor per rank; NOOBS get gentler pressure. */
-const RANK_PRESSURE_FACTOR: Record<BotRank, number> = {
-  NOOBS: 0.5,
-  PROS: 1,
-  CHAMPIONS: 1,
-};
-
+// Bot rank tuning (speed / jump precision / burst / draft / rubber-band) lives
+// in SLOPE_RANK_PROFILES + BOT_RANK_LEVEL/BOT_RANK_META from ../ai (5 ranks).
 const ALLY_SPEED_MULTIPLIER = 0.97;
 
 const ALLY_BOT_NAMES = ['Союзник_1', 'Бро_Лава', 'СкайРаннер'];
@@ -193,6 +187,7 @@ export class SlopeScene extends Phaser.Scene {
   private gearText!: Phaser.GameObjects.Text;
   private p2HeartsText?: Phaser.GameObjects.Text;
   private championshipText?: Phaser.GameObjects.Text;
+  private botRankText?: Phaser.GameObjects.Text;
   private timerText!: Phaser.GameObjects.Text;
   private placeText!: Phaser.GameObjects.Text;
   private countdownText!: Phaser.GameObjects.Text;
@@ -560,10 +555,13 @@ export class SlopeScene extends Phaser.Scene {
     const base = 178 + DIFFICULTY_INDEX[this.difficulty] * 7;
     const spacing = totalBots > 4 ? 20 : 32;
 
+    // Allies race with the PROS profile, stepping up to CHAMPIONS when the
+    // enemy field is LEGENDS so a top-tier lobby stays competitive.
+    const allyRank: BotRank = effectiveRank === 'LEGENDS' ? 'CHAMPIONS' : 'PROS';
     type BotSpec = { team: 'ALLY' | 'ENEMY'; rank: BotRank; teamIndex: number };
     const specs: BotSpec[] = [];
     for (let index = 0; index < allyBotCount; index++)
-      specs.push({ team: 'ALLY', rank: 'PROS', teamIndex: index });
+      specs.push({ team: 'ALLY', rank: allyRank, teamIndex: index });
     for (let index = 0; index < enemyBotCount; index++)
       specs.push({ team: 'ENEMY', rank: effectiveRank, teamIndex: index });
 
@@ -589,9 +587,17 @@ export class SlopeScene extends Phaser.Scene {
       })
         .setOrigin(0.5)
         .setDepth(150);
-      const speedMultiplier = isAlly
-        ? ALLY_SPEED_MULTIPLIER
-        : RANK_SPEED_MULTIPLIER[spec.rank];
+      // Subtle tactical callout (⚡ burst surge / 💫 clumsy landing), hidden
+      // until updateBots drives it — kept just above the name tag.
+      const calloutText = createCrispText(this, x, y - 72, '⚡', {
+        fontSize: '13px',
+        color: '#ffd166',
+      })
+        .setOrigin(0.5)
+        .setDepth(151)
+        .setVisible(false);
+      const speedMultiplier =
+        SLOPE_RANK_PROFILES[spec.rank].speedMult * (isAlly ? ALLY_SPEED_MULTIPLIER : 1);
       this.bots.push({
         name,
         sprite,
@@ -604,6 +610,11 @@ export class SlopeScene extends Phaser.Scene {
         team: spec.team,
         rank: spec.rank,
         finishTimeMs: undefined,
+        burstUntilMs: 0,
+        nextBurstCheckMs: Phaser.Math.Between(1800, 2800),
+        stumbleUntilMs: 0,
+        wasOverGap: false,
+        calloutText,
       });
     });
   }
@@ -877,17 +888,94 @@ export class SlopeScene extends Phaser.Scene {
 
   private updateBots(delta: number): void {
     const isChampionship = this.matchConfig?.matchKind === 'CHAMPIONSHIP';
+    const nowMs = this.elapsedMs;
     this.bots.forEach((bot, index) => {
-      if (bot.finished) return;
-      // Championship races reduce rubber-banding so rank and skill matter.
+      if (bot.finished) {
+        bot.calloutText?.setVisible(false);
+        return;
+      }
+      const profile = SLOPE_RANK_PROFILES[bot.rank];
+      const level = BOT_RANK_LEVEL[bot.rank];
+      const meta = BOT_RANK_META[bot.rank];
+
+      // Fair rubber-banding, scaled by the rank profile (NOOBS stay gentle)
+      // and kept low in Championship races so rank and skill shine.
       const championshipFactor = isChampionship ? 0.3 : 1;
       const pressure =
         Phaser.Math.Clamp((this.player1.x - bot.x) / 900, -0.08, 0.12) *
-        RANK_PRESSURE_FACTOR[bot.rank] *
+        profile.rubberBandScale *
         championshipFactor;
-      bot.x += bot.speed * (1 + pressure) * (delta / 1000);
+      let speedFactor = 1 + pressure;
+
+      // Pre-move ledge probe: decides whether a burst roll is allowed this tick.
+      const preProbeX = bot.x + 12;
+      const preCurrent = this.ledges.find(
+        (ledge) => preProbeX >= ledge.x && preProbeX <= ledge.x2
+      );
+
+      // Timed straightaway burst: every ~1.8–2.8s a bot on a solid (normal)
+      // ledge rolls profile.burstChance for a ~900ms +14% sprint surge.
+      if (nowMs >= bot.nextBurstCheckMs) {
+        bot.nextBurstCheckMs = nowMs + Phaser.Math.Between(1800, 2800);
+        const onSolidLedge = Boolean(preCurrent && preCurrent.kind === 'normal');
+        if (
+          onSolidLedge &&
+          nowMs >= bot.stumbleUntilMs &&
+          Math.random() < profile.burstChance
+        ) {
+          bot.burstUntilMs = nowMs + 900;
+        }
+      }
+      if (nowMs < bot.burstUntilMs && nowMs >= bot.stumbleUntilMs) speedFactor *= 1.14;
+
+      // Slipstream / drafting (PROS+): trailing 40–170px behind any racer
+      // ahead earns a draft boost proportional to profile.draftBonus
+      // (PROS +4%, CHAMPIONS +7.2%, LEGENDS +10.4%) to catch up and overtake.
+      if (level >= 3 && profile.draftBonus > 0) {
+        const racerXsAhead = [
+          this.player1.x,
+          ...(this.player2 ? [this.player2.x] : []),
+          ...this.bots.filter((other) => other !== bot && !other.finished).map((other) => other.x),
+        ];
+        const drafting = racerXsAhead.some((racerX) => {
+          const gapAhead = racerX - bot.x;
+          return gapAhead >= 40 && gapAhead <= 170;
+        });
+        if (drafting) speedFactor *= 1 + profile.draftBonus * 0.08;
+      }
+
+      // Lava surge reflex (FIGHTERS+): lava closing in behind pushes the bot
+      // harder, up to +12% at point-blank range. Caution radius extends the
+      // rank's arena lavaCautionPx into slope (horizontal) terms.
+      if (level >= 2) {
+        const lavaGap = bot.x - this.lavaX;
+        const cautionPx = meta.lavaCautionPx + 160;
+        if (lavaGap >= 0 && lavaGap < cautionPx) {
+          const urgency = 1 - lavaGap / cautionPx;
+          speedFactor *= 1 + urgency * 0.12;
+        }
+      }
+
+      // Clumsy landing slowdown (see gap landing below) cuts speed to 60%.
+      if (nowMs < bot.stumbleUntilMs) speedFactor *= 0.6;
+
+      bot.x += bot.speed * speedFactor * (delta / 1000);
       const probeX = bot.x + 12;
       const current = this.ledges.find((ledge) => probeX >= ledge.x && probeX <= ledge.x2);
+
+      // Gap-jump precision: edge-detect the landing (was over a gap, now on a
+      // ledge again). Low tiers occasionally land clumsily — a small chance
+      // scaled by (1 - jumpPrecision), ~12.6% NOOBS / ~7.3% FIGHTERS — for a
+      // ~300ms stumble, while CHAMPIONS/LEGENDS clear gaps crisply (rolled
+      // against jumpPrecision) and bank a brief +14% momentum kick.
+      if (bot.wasOverGap && current) {
+        if (level <= 2 && Math.random() < (1 - profile.jumpPrecision) * 0.28) {
+          bot.stumbleUntilMs = nowMs + 300;
+        } else if (level >= 4 && Math.random() < profile.jumpPrecision) {
+          bot.burstUntilMs = Math.max(bot.burstUntilMs, nowMs + 380);
+        }
+      }
+      bot.wasOverGap = !current;
       let targetY: number;
       if (current) {
         targetY =
@@ -910,6 +998,7 @@ export class SlopeScene extends Phaser.Scene {
       bot.y += (targetY - bot.y) * Math.min(1, delta / 90);
       bot.sprite.setPosition(bot.x, bot.y);
       bot.tag.setPosition(bot.x, bot.y - 48);
+      this.updateBotCallout(bot, nowMs);
       if (bot.x >= this.finishX && bot.finishTimeMs === undefined) {
         // Record the real finish time; do NOT abort the whole race just
         // because one bot crossed the line first.
@@ -917,6 +1006,20 @@ export class SlopeScene extends Phaser.Scene {
         bot.finishTimeMs = this.elapsedMs;
       }
     });
+  }
+
+  /** Floating tactical icon: ⚡ while bursting/kicking, 💫 while stumbling. */
+  private updateBotCallout(bot: BotRunner, nowMs: number): void {
+    const callout = bot.calloutText;
+    if (!callout) return;
+    const label =
+      nowMs < bot.stumbleUntilMs ? '💫' : nowMs < bot.burstUntilMs ? '⚡' : undefined;
+    if (!label) {
+      callout.setVisible(false);
+      return;
+    }
+    if (callout.text !== label) callout.setText(label);
+    callout.setVisible(true).setPosition(bot.x, bot.y - 72).setAlpha(0.95);
   }
 
   private checkFinishers(): void {
@@ -1041,6 +1144,7 @@ export class SlopeScene extends Phaser.Scene {
       matchConfig?.enemyCount ?? this.bots.filter((bot) => bot.team === 'ENEMY').length;
     const isTeamRace = !!matchConfig && (allyCount > 1 || enemyCount > 1);
     const effectiveRank = this.getEffectiveOpponentRank();
+    const rankLevel = BOT_RANK_LEVEL[effectiveRank];
 
     // Final order: finished racers first by ascending finish time, then
     // unfinished racers by descending x (estimated from distance remaining).
@@ -1222,9 +1326,10 @@ export class SlopeScene extends Phaser.Scene {
       }
     } else if (this.mode === 'RACE' && matchConfig?.matchKind === 'SERVER') {
       if (won) {
+        // Server win stays strictly within 45–100 coins at every rank.
         bonusCoins = Phaser.Math.Clamp(
           45 +
-            RANK_INDEX[effectiveRank] * 15 +
+            (rankLevel - 1) * 15 +
             Math.max(0, enemyCount - 1) * 10 +
             Phaser.Math.Between(0, 10),
           45,
@@ -1259,16 +1364,27 @@ export class SlopeScene extends Phaser.Scene {
           rarityRu: 'Гонка чемпионата',
         };
       } else if (won) {
+        // Championship (cup final / custom) win stays within 200–1000 coins.
+        // LEGENDS (level 5) always lands in the upper end: even with no extra
+        // enemies the floor is 200 + 4*120 + placement + final/custom bonus
+        // = 740+ coins, before any enemy-count or random top-up (capped 1000).
         bonusCoins = Phaser.Math.Clamp(
           200 +
-            RANK_INDEX[effectiveRank] * 200 +
-            Math.max(0, enemyCount - 1) * 100 +
+            (rankLevel - 1) * 120 +
+            Math.max(0, enemyCount - 1) * 50 +
             (PLACEMENT_POINTS[placement - 1] ?? 1) * 10 +
-            (isCupFinal ? 200 : 100),
+            (isCupFinal ? 100 : 50) +
+            Phaser.Math.Between(0, 30),
           200,
           1000
         );
-        const trophy = rollChampionshipTrophyDrop(getUnlockedWeapons(), isCupFinalWin);
+        // Mythic trophy roll: guaranteed-path on a cup-final win, and also
+        // granted to a LEGENDS-rank championship win (still only drops an
+        // unowned trophy axe, per rollChampionshipTrophyDrop).
+        const trophy = rollChampionshipTrophyDrop(
+          getUnlockedWeapons(),
+          isCupFinalWin || effectiveRank === 'LEGENDS'
+        );
         if (trophy) {
           unlockWeapon(trophy.id);
           droppedAxe = trophy.id;
@@ -1488,6 +1604,21 @@ export class SlopeScene extends Phaser.Scene {
         68,
         `🏆 ЧЕМПИОНАТ • ГОНКА ${round}/${totalRounds}`,
         { fontSize: '12px', color: '#ffd166' }
+      )
+        .setOrigin(0.5, 0)
+        .setScrollFactor(0)
+        .setDepth(501);
+    }
+    if (this.matchConfig && this.mode === 'RACE') {
+      const effectiveRank = this.getEffectiveOpponentRank();
+      const rankMeta = BOT_RANK_META[effectiveRank];
+      const rankProfile = SLOPE_RANK_PROFILES[effectiveRank];
+      this.botRankText = createCrispText(
+        this,
+        GAME_WIDTH / 2,
+        this.isChampionshipCup() ? 86 : 68,
+        `${rankMeta.badge} ${rankProfile.labelRu}`,
+        { fontSize: '12px', color: rankMeta.colorHex }
       )
         .setOrigin(0.5, 0)
         .setScrollFactor(0)

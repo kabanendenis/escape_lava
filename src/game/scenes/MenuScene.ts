@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { BOT_RANK_LEVEL, BOT_RANK_META } from '../ai';
 import {
   DIFFICULTIES,
   GAME_HEIGHT,
@@ -413,7 +414,7 @@ export class MenuScene extends Phaser.Scene {
       220,
       118,
       t('server', '🌐 СЕРВЕР'),
-      '⚔ Арена: 75–150 🪙 • Джекпот 1 vs 4 до 900 🪙\n🏁 Гонка: 45–100 🪙',
+      '⚔ Арена 75–150 🪙 • 1v4: 900 🪙\n🏁 Гонка 45–100 🪙\n🤖 ИИ: 5 уровней — Нубы→Легенды',
       openServerLobby
     );
     this.summaryCard(
@@ -459,6 +460,7 @@ export class MenuScene extends Phaser.Scene {
       allyCount: 1,
       enemyCount: 4,
       opponentRank: 'PROS',
+      aiLevel: BOT_RANK_LEVEL.PROS,
       round: 1,
       totalRounds: 1,
     };
@@ -468,9 +470,21 @@ export class MenuScene extends Phaser.Scene {
       allyCount: 1,
       enemyCount: 3,
       opponentRank: 'NOOBS',
+      aiLevel: BOT_RANK_LEVEL.NOOBS,
       championshipFormat: 'CUP',
       round: 1,
       totalRounds: 3,
+    };
+    const legendsConfig: MatchConfig = {
+      matchKind: 'CHAMPIONSHIP',
+      gameType: 'ARENA',
+      allyCount: 1,
+      enemyCount: 1,
+      opponentRank: 'LEGENDS',
+      aiLevel: BOT_RANK_LEVEL.LEGENDS,
+      championshipFormat: 'CUSTOM',
+      round: 1,
+      totalRounds: 1,
     };
     this.content?.add(
       createCrispButton(this, {
@@ -503,6 +517,26 @@ export class MenuScene extends Phaser.Scene {
             difficulty: this.difficulty,
             matchType: 'RACE',
             matchConfig: championshipRaceConfig,
+          }),
+      })
+    );
+    this.content?.add(
+      createCrispButton(this, {
+        x: 315,
+        y: 382,
+        width: 490,
+        height: 36,
+        label: `🔥 БОЙ С ЛЕГЕНДАМИ • ИИ УР.${BOT_RANK_LEVEL.LEGENDS}`,
+        fontSize: 13,
+        fillColor: 0x450a0a,
+        hoverFillColor: 0x7f1d1d,
+        borderColor: BOT_RANK_META.LEGENDS.colorNum,
+        onClick: () =>
+          this.scene.start(SCENES.LOBBY, {
+            preset: 'CHAMPIONSHIP',
+            difficulty: this.difficulty,
+            matchType: 'PVP',
+            matchConfig: legendsConfig,
           }),
       })
     );

@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { BOT_RANK_LEVEL, BOT_RANK_META } from '../ai';
 import { DIFFICULTIES, GAME_WIDTH, SCENES } from '../config';
 import {
   BotRank,
@@ -22,9 +23,11 @@ interface LobbySceneData {
 
 const ALLY_BOT_NAMES = ['Steve_99', 'LavaKing', 'CreeperPro'];
 const ENEMY_BOT_NAMES: Record<BotRank, string[]> = {
-  NOOBS: ['NoobSlayer', 'BabbleBot', 'CoolDude99'],
-  PROS: ['Steve_99', 'CreeperPro', 'LavaKing'],
-  CHAMPIONS: ['👑 LavaKing', '👑 CreeperPro', '👑 SteveX'],
+  NOOBS: ['NoobSlayer', 'BabbleBot', 'CoolDude99', 'TinyTimmy'],
+  FIGHTERS: ['🥊 BrawlerBee', '🥊 PunchyPete', '🥊 KidCombo', '🥊 RockyRoad'],
+  PROS: ['Steve_99', 'CreeperPro', 'LavaKing', 'ShadowFox'],
+  CHAMPIONS: ['👑 LavaKing', '👑 CreeperPro', '👑 SteveX', '👑 GoldCrusher'],
+  LEGENDS: ['🔥 LavaLegend', '🔥 PhoenixFury', '🔥 DoomBringer', '🔥 AshTitan'],
 };
 
 export class LobbyScene extends Phaser.Scene {
@@ -107,9 +110,23 @@ export class LobbyScene extends Phaser.Scene {
   }
 
   private rankLabel(rank: BotRank): string {
-    if (rank === 'NOOBS') return t('rankNoobs', 'НУБЫ');
-    if (rank === 'PROS') return t('rankPros', 'ПРО');
-    return t('rankChampions', 'ЧЕМПИОНЫ');
+    const meta = BOT_RANK_META[rank];
+    const name = getMenuLanguage() === 'en' ? meta.nameEn : meta.nameRu;
+    return `${meta.badge} ${meta.level}: ${name}`;
+  }
+
+  private aiTipText(): string {
+    if (this.isChampionshipCup) {
+      return 'Кубок: Р1 Нубы → Р2 Про → Р3 Чемпионы (нажми уровень для Своего матча)';
+    }
+    const tips: Record<BotRank, string> = {
+      NOOBS: t('aiTipNoobs', 'Ур.1: медленная реакция, простые атаки'),
+      FIGHTERS: t('aiTipFighters', 'Ур.2: лестницы, уход от лавы, уверенный бой'),
+      PROS: t('aiTipPros', 'Ур.3: ловит бонусы, прыжки сверху, ждёт i-frames'),
+      CHAMPIONS: t('aiTipChampions', 'Ур.4: кайт, перепрыг за спину, сброс в лаву!'),
+      LEGENDS: t('aiTipLegends', 'Ур.5 БОСС-ИИ: командный фокус, фланги, роли!'),
+    };
+    return tips[this.opponentRank];
   }
 
   private kindLabel(): string {
@@ -174,12 +191,12 @@ export class LobbyScene extends Phaser.Scene {
     if (this.isChampionshipCup)
       this.text(54, 247, 'Раунд 1: Нубы → Раунд 2: Про → Раунд 3: Чемпионы', 11, '#fbbf24');
 
-    this.text(54, 270, t('allyTeam', 'Команда игрока (Союзники)'), 14, '#94a3b8', 'Russo One');
-    this.renderCountRow(296, this.allyCount, (count) => this.setAllyCount(count));
+    this.text(54, 264, t('allyTeam', 'Команда игрока (Союзники)'), 14, '#94a3b8', 'Russo One');
+    this.renderCountRow(294, this.allyCount, (count) => this.setAllyCount(count));
 
     this.choice(
       184,
-      340,
+      330,
       260,
       '👥 2 ИГРОКА (1 ПК)',
       this.isTwoPlayer,
@@ -189,32 +206,39 @@ export class LobbyScene extends Phaser.Scene {
     );
     this.text(
       324,
-      333,
+      323,
       this.isTwoPlayer ? 'P1: WASD + F/E • P2: Стрелки + Shift' : 'Соло: P1 + боты-союзники',
       10,
       this.isTwoPlayer ? '#7dd3fc' : '#64748b'
     );
 
-    this.text(54, 368, t('enemyTeam', 'Команда соперников (Враги)'), 14, '#94a3b8', 'Russo One');
-    this.renderCountRow(398, this.enemyCount, (count) => this.setEnemyCount(count));
+    this.text(54, 350, t('enemyTeam', 'Команда соперников (Враги)'), 14, '#94a3b8', 'Russo One');
+    this.renderCountRow(380, this.enemyCount, (count) => this.setEnemyCount(count));
 
-    this.text(54, 422, t('opponentRank', 'Ранг соперников'), 14, '#94a3b8', 'Russo One');
-    const ranks: BotRank[] = ['NOOBS', 'PROS', 'CHAMPIONS'];
+    this.text(54, 401, t('aiLevel', 'Уровень ИИ соперников'), 14, '#94a3b8', 'Russo One');
+    const ranks: BotRank[] = ['NOOBS', 'FIGHTERS', 'PROS', 'CHAMPIONS', 'LEGENDS'];
     ranks.forEach((rank, index) => {
       this.choice(
-        132 + index * 168,
-        452,
-        156,
+        101 + index * 98,
+        431,
+        94,
         this.rankLabel(rank),
         rank === this.opponentRank,
         () => this.setOpponentRank(rank),
-        11,
+        10,
         30,
         this.isChampionshipCup
       );
     });
+    this.text(
+      54,
+      451,
+      this.aiTipText(),
+      11,
+      this.isChampionshipCup ? '#fbbf24' : BOT_RANK_META[this.opponentRank].colorHex
+    );
 
-    this.text(54, 476, 'Сложность', 14, '#94a3b8', 'Russo One');
+    this.text(54, 468, 'Сложность', 14, '#94a3b8', 'Russo One');
     const difficulties: Array<[DifficultyLevel, string]> = [
       [DifficultyLevel.EASY, 'Лёгкая'],
       [DifficultyLevel.NORMAL, 'Обычная'],
@@ -224,7 +248,7 @@ export class LobbyScene extends Phaser.Scene {
     difficulties.forEach(([difficulty, label], index) => {
       this.choice(
         112 + index * 126,
-        506,
+        498,
         116,
         label,
         this.difficulty === difficulty,
@@ -236,7 +260,7 @@ export class LobbyScene extends Phaser.Scene {
 
     this.text(
       54,
-      532,
+      526,
       `${this.matchKind === 'CHAMPIONSHIP' ? '🏆' : '🌐'} ${this.kindLabel()} • ${this.gameType === 'ARENA' ? '⚔ АРЕНА' : '🏁 ГОНКА'} • ${this.allyCount} vs ${this.enemyCount} • ${this.rankLabel(this.effectiveRank())}`,
       12,
       '#94a3b8',
@@ -315,18 +339,24 @@ export class LobbyScene extends Phaser.Scene {
   }
 
   private rewardText(): string {
+    const isLegends = this.effectiveRank() === 'LEGENDS';
     if (this.matchKind === 'CHAMPIONSHIP') {
-      return this.gameType === 'ARENA'
-        ? '100–3000 🪙 + 🏆 Мифический топор\n(Отбрасывание I–III)'
+      if (this.gameType === 'ARENA') {
+        return isLegends
+          ? '1200–3000 🪙 + 🏆 Мифический топор\n(Отбрасывание I–III) • 🔥 Легенды'
+          : '100–3000 🪙 + 🏆 Мифический топор\n(Отбрасывание I–III)';
+      }
+      return isLegends
+        ? '740–1000 🪙 + 🏆 Мифический топор • 🔥 Легенды'
         : '200–1000 🪙 + 🏆 Мифический топор';
     }
     if (this.gameType === 'ARENA') {
-      const lines = ['75–150 🪙'];
+      const lines = [isLegends ? '75–150 🪙 • 🔥 Легенды' : '75–150 🪙'];
       if (this.allyCount === 1 && this.enemyCount === 4)
         lines.push('🔥 Джекпот 1 vs 4: до 900 🪙!');
       return lines.join('\n');
     }
-    return '45–100 🪙';
+    return isLegends ? '45–100 🪙 • 🔥 Легенды' : '45–100 🪙';
   }
 
   private setMatchKind(matchKind: MatchKind): void {
@@ -377,12 +407,14 @@ export class LobbyScene extends Phaser.Scene {
   }
 
   private launchMatch(): void {
+    const rank = this.effectiveRank();
     const matchConfig: MatchConfig = {
       matchKind: this.matchKind,
       gameType: this.gameType,
       allyCount: this.allyCount,
       enemyCount: this.enemyCount,
-      opponentRank: this.effectiveRank(),
+      opponentRank: rank,
+      aiLevel: BOT_RANK_LEVEL[rank],
       ...(this.matchKind === 'CHAMPIONSHIP'
         ? { championshipFormat: this.championshipFormat }
         : {}),

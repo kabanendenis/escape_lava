@@ -9,7 +9,21 @@ import {
   rollChampionshipTrophyDrop,
   rollVictoryAxeDrop,
   getWeaponById,
+  isAxeWeapon,
 } from '../config';
+import {
+  BOT_PERSONALITY_META,
+  BOT_RANK_LEVEL,
+  BOT_RANK_META,
+  createBotMemory,
+  decideArenaBotMove,
+  type ArenaFighterSnapshot,
+  type ArenaLadderSnapshot,
+  type ArenaPickupSnapshot,
+  type ArenaPlatformSnapshot,
+  type ArenaWorldSnapshot,
+  type BotMemory,
+} from '../ai';
 import { Player } from '../entities/Player';
 import { Lava } from '../entities/Lava';
 import { soundEngine } from '../managers';
@@ -18,6 +32,7 @@ import {
   AchievementId,
   ArenaRobotCount,
   ArmorTier,
+  BotPersonality,
   BotRank,
   DifficultyLevel,
   GameData,
@@ -46,6 +61,16 @@ import {
 /** Milliseconds of match time before the lava sudden-death phase starts. */
 const SUDDEN_DEATH_DELAY_MS = 35000;
 
+/** Sudden-death crumble schedule: [ms after sudden death starts, platform tier]. */
+const SUDDEN_DEATH_CRUMBLE_SCHEDULE: Array<[number, number]> = [
+  [2000, 3],
+  [7000, 2],
+  [12000, 1],
+];
+
+/** Bot personalities rotated across bots so every team fights differently. */
+const BOT_PERSONALITIES: BotPersonality[] = ['ASSASSIN', 'BRUISER', 'TRICKSTER'];
+
 interface ArenaSceneData {
   difficulty?: DifficultyLevel;
   isTwoPlayer?: boolean;
@@ -57,12 +82,16 @@ interface ArenaSceneData {
 type Team = 'ALLY' | 'ENEMY';
 
 interface Fighter {
+  /** Stable snapshot id (BotTactics memory.targetId refers to this). */
+  id: string;
   player: Player;
   team: Team;
   isHuman: boolean;
   name: string;
   badge: Phaser.GameObjects.Text;
   rank?: BotRank;
+  /** Utility-AI memory — every bot fighter owns one; humans leave it unset. */
+  memory?: BotMemory;
 }
 
 type InputState = {
@@ -75,16 +104,20 @@ type InputState = {
 };
 
 const RANK_LABEL_RU: Record<BotRank, string> = {
-  NOOBS: 'НУБЫ',
-  PROS: 'ПРО',
-  CHAMPIONS: 'ЧЕМПИОНЫ',
+  NOOBS: BOT_RANK_META.NOOBS.nameRu.toUpperCase(),
+  FIGHTERS: BOT_RANK_META.FIGHTERS.nameRu.toUpperCase(),
+  PROS: BOT_RANK_META.PROS.nameRu.toUpperCase(),
+  CHAMPIONS: BOT_RANK_META.CHAMPIONS.nameRu.toUpperCase(),
+  LEGENDS: BOT_RANK_META.LEGENDS.nameRu.toUpperCase(),
 };
 
 const ALLY_BOT_NAMES = ['АСТРА', 'ВЕГА', 'БОР', 'ИРИС'];
 const ENEMY_NAMES: Record<BotRank, string[]> = {
   NOOBS: ['НУБИК', 'БОРЯ', 'КЕКС', 'ПУПС'],
+  FIGHTERS: ['БАРС', 'РЫСЬ', 'ВОЛК', 'ТИГР'],
   PROS: ['ГРОМ', 'ТИТАН', 'СНЕЙК', 'ФРОСТ'],
   CHAMPIONS: ['КОРОЛЬ', 'ТИАМАТ', 'ЛЕГЕНДА', 'БОГ ВОЙНЫ'],
+  LEGENDS: ['ЗЕВС', 'ОДИН', 'АИД', 'ТИФОН'],
 };
 
 export class ArenaScene extends Phaser.Scene {
@@ -106,10 +139,9 @@ export class ArenaScene extends Phaser.Scene {
   private p1!: Player;
   private p2: Player | null = null;
   private teamFighters: Fighter[] = [];
-  private botState = new Map<
-    Player,
-    { wanderX: number; wanderTimer: number; attackHeld: boolean }
-  >();
+  /** Completion clock of each fighter's last landed swing (snapshot `isAttacking`). */
+  private lastSwingAt = new Map<Player, number>();
+  private botPersonalityIndex = 0;
   private lava!: Lava;
   private platforms!: Phaser.Physics.Arcade.StaticGroup;
   private ladders!: Phaser.Physics.Arcade.StaticGroup;
@@ -220,7 +252,8 @@ export class ArenaScene extends Phaser.Scene {
     this.pickupTimer = 9000;
     this.pressed.clear();
     this.attackHeld = { p1: false, p2: false };
-    this.botState.clear();
+    this.lastSwingAt.clear();
+    this.botPersonalityIndex = 0;
     this.arenaPlats = [];
     this.suddenDeathMs = null;
   }
@@ -231,6 +264,14 @@ export class ArenaScene extends Phaser.Scene {
 
   private fighterOf(player: Player): Fighter | undefined {
     return this.teamFighters.find((fighter) => fighter.player === player);
+  }
+
+  /** Fresh Utility-AI memory, personalities rotating bot-to-bot. */
+  private nextBotMemory(): BotMemory {
+    const personality =
+      BOT_PERSONALITIES[this.botPersonalityIndex % BOT_PERSONALITIES.length];
+    this.botPersonalityIndex += 1;
+    return createBotMemory(personality);
   }
 
   private livingFighters(team: Team): Fighter[] {
@@ -307,7 +348,8 @@ export class ArenaScene extends Phaser.Scene {
       name: string,
       badgeLabel: string,
       badgeColor: string,
-      rank?: BotRank
+      rank?: BotRank,
+      memory?: BotMemory
     ): Fighter => {
       const badge = createCrispText(this, player.x, player.y - 40, badgeLabel, {
         fontFamily: 'Russo One, Arial',
@@ -316,7 +358,16 @@ export class ArenaScene extends Phaser.Scene {
       })
         .setOrigin(0.5)
         .setDepth(500);
-      const fighter: Fighter = { player, team, isHuman, name, badge, rank };
+      const fighter: Fighter = {
+        id: `${team}-${this.teamFighters.length}`,
+        player,
+        team,
+        isHuman,
+        name,
+        badge,
+        rank,
+        memory,
+      };
       this.teamFighters.push(fighter);
       return fighter;
     };
@@ -368,34 +419,37 @@ export class ArenaScene extends Phaser.Scene {
       );
     }
 
-    // --- Ally bots (balanced PROS gear) ---
+    // --- Ally bots (PROS gear/AI; CHAMPIONS when facing LEGENDS) ---
     const humansOnAlly = 1 + (p2Team === 'ALLY' ? 1 : 0);
     const allyBotCount = Math.max(0, allyCount - humansOnAlly);
+    const allyRank: BotRank = this.effectiveRank === 'LEGENDS' ? 'CHAMPIONS' : 'PROS';
     const allySkinCycle: SkinId[] = ['ninja', 'astro_cat', 'phoenix', 'skeleton'];
     for (let i = 0; i < allyBotCount; i++) {
       const [bx, by] = nextAllyPosition();
+      const gear = this.gearForRank(allyRank, i);
       const bot = new Player(
         this,
         bx,
         by,
-        4,
+        gear.hearts,
         pickSkin(allySkinCycle, i),
         this.effects,
-        i % 2 === 0 ? 'iron' : 'mithril',
-        i % 2 === 0 ? 'mithril' : 'iron',
-        0
+        gear.armor,
+        gear.weapon,
+        gear.plates
       );
+      const memory = this.nextBotMemory();
       const name = ALLY_BOT_NAMES[i % ALLY_BOT_NAMES.length];
       registerFighter(
         bot,
         'ALLY',
         false,
         name,
-        `★ ${name}`,
+        `★${BOT_RANK_META[allyRank].badge}${BOT_PERSONALITY_META[memory.personality].badge} ${name}`,
         i % 2 === 0 ? '#4ade80' : '#22d3ee',
-        'PROS'
+        allyRank,
+        memory
       );
-      this.botState.set(bot, { wanderX: 0, wanderTimer: 0, attackHeld: false });
     }
 
     // --- Enemy bots (gear by effective rank) ---
@@ -403,7 +457,7 @@ export class ArenaScene extends Phaser.Scene {
     const enemySkinCycle: SkinId[] = ['skeleton', 'magma', 'ninja', 'phoenix'];
     for (let i = 0; i < enemyBotCount; i++) {
       const [ex, ey] = nextEnemyPosition();
-      const gear = this.enemyGear(i);
+      const gear = this.gearForRank(this.effectiveRank, i);
       const bot = new Player(
         this,
         ex,
@@ -415,17 +469,19 @@ export class ArenaScene extends Phaser.Scene {
         gear.weapon,
         gear.plates
       );
+      const memory = this.nextBotMemory();
       const name = ENEMY_NAMES[this.effectiveRank][i % 4];
-      const badgeLabel =
-        this.effectiveRank === 'CHAMPIONS' ? `👑 ${name}` : name;
-      const badgeColor =
-        this.effectiveRank === 'CHAMPIONS'
-          ? '#facc15'
-          : this.effectiveRank === 'PROS'
-            ? '#f87171'
-            : '#fdba74';
-      registerFighter(bot, 'ENEMY', false, name, badgeLabel, badgeColor, this.effectiveRank);
-      this.botState.set(bot, { wanderX: 0, wanderTimer: 0, attackHeld: false });
+      const badgeLabel = `${BOT_RANK_META[this.effectiveRank].badge}${BOT_PERSONALITY_META[memory.personality].badge} ${name}`;
+      registerFighter(
+        bot,
+        'ENEMY',
+        false,
+        name,
+        badgeLabel,
+        BOT_RANK_META[this.effectiveRank].colorHex,
+        this.effectiveRank,
+        memory
+      );
     }
 
     this.lava = new Lava(
@@ -441,20 +497,30 @@ export class ArenaScene extends Phaser.Scene {
     soundEngine.startMusic();
   }
 
-  /** Gear table for enemy bots by effective rank. */
-  private enemyGear(index: number): {
+  /** Gear table per bot rank (enemy bots, and PROS/CHAMPIONS ally bots). */
+  private gearForRank(
+    rank: BotRank,
+    index: number
+  ): {
     armor: ArmorTier;
     weapon: WeaponTier;
     plates: number;
     hearts: number;
   } {
-    switch (this.effectiveRank) {
+    switch (rank) {
       case 'NOOBS':
         return {
           armor: index % 2 === 0 ? 'paper' : 'copper',
           weapon: 'copper',
           plates: 0,
           hearts: 2 + (index % 2),
+        };
+      case 'FIGHTERS':
+        return {
+          armor: index % 2 === 0 ? 'copper' : 'iron',
+          weapon: 'iron',
+          plates: index % 2,
+          hearts: 3,
         };
       case 'CHAMPIONS':
         return {
@@ -463,11 +529,18 @@ export class ArenaScene extends Phaser.Scene {
           plates: 2,
           hearts: 5,
         };
+      case 'LEGENDS':
+        return {
+          armor: 'obsidian',
+          weapon: 'axe_obsidian',
+          plates: 3,
+          hearts: 6,
+        };
       case 'PROS':
       default:
         return {
           armor: index % 2 === 0 ? 'iron' : 'mithril',
-          weapon: index % 2 === 0 ? 'mithril' : 'iron',
+          weapon: 'mithril',
           plates: 1,
           hearts: 4,
         };
@@ -482,12 +555,14 @@ export class ArenaScene extends Phaser.Scene {
       this.spawnArenaPickup();
       this.pickupTimer = 9000;
     }
+    // One Utility-AI world snapshot per tick, shared by every bot decision.
+    const worldSnapshot = this.buildWorldSnapshot();
     for (const fighter of this.teamFighters) {
       if (fighter.player.isDead()) continue;
       if (fighter.isHuman) {
         this.controlHuman(fighter.player === this.p1 ? 'p1' : 'p2', fighter.player);
       } else {
-        this.controlBot(fighter.player, delta);
+        this.controlBot(fighter, worldSnapshot);
       }
     }
     this.fighters.forEach((player) => {
@@ -538,13 +613,8 @@ export class ArenaScene extends Phaser.Scene {
     this.suddenDeathMs += delta;
     const seconds = this.suddenDeathMs / 1000;
     this.lava.setSpeed(12 + seconds * 1.7);
-    const schedule: Array<[number, number]> = [
-      [2, 3],
-      [7, 2],
-      [12, 1],
-    ];
-    for (const [atSecond, tier] of schedule) {
-      if (seconds < atSecond) continue;
+    for (const [atMs, tier] of SUDDEN_DEATH_CRUMBLE_SCHEDULE) {
+      if (this.suddenDeathMs < atMs) continue;
       for (const plat of this.arenaPlats) {
         if (plat.tier !== tier || plat.crumbled) continue;
         plat.crumbled = true;
@@ -702,115 +772,195 @@ export class ArenaScene extends Phaser.Scene {
     this.attackHeld[which] = input.attack;
   }
 
-  private platformUnder(player: Player): Phaser.Physics.Arcade.Sprite | null {
-    const body = player.body as Phaser.Physics.Arcade.Body;
-    if (!(body.blocked.down || body.touching.down)) return null;
-    for (const child of this.platforms.getChildren()) {
-      const plat = child as Phaser.Physics.Arcade.Sprite;
-      const pb = plat.body as Phaser.Physics.Arcade.StaticBody;
-      if (!pb.enable) continue;
-      if (Math.abs(body.bottom - pb.top) < 10 && body.x + body.width / 2 > pb.left - 4 && body.x + body.width / 2 < pb.right + 4)
-        return plat;
-    }
-    return null;
-  }
-
-  /** Nearest ladder sprite close enough for the bot to grab and descend. */
-  private ladderNear(player: Player): Phaser.Physics.Arcade.Sprite | null {
-    for (const child of this.ladders.getChildren()) {
-      const ladder = child as Phaser.Physics.Arcade.Sprite;
-      if (Math.abs(player.x - ladder.x) < 26 && Math.abs(player.y - ladder.y) < 44)
-        return ladder;
-    }
-    return null;
-  }
-
-  private controlBot(player: Player, delta: number): void {
-    if (player.isDead() || this.finished) return;
-    const self = this.fighterOf(player);
-    if (!self) return;
-    // Target the nearest living fighter on the opposite team — bots keep
-    // fighting each other even after P1 is eliminated.
-    const foes = this.livingFighters(ArenaScene.otherTeam(self.team));
-    if (!foes.length) return;
-    let target = foes[0];
-    let bestDist = Number.POSITIVE_INFINITY;
-    for (const foe of foes) {
-      const dx = foe.player.x - player.x;
-      const dy = foe.player.y - player.y;
-      const dist = dx * dx + dy * dy;
-      if (dist < bestDist) {
-        bestDist = dist;
-        target = foe;
-      }
-    }
-    const rank: BotRank = self.rank ?? 'PROS';
-
-    let state = this.botState.get(player);
-    if (!state) {
-      state = { wanderX: 0, wanderTimer: 0, attackHeld: false };
-      this.botState.set(player, state);
-    }
-    const dy = target.player.y - player.y;
-    state.wanderTimer -= delta;
-    if (state.wanderTimer <= 0) {
-      // NOOBS react slowly, CHAMPIONS stay glued to their target.
-      state.wanderTimer =
-        rank === 'NOOBS'
-          ? Phaser.Math.Between(650, 1200)
-          : rank === 'CHAMPIONS'
-            ? Phaser.Math.Between(250, 600)
-            : Phaser.Math.Between(380, 850);
-      const spread = rank === 'NOOBS' ? 44 : rank === 'CHAMPIONS' ? 20 : 32;
-      // When the target is below, wander much wider so the bot walks off
-      // ledges and drops down instead of camping on the top platform.
-      state.wanderX = Phaser.Math.Between(-spread, spread) * (dy > 30 ? 3 : 1);
-    }
-    const dx = target.player.x + state.wanderX - player.x;
-    const realDx = target.player.x - player.x;
-    const jumpDy = rank === 'CHAMPIONS' ? -24 : rank === 'NOOBS' ? -52 : -38;
-    const input: InputState = {
-      left: dx < -8,
-      right: dx > 8,
-      jump: dy < jumpDy || (Math.abs(realDx) < 42 && dy < -10),
-      up: dy < -20,
-      down: false,
-      attack:
-        Math.abs(realDx) < (rank === 'CHAMPIONS' ? 92 : 82) && Math.abs(dy) < 56,
+  /** One fighter as a BotTactics snapshot (centre x/y, live body + gear state). */
+  private buildFighterSnapshot(fighter: Fighter): ArenaFighterSnapshot {
+    const player = fighter.player;
+    // Body may be gone on a destroyed sprite — snapshot zeros instead of
+    // throwing, and never report a destroyed fighter as alive.
+    const body = player.body as Phaser.Physics.Arcade.Body | null;
+    const weaponTier = player.getWeaponTier();
+    const weapon = getWeaponById(weaponTier);
+    const lastSwingAt = this.lastSwingAt.get(player);
+    return {
+      id: fighter.id,
+      team: fighter.team,
+      x: player.x,
+      y: player.y,
+      vx: body?.velocity.x ?? 0,
+      vy: body?.velocity.y ?? 0,
+      facing: (player.flipX ? -1 : 1) as 1 | -1,
+      hp: player.getHealth(),
+      maxHp: player.getMaxHealth(),
+      armor: player.getArmor(),
+      alive: player.active && !player.isDead(),
+      isHuman: fighter.isHuman,
+      onGround: body ? body.blocked.down || body.touching.down : false,
+      // Player.startClimbing() is the only gravity-off state (see Player.ts).
+      onLadder: body ? !body.allowGravity : false,
+      canTakeDamage: player.canTakeDamage(),
+      attackCooldownRemainingMs: Math.round(
+        player.getAttackCooldownRatio() * weapon.cooldownMs
+      ),
+      weaponRange: weapon.range,
+      knockback: weapon.knockback ?? (isAxeWeapon(weaponTier) ? 24 : 12),
+      // Player's swing animation lasts 190ms (see Player.tryAttack).
+      isAttacking: lastSwingAt !== undefined && this.time.now - lastSwingAt < 190,
     };
-    if (dy > 30) {
-      const ladder = this.ladderNear(player);
-      if (ladder) {
-        // Target below and a ladder is at hand: steer onto it and descend.
-        input.down = true;
-        input.jump = false;
-        input.up = false;
-        input.left = player.x > ladder.x + 6;
-        input.right = player.x < ladder.x - 6;
+  }
+
+  /** True when a tiered platform is inside its final 1.5s before crumbling. */
+  private isArenaPlatCrumbling(
+    plat: { tier: number; crumbled: boolean },
+    bodyEnable: boolean
+  ): boolean {
+    if (plat.crumbled || !bodyEnable || this.suddenDeathMs === null) return false;
+    const crumblesAtMs = SUDDEN_DEATH_CRUMBLE_SCHEDULE.find(
+      ([, tier]) => tier === plat.tier
+    )?.[0];
+    return (
+      crumblesAtMs !== undefined &&
+      this.suddenDeathMs >= crumblesAtMs - 1500 &&
+      this.suddenDeathMs < crumblesAtMs
+    );
+  }
+
+  private buildPlatformSnapshots(): ArenaPlatformSnapshot[] {
+    // Skip destroyed/bodiless sprites (crumbled platforms are disabled via
+    // disableBody, collected pickups destroyed) so BotTactics never reads
+    // null bodies or stale geometry.
+    return this.platforms
+      .getChildren()
+      .filter((child) => {
+        const sprite = child as Phaser.Physics.Arcade.Sprite;
+        return sprite.active && !!sprite.body;
+      })
+      .map((child) => {
+        const sprite = child as Phaser.Physics.Arcade.Sprite;
+        const body = sprite.body as Phaser.Physics.Arcade.StaticBody;
+        const plat = this.arenaPlats.find((entry) => entry.sprite === sprite);
+        return {
+          x: (body.left + body.right) / 2,
+          y: body.top,
+          width: body.width,
+          tier: plat?.tier ?? -1,
+          intact: body.enable && !(plat?.crumbled ?? false),
+          crumbling: plat ? this.isArenaPlatCrumbling(plat, body.enable) : false,
+        };
+      });
+  }
+
+  private buildLadderSnapshots(): ArenaLadderSnapshot[] {
+    // Ladder sprites stack in columns; report one snapshot per column.
+    const byX = new Map<number, { topY: number; bottomY: number }>();
+    for (const child of this.ladders.getChildren()) {
+      const sprite = child as Phaser.Physics.Arcade.Sprite;
+      if (!sprite.active || !sprite.body) continue;
+      const body = sprite.body as Phaser.Physics.Arcade.StaticBody;
+      const range = byX.get(sprite.x);
+      if (range) {
+        range.topY = Math.min(range.topY, body.top);
+        range.bottomY = Math.max(range.bottomY, body.bottom);
       } else {
-        // Walk off the nearest edge of the platform underfoot so the bot
-        // drops down to fight instead of camping.
-        const under = this.platformUnder(player);
-        if (under) {
-          const ub = under.body as Phaser.Physics.Arcade.StaticBody;
-          const distLeft = player.x - ub.left;
-          const distRight = ub.right - player.x;
-          input.left = distLeft <= distRight;
-          input.right = distRight < distLeft;
-          input.jump = false;
-          input.up = false;
-        }
+        byX.set(sprite.x, { topY: body.top, bottomY: body.bottom });
       }
     }
+    return [...byX.entries()]
+      .sort((a, b) => a[0] - b[0])
+      .map(([x, range]) => ({ x, topY: range.topY, bottomY: range.bottomY }));
+  }
+
+  private buildPickupSnapshots(): ArenaPickupSnapshot[] {
+    // Collected pickups destroy() themselves in the overlap callback —
+    // never feed a destroyed sprite to the Utility AI as a live target.
+    return this.pickups
+      .getChildren()
+      .filter((child) => (child as Phaser.Physics.Arcade.Sprite).active)
+      .map((child) => {
+        const sprite = child as Phaser.Physics.Arcade.Sprite;
+        return {
+          x: sprite.x,
+          y: sprite.y,
+          kind: (sprite.getData('kind') as string | undefined) ?? 'power',
+        };
+      });
+  }
+
+  /** Whole-arena Utility-AI snapshot for one update tick. */
+  private buildWorldSnapshot(): ArenaWorldSnapshot {
+    return {
+      nowMs: this.time.now,
+      width: GAME_WIDTH,
+      height: GAME_HEIGHT,
+      lavaY: this.lava.getY(),
+      suddenDeath: this.lava.isStarted(),
+      fighters: this.teamFighters.map((fighter) => this.buildFighterSnapshot(fighter)),
+      platforms: this.buildPlatformSnapshots(),
+      ladders: this.buildLadderSnapshots(),
+      pickups: this.buildPickupSnapshots(),
+    };
+  }
+
+  /** Crisp telegraph icon that pops ~28px above a bot and fades in ~650ms. */
+  private spawnBotCallout(player: Player, callout: string): void {
+    const startY = player.y - 56;
+    const label = createCrispText(this, player.x, startY, callout, {
+      fontSize: '20px',
+      color: '#ffffff',
+    })
+      .setOrigin(0.5)
+      .setDepth(700);
+    this.tweens.add({
+      targets: label,
+      y: startY - 28,
+      alpha: 0,
+      duration: 650,
+      ease: 'Quad.easeOut',
+      onComplete: () => label.destroy(),
+    });
+  }
+
+  private controlBot(fighter: Fighter, worldSnapshot: ArenaWorldSnapshot): void {
+    const player = fighter.player;
+    if (player.isDead() || this.finished) return;
+    if (!fighter.memory) fighter.memory = createBotMemory();
+    const memory = fighter.memory;
+    const selfSnapshot = worldSnapshot.fighters.find((f) => f.id === fighter.id);
+    if (!selfSnapshot) return;
+    const rank: BotRank = fighter.rank ?? 'PROS';
+    const decision = decideArenaBotMove(selfSnapshot, worldSnapshot, rank, memory);
+    const input: InputState = {
+      left: decision.left,
+      right: decision.right,
+      jump: decision.jump,
+      up: decision.up,
+      down: decision.down,
+      attack: decision.attack,
+    };
     player.handleInput(input);
-    if (input.attack) {
-      // NOOBS only swing on the rising edge; the others may hold attacks
-      // (weapon cooldowns still gate the actual swings in tryAttack).
-      const edgeTriggered = rank === 'NOOBS';
-      if (!edgeTriggered || !state.attackHeld)
-        this.swing(player, foes.map((foe) => foe.player));
+    if (decision.attack) {
+      // The decision may turn the bot this very frame, but flipX only updates
+      // in Player.update() (after this) — face the target/decision direction
+      // now so tryAttack's slash spawns the intended way.
+      const targetSnapshot = memory.targetId
+        ? worldSnapshot.fighters.find((f) => f.id === memory.targetId)
+        : undefined;
+      let desiredFacing: 1 | -1 | 0 = 0;
+      if (targetSnapshot && Math.abs(targetSnapshot.x - player.x) > 4) {
+        desiredFacing = targetSnapshot.x > player.x ? 1 : -1;
+      } else if (decision.right && !decision.left) {
+        desiredFacing = 1;
+      } else if (decision.left && !decision.right) {
+        desiredFacing = -1;
+      }
+      if (desiredFacing > 0) player.setFlipX(false);
+      else if (desiredFacing < 0) player.setFlipX(true);
+      const foes = this.livingFighters(ArenaScene.otherTeam(fighter.team));
+      this.swing(
+        player,
+        foes.map((foe) => foe.player)
+      );
     }
-    state.attackHeld = input.attack;
+    if (decision.callout) this.spawnBotCallout(player, decision.callout);
   }
 
   private floorBlocksAttack(attacker: Player, target: Player): boolean {
@@ -834,6 +984,7 @@ export class ArenaScene extends Phaser.Scene {
     if (!self) return;
     const slash = attacker.tryAttack();
     if (!slash) return;
+    this.lastSwingAt.set(attacker, this.time.now);
     for (const target of targets) {
       if (this.finished) break;
       if (target.isDead()) continue;
@@ -1011,19 +1162,27 @@ export class ArenaScene extends Phaser.Scene {
           canAdvanceRound = true;
           headlineRu = `🏆 РАУНД ${round}/${total} ПРОЙДЕН!`;
         } else {
-          // Championship chest: modest for soft matchups, huge for strong
-          // ones (Champions / outnumbered allies / Cup Final), capped 3000.
+          // Championship chest (100–3000): modest for soft matchups, huge
+          // for strong ones (Champions / outnumbered allies / Cup Final),
+          // and LEGENDS (Custom) scales into the 1200–3000 upper bracket.
+          const vsLegends = this.effectiveRank === 'LEGENDS';
           const strongMatchup =
             isCupFinal ||
+            vsLegends ||
             this.effectiveRank === 'CHAMPIONS' ||
             (allyCount === 1 && enemyCount >= 2) ||
             enemyCount > allyCount;
-          coins = strongMatchup
-            ? Phaser.Math.Between(800, 3000)
-            : Phaser.Math.Between(100, 600);
+          coins = vsLegends
+            ? Phaser.Math.Between(1200, 3000)
+            : strongMatchup
+              ? Phaser.Math.Between(800, 3000)
+              : Phaser.Math.Between(100, 600);
           coins = Math.min(3000, coins);
           headlineRu = isCupFinal ? '🏆 ЧЕМПИОН ЧЕМПИОНАТА!' : '🏆 СУНДУК ЧЕМПИОНАТА!';
-          const trophy = rollChampionshipTrophyDrop(getUnlockedWeapons(), isCupFinal);
+          const trophy = rollChampionshipTrophyDrop(
+            getUnlockedWeapons(),
+            isCupFinal || vsLegends
+          );
           if (trophy) {
             unlockWeapon(trophy.id);
             droppedAxe = trophy.id;
@@ -1035,13 +1194,10 @@ export class ArenaScene extends Phaser.Scene {
           }
         }
       } else {
-        // SERVER arena: 75–150 base scaled by enemy count and enemy rank.
-        const rankMult =
-          this.effectiveRank === 'CHAMPIONS'
-            ? 1.3
-            : this.effectiveRank === 'PROS'
-              ? 1.1
-              : 0.9;
+        // SERVER arena: strictly 75–150 base (clamped below) scaled by enemy
+        // rank level (NOOBS 0.9x … LEGENDS 1.5x) and enemy count; the 1v4
+        // jackpot below is the only way past 150.
+        const rankMult = 0.75 + BOT_RANK_LEVEL[this.effectiveRank] * 0.15;
         const countMult = 1 + (enemyCount - 1) * 0.15;
         const allyFactor =
           allyCount === 1 ? 1.15 : allyCount === 2 ? 1 : allyCount === 3 ? 0.95 : 0.9;
