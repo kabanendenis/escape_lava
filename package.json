@@ -15,10 +15,14 @@
     "eslint-config-prettier": "^10.1.8",
     "prettier": "^3.7.4",
     "typescript": "~5.9.3",
-    "vite": "^7.2.4"
+    "vite": "^7.2.4",
+    "vitest": "^5.1.2"
   },
   "dependencies": {
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "@fontsource/inter": "^5.3.2",
     "@types/three": "^0.187.0",
+    "lucide": "^1.91.0",
     "phaser": "^3.90.0",
     "three": "^0.187.0"
   }
