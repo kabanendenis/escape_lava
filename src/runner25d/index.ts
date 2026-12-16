@@ -1,4 +1,8 @@
-export { openSubwayRunner25D, isSubwayRunnerOpen } from './SubwayRunnerOverlay';
+export {
+  closeSubwayRunner25D,
+  isSubwayRunnerOpen,
+  openSubwayRunner25D,
+} from './SubwayRunnerOverlay';
 export { getRunnerLeaderboard, recordRunnerScore } from './leaderboard';
 export type {
   RunnerHudSnapshot,

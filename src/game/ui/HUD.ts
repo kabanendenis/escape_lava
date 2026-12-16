@@ -1,5 +1,20 @@
 import Phaser from 'phaser';
 import { GAME_WIDTH } from '../config';
+import {
+  ACCENT,
+  ACCENT_TEXT_CSS,
+  FONT_BODY,
+  FONT_DISPLAY,
+  INFO,
+  INFO_TEXT,
+  INFO_TEXT_CSS,
+  RADIUS_LG,
+  RADIUS_MD,
+  RADIUS_SM,
+  SURFACE,
+  TEXT_CSS,
+  TEXT_MUTED_CSS,
+} from './theme';
 import { createCrispText } from './uiHelpers';
 
 export interface HUDState {
@@ -65,29 +80,29 @@ export class HUD extends Phaser.GameObjects.Container {
       this.hearts.push(heart);
       this.add(heart);
     }
-    this.armorText = this.makeText(15, 40, '', 13, '#cbd5e1');
-    this.weaponText = this.makeText(15, 116, '', 12, '#fbbf24');
+    this.armorText = this.makeText(15, 40, '', 13, TEXT_MUTED_CSS);
+    this.weaponText = this.makeText(15, 116, '', 12, ACCENT_TEXT_CSS);
     this.add([this.armorText, this.weaponText]);
 
-    this.shieldText = this.makePill(104, 40, 'ЩИТ', '#67e8f9');
-    this.addGlass(8, 67, 75, 29, 14);
+    this.shieldText = this.makePill(104, 40, 'ЩИТ', INFO_TEXT_CSS);
+    this.addGlass(8, 67, 75, 29, RADIUS_MD);
     this.coinIcon = scene.add.image(18, 81, 'coin_0').setScale(0.82);
     this.coinText = this.makeText(39, 72, '0', 19, '#ffd166');
     this.add([this.coinIcon, this.coinText]);
     this.comboText = this.makePill(91, 66, '', '#facc15');
     this.magnetText = this.makePill(15, 96, '', '#f0abfc');
-    this.freezeText = this.makePill(96, 96, '', '#a5f3fc');
+    this.freezeText = this.makePill(96, 96, '', INFO_TEXT_CSS);
 
-    this.timerText = this.makeText(GAME_WIDTH / 2, 12, '00:00.0', 23, '#ffffff', 'JetBrains Mono');
+    this.timerText = this.makeText(GAME_WIDTH / 2, 12, '00:00.0', 23, TEXT_CSS, 'JetBrains Mono');
     this.timerText.setOrigin(0.5, 0);
-    this.biomeText = this.makeText(GAME_WIDTH / 2, 43, '', 13, '#fdba74');
+    this.biomeText = this.makeText(GAME_WIDTH / 2, 43, '', 13, ACCENT_TEXT_CSS);
     this.biomeText.setOrigin(0.5, 0);
     this.add([this.timerText, this.biomeText]);
-    this.addGlass(GAME_WIDTH / 2 - 77, 6, 154, 39, 19);
+    this.addGlass(GAME_WIDTH / 2 - 77, 6, 154, 39, RADIUS_LG);
 
-    this.floorText = this.makeText(700, 14, '', 17, '#ffffff');
+    this.floorText = this.makeText(700, 14, '', 17, TEXT_CSS);
     this.add(this.floorText);
-    this.addGlass(688, 7, 106, 36, 18);
+    this.addGlass(688, 7, 106, 36, RADIUS_LG);
 
     let bx = 805;
     this.sfxText = this.makeIconButton(bx, 15, '🔊', callbacks.onToggleSound);
@@ -102,9 +117,9 @@ export class HUD extends Phaser.GameObjects.Container {
     const top = 115;
     const height = 360;
     this.minimapBase = scene.add.graphics();
-    this.minimapBase.fillStyle(0x07111f, 0.68).fillRoundedRect(x - 5, top, 10, height, 5);
-    this.minimapBase.lineStyle(1, 0x7dd3fc, 0.22).strokeRoundedRect(x - 5, top, 10, height, 5);
-    this.lavaBar = scene.add.rectangle(x, top + height, 6, 0, 0xff5e1a, 0.78).setOrigin(0.5, 1);
+    this.minimapBase.fillStyle(SURFACE, 0.68).fillRoundedRect(x - 5, top, 10, height, 5);
+    this.minimapBase.lineStyle(1, INFO, 0.22).strokeRoundedRect(x - 5, top, 10, height, 5);
+    this.lavaBar = scene.add.rectangle(x, top + height, 6, 0, ACCENT, 0.78).setOrigin(0.5, 1);
     this.playerDot = scene.add.circle(x, top + height, 5, 0xfacc15);
     this.minimapFlag = scene.add.graphics();
     this.minimapFlag.fillStyle(0xfbbf24, 1);
@@ -119,10 +134,10 @@ export class HUD extends Phaser.GameObjects.Container {
     text: string,
     size: number,
     color: string,
-    font = 'Russo One'
+    font = FONT_DISPLAY
   ): Phaser.GameObjects.Text {
     return createCrispText(this.scene, x, y, text, {
-      fontFamily: `${font}, Rubik, Arial, sans-serif`,
+      fontFamily: `${font}, ${FONT_BODY}, Arial, sans-serif`,
       fontSize: `${size}px`,
       color,
     });
@@ -130,8 +145,8 @@ export class HUD extends Phaser.GameObjects.Container {
 
   private addGlass(x: number, y: number, w: number, h: number, r: number): void {
     const g = this.scene.add.graphics();
-    g.fillStyle(0x07111f, 0.58).fillRoundedRect(x, y, w, h, r);
-    g.lineStyle(1, 0x7dd3fc, 0.18).strokeRoundedRect(x, y, w, h, r);
+    g.fillStyle(SURFACE, 0.58).fillRoundedRect(x, y, w, h, r);
+    g.lineStyle(1, INFO, 0.18).strokeRoundedRect(x, y, w, h, r);
     this.addAt(g, 0);
   }
 
@@ -139,7 +154,7 @@ export class HUD extends Phaser.GameObjects.Container {
     const bg = this.scene.add.graphics();
     bg.setVisible(false);
     this.addAt(bg, 1);
-    const t = this.makeText(x + 9, y + 4, text, 12, color, 'Rubik');
+    const t = this.makeText(x + 9, y + 4, text, 12, color, FONT_BODY);
     t.setVisible(false);
     t.setData('bg', bg);
     t.setData('pillX', x);
@@ -155,12 +170,12 @@ export class HUD extends Phaser.GameObjects.Container {
     label: string,
     callback: () => void
   ): Phaser.GameObjects.Text {
-    this.addGlass(x - 4, y - 5, 32, 32, 10);
-    const t = this.makeText(x + 5, y, label, 16, '#e0f2fe', 'Rubik');
+    this.addGlass(x - 4, y - 5, 32, 32, RADIUS_SM);
+    const t = this.makeText(x + 5, y, label, 16, TEXT_CSS, FONT_BODY);
     const zone = this.scene.add
       .zone(x + 12, y + 11, 34, 34)
       .setInteractive({ useHandCursor: true });
-    zone.on('pointerover', () => t.setTint(0x7dd3fc));
+    zone.on('pointerover', () => t.setTint(INFO_TEXT));
     zone.on('pointerout', () => t.clearTint());
     zone.on('pointerdown', callback);
     this.add([t, zone]);
@@ -228,8 +243,8 @@ export class HUD extends Phaser.GameObjects.Container {
     const color = Phaser.Display.Color.HexStringToColor(text.getData('pillColor') as string).color;
     const width = Math.max(52, text.width + 18);
     bg.clear();
-    bg.fillStyle(0x07111f, 0.72).fillRoundedRect(x, y, width, 24, 12);
-    bg.lineStyle(1.4, color, 0.48).strokeRoundedRect(x, y, width, 24, 12);
+    bg.fillStyle(SURFACE, 0.72).fillRoundedRect(x, y, width, 24, RADIUS_MD);
+    bg.lineStyle(1.4, color, 0.48).strokeRoundedRect(x, y, width, 24, RADIUS_MD);
   }
 
   private updateMinimap(state: HUDState): void {
@@ -244,10 +259,10 @@ export class HUD extends Phaser.GameObjects.Container {
     this.lavaBar
       .setPosition(x, bottom)
       .setSize(6, Math.max(1, lavaHeight))
-      .setFillStyle(state.lavaFrozen ? 0x67e8f9 : 0xff5e1a, 0.78);
+      .setFillStyle(state.lavaFrozen ? INFO_TEXT : ACCENT, 0.78);
     this.playerDot
       .setPosition(x, bottom - ratio * height)
-      .setFillStyle(state.hasShield ? 0x67e8f9 : 0xfacc15);
+      .setFillStyle(state.hasShield ? INFO_TEXT : 0xfacc15);
     this.minimapFlag.setVisible(!state.isEndless);
   }
 

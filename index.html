@@ -7,11 +7,11 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
     />
-    <title>Escape Lava 3.3</title>
+    <title>Escape Lava</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Russo+One&family=Rubik:wght@500;700;800&family=JetBrains+Mono:wght@700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&family=Russo+One&family=Rubik:wght@500;700;800&family=JetBrains+Mono:wght@700&display=swap"
       rel="stylesheet"
     />
     <style>
@@ -39,6 +39,15 @@
         align-items: center;
         position: fixed;
         inset: 0;
+      }
+      /* DOM hub above the Phaser canvas; screen design lives in src/ui/styles/*.css */
+      #ui-root {
+        position: fixed;
+        inset: 0;
+        z-index: 30;
+      }
+      #ui-root[hidden] {
+        display: none;
       }
       canvas {
         display: block;
@@ -148,6 +157,7 @@
   </head>
   <body>
     <div id="game-container"></div>
+    <div id="ui-root" hidden></div>
     <div id="launch-counter" aria-live="polite">Запуски: ...</div>
     <div id="name-modal" role="dialog" aria-modal="true">
       <div class="name-card">

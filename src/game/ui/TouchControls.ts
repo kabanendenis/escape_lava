@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH } from '../config';
+import { BG_CSS, FONT_BODY, INFO, INFO_INK, INFO_TEXT, SURFACE, TEXT, TEXT_CSS } from './theme';
 import { UI_TEXT_RESOLUTION } from './uiHelpers';
 
 interface TouchInput {
@@ -48,11 +49,11 @@ export class TouchControls extends Phaser.GameObjects.Container {
     this.drawRing(ring, false);
     const text = this.scene.add
       .text(0, -1, label, {
-        fontFamily: 'Rubik, Arial, sans-serif',
+        fontFamily: `${FONT_BODY}, Arial, sans-serif`,
         resolution: UI_TEXT_RESOLUTION,
         fontSize: '31px',
-        color: '#e0f2fe',
-        stroke: '#06111f',
+        color: TEXT_CSS,
+        stroke: BG_CSS,
         strokeThickness: 5,
       })
       .setOrigin(0.5);
@@ -83,11 +84,11 @@ export class TouchControls extends Phaser.GameObjects.Container {
 
   private drawRing(ring: Phaser.GameObjects.Graphics, pressed: boolean): void {
     ring.clear();
-    ring.fillStyle(pressed ? 0x164e63 : 0x07111f, pressed ? 0.82 : 0.52);
+    ring.fillStyle(pressed ? INFO_INK : SURFACE, pressed ? 0.82 : 0.52);
     ring.fillCircle(0, 0, 34);
-    ring.lineStyle(pressed ? 4 : 2.5, pressed ? 0x67e8f9 : 0x38bdf8, pressed ? 0.95 : 0.55);
+    ring.lineStyle(pressed ? 4 : 2.5, pressed ? INFO_TEXT : INFO, pressed ? 0.95 : 0.55);
     ring.strokeCircle(0, 0, 32);
-    ring.lineStyle(1, 0xffffff, pressed ? 0.5 : 0.18);
+    ring.lineStyle(1, TEXT, pressed ? 0.5 : 0.18);
     ring.strokeCircle(0, 0, 25);
   }
 

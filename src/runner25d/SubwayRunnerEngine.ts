@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { getArmorById, getWeaponById, isAxeWeapon } from '../game/config';
+import { getArmorById, getSkinById, getWeaponById, isAxeWeapon } from '../game/config';
 import { soundEngine } from '../game/managers';
 import { ArmorTier, SkinId, WeaponTier } from '../game/types';
 import {
@@ -215,6 +215,9 @@ export class SubwayRunnerEngine {
   private attackCooldown = 0;
   private invulnTimer = 0;
   private shakeIntensity = 0;
+  private fovKick = 0;
+  private trailEmitAccum = 0;
+  private trailMat: THREE.MeshBasicMaterial | null = null;
   private lastSpacePressMs = 0;
   private kickflipTimer = 0;
 
@@ -254,9 +257,10 @@ export class SubwayRunnerEngine {
   private boundPointerDown: (e: PointerEvent) => void;
   private boundPointerUp: (e: PointerEvent) => void;
 
-  constructor(container: HTMLElement, callbacks: RunnerCallbacks) {
+  constructor(container: HTMLElement, callbacks: RunnerCallbacks, initialMode?: RunnerMode) {
     this.container = container;
     this.callbacks = callbacks;
+    if (initialMode) this.mode = initialMode;
 
     this.bestDistance = this.loadBest();
 
@@ -276,6 +280,9 @@ export class SubwayRunnerEngine {
     this.renderer.setSize(width, height);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.15;
+    // Tight 1024 shadow pass (see setupLighting frustum); PCF keeps school laptops smooth.
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     container.appendChild(this.renderer.domElement);
 
     this.setupLighting();
@@ -314,7 +321,20 @@ export class SubwayRunnerEngine {
 
     this.dirLight = new THREE.DirectionalLight(0xfff1d6, 1.35);
     this.dirLight.position.set(12, 26, 14);
+    this.dirLight.castShadow = true;
+    this.dirLight.shadow.mapSize.set(1024, 1024);
+    const shadowCam = this.dirLight.shadow.camera;
+    shadowCam.left = -18;
+    shadowCam.right = 18;
+    shadowCam.top = 20;
+    shadowCam.bottom = -16;
+    shadowCam.near = 1;
+    shadowCam.far = 75;
+    shadowCam.updateProjectionMatrix();
+    this.dirLight.shadow.bias = -0.0004;
+    this.dirLight.shadow.normalBias = 0.03;
     this.scene.add(this.dirLight);
+    this.scene.add(this.dirLight.target);
 
     this.lavaLight = new THREE.PointLight(0xff5e1a, 4.2, 42);
     this.lavaLight.position.set(0, 3.2, 7.5);
@@ -368,7 +388,7 @@ export class SubwayRunnerEngine {
 
   private setupTrack(): void {
     for (let i = 0; i < CHUNK_COUNT; i++) {
-      const visuals = buildTrackChunk(CHUNK_LENGTH, this.currentBiome);
+      const visuals = buildTrackChunk(CHUNK_LENGTH, this.currentBiome, i);
       const z = 22 - i * CHUNK_LENGTH;
       visuals.group.position.z = z;
       this.scene.add(visuals.group);
@@ -395,6 +415,15 @@ export class SubwayRunnerEngine {
     this.hero = buildHeroMesh(this.skinId, this.armorTier, this.weaponTier);
     this.hero.root.position.set(this.playerX, this.playerY, 0);
     this.scene.add(this.hero.root);
+
+    // Equipped-skin tint: hero light + ground trail reuse existing skin colours.
+    const skinDef = getSkinById(this.skinId);
+    this.heroLight.color.setHex(skinDef.glowColor);
+    if (this.trailMat) {
+      this.trailMat.color.setHex(skinDef.trailColor);
+    } else {
+      this.trailMat = new THREE.MeshBasicMaterial({ color: skinDef.trailColor });
+    }
 
     const armorDef = getArmorById(this.armorTier);
     const totalDefense = armorDef.defense + (this.armorTier === 'none' ? 0 : getArmorPlateBonus());
@@ -554,6 +583,8 @@ export class SubwayRunnerEngine {
     this.attackCooldown = 0;
     this.invulnTimer = 0;
     this.shakeIntensity = 0;
+    this.fovKick = 0;
+    this.trailEmitAccum = 0;
     this.kickflipTimer = 0;
 
     this.distance = 0;
@@ -1358,7 +1389,9 @@ export class SubwayRunnerEngine {
     this.hemiLight.color.setHex(theme.ambientColor);
 
     for (const chunk of this.chunks) {
-      (chunk.visuals.roadMesh.material as THREE.MeshStandardMaterial).color.setHex(theme.roadColor);
+      const roadMat = chunk.visuals.roadMesh.material as THREE.MeshStandardMaterial;
+      roadMat.color.setHex(theme.roadColor);
+      roadMat.color.offsetHSL(0, 0, ((chunk.visuals.variant % 3) - 1) * 0.03);
       chunk.visuals.railStrips.forEach((m) => {
         const mat = m.material as THREE.MeshStandardMaterial;
         mat.color.setHex(theme.railGlow);
@@ -1405,6 +1438,23 @@ export class SubwayRunnerEngine {
     }
   }
 
+  /** Skin-coloured ground trail; reuses shared geometry + one cached material. */
+  private spawnTrailParticle(x: number, y: number, z: number): void {
+    if (!this.trailMat) return;
+    const mesh = new THREE.Mesh(this.sharedParticleGeo, this.trailMat);
+    mesh.position.set(x, y, z);
+    mesh.scale.setScalar(0.5);
+    this.scene.add(mesh);
+    this.particles.push({
+      mesh,
+      vx: (Math.random() - 0.5) * 1.2,
+      vy: 0.6 + Math.random() * 0.8,
+      vz: 2.2,
+      life: 0.4,
+      maxLife: 0.4,
+    });
+  }
+
   private explodeSkateboard(): void {
     this.powerUpTimers.skateboard = 0;
     this.invulnTimer = 1.45;
@@ -1446,6 +1496,7 @@ export class SubwayRunnerEngine {
       this.lane = this.prevLane;
       this.invulnTimer = 0.55;
       this.shakeIntensity = 0.45;
+      this.fovKick = Math.max(this.fovKick, 3);
       this.lavaGap -= 11;
       this.combo = 1;
       soundEngine.playHurt();
@@ -1464,6 +1515,7 @@ export class SubwayRunnerEngine {
       }
       this.invulnTimer = 1.1;
       this.shakeIntensity = 0.55;
+      this.fovKick = Math.max(this.fovKick, 4);
       soundEngine.playShieldBreak();
       this.spawnBurst(this.playerX, this.playerY + 1.2, -1, 0x38bdf8, 22);
       this.callbacks.onToast('🛡 ЩИТ СПАС!', '#38bdf8');
@@ -1479,6 +1531,7 @@ export class SubwayRunnerEngine {
       }
       this.invulnTimer = 1.1;
       this.shakeIntensity = 0.52;
+      this.fovKick = Math.max(this.fovKick, 4);
       this.lavaGap = Math.max(5, this.lavaGap - 6);
       soundEngine.playArmorHit(this.armorTier);
       this.spawnBurst(this.playerX, this.playerY + 1.2, -1, 0xc084fc, 20);
@@ -1493,6 +1546,7 @@ export class SubwayRunnerEngine {
     }
     this.combo = 1;
     this.shakeIntensity = 0.72;
+    this.fovKick = Math.max(this.fovKick, 6);
     soundEngine.playHurt();
     this.spawnBurst(this.playerX, this.playerY + 1, 0, 0xff5a12, 24);
 
@@ -1697,6 +1751,7 @@ export class SubwayRunnerEngine {
 
       if (this.playerY <= surfaceY) {
         const wasAirborne = !this.isGrounded && this.vy < -5;
+        const fallSpeed = -this.vy;
         this.playerY = surfaceY;
         this.vy = 0;
         this.isGrounded = true;
@@ -1707,6 +1762,10 @@ export class SubwayRunnerEngine {
         }
         if (wasAirborne) {
           soundEngine.playLand();
+          const hard = fallSpeed > 16;
+          this.spawnBurst(this.playerX, this.playerY + 0.15, 0, 0xd6c2a8, hard ? 14 : 8);
+          this.shakeIntensity = Math.max(this.shakeIntensity, hard ? 0.3 : 0.16);
+          this.fovKick = Math.max(this.fovKick, hard ? 3.5 : 2);
         }
       } else {
         this.isGrounded = false;
@@ -1973,6 +2032,17 @@ export class SubwayRunnerEngine {
       this.hero.wings.rotation.x = Math.sin(this.animTime * 8) * 0.15;
     }
 
+    // Skin trail puffs behind the feet (throttled; shared geo/material, no hot-loop allocs).
+    if (running && this.isGrounded && !rolling && !jetpack) {
+      this.trailEmitAccum += dt;
+      if (this.trailEmitAccum >= 0.07) {
+        this.trailEmitAccum = 0;
+        this.spawnTrailParticle(this.playerX, this.playerY + 0.12, 0.85);
+      }
+    } else {
+      this.trailEmitAccum = 0;
+    }
+
     // Animate chasing 3D lava wave
     const urgency = 1 - Math.max(0, Math.min(1, this.lavaGap / MAX_LAVA_GAP));
     const lavaZ = 8.4 - urgency * 5.6;
@@ -1995,6 +2065,12 @@ export class SubwayRunnerEngine {
     lavaMat.emissive.setHex(freezeActive ? 0x0284c7 : 0xff4500);
     this.lavaLight.color.setHex(freezeActive ? 0x38bdf8 : 0xff5e1a);
     this.lavaLight.position.z = this.lavaWave.group.position.z - 1;
+    // Flickering lava glow (scalar writes only; urgency makes danger pulse harder).
+    const flicker = Math.sin(this.animTime * 23) * 0.5 + Math.sin(this.animTime * 7.3 + 1.7) * 0.35;
+    this.lavaLight.intensity = freezeActive ? 2.4 : 4.2 + flicker * (0.7 + urgency * 0.5);
+    lavaMat.emissiveIntensity = freezeActive
+      ? 0.9
+      : 1.25 + Math.sin(this.animTime * 9.1) * 0.18 + urgency * 0.4;
 
     // Dynamic Subway Surfers camera
     const shakeX = this.shakeIntensity > 0 ? (Math.random() - 0.5) * this.shakeIntensity : 0;
@@ -2008,7 +2084,9 @@ export class SubwayRunnerEngine {
     this.camera.position.y += (targetCamY - this.camera.position.y) * Math.min(1, dt * 7);
     this.camera.position.z += (targetCamZ - this.camera.position.z) * Math.min(1, dt * 5);
 
-    const targetFov = 61 + (this.speed - BASE_SPEED) * 0.35 + (jetpack ? 6 : 0) + (skate ? 3 : 0);
+    const targetFov =
+      61 + (this.speed - BASE_SPEED) * 0.35 + (jetpack ? 6 : 0) + (skate ? 3 : 0) + this.fovKick;
+    if (this.fovKick > 0) this.fovKick = Math.max(0, this.fovKick - dt * 16);
     if (Math.abs(this.camera.fov - targetFov) > 0.1) {
       this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * 4);
       this.camera.updateProjectionMatrix();
@@ -2016,6 +2094,10 @@ export class SubwayRunnerEngine {
 
     this.camera.lookAt(this.playerX * 0.38, (this.dragonActive ? 2.6 : 1.85) + this.playerY * 0.68, -18);
     this.heroLight.position.set(this.playerX, this.playerY + 2.8, 1.2);
+    // Keep the tight shadow frustum centred on the player lane.
+    this.dirLight.position.set(this.playerX + 10, 22, 10);
+    this.dirLight.target.position.set(this.playerX, 0, -12);
+    this.dirLight.target.updateMatrixWorld();
   }
 
   private emitHud(): void {
@@ -2137,6 +2219,8 @@ export class SubwayRunnerEngine {
     window.removeEventListener('pointerup', this.boundPointerUp);
 
     this.clearActiveEntities();
+    this.trailMat?.dispose();
+    this.trailMat = null;
     this.renderer.dispose();
     this.renderer.domElement.remove();
   }

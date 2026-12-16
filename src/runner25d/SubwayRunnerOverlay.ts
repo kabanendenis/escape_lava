@@ -664,12 +664,13 @@ export class SubwayRunnerOverlay {
   private cardEl!: HTMLDivElement;
   private lbCardEl!: HTMLDivElement;
 
+  private closing = false;
   private lastStateRendered = '';
   private lastModeRendered: RunnerMode = 'endless';
   private leaderboardTab: RunnerMode = 'endless';
   private latestSnapshot: RunnerHudSnapshot | null = null;
 
-  constructor(onExit: () => void) {
+  constructor(onExit: () => void, initialMode?: RunnerMode) {
     ensureStyles();
     this.onExit = onExit;
     this.isEn = getMenuLanguage() === 'en';
@@ -791,11 +792,15 @@ export class SubwayRunnerOverlay {
     });
 
     const canvasWrap = this.root.querySelector('#subway-25d-canvas-wrap') as HTMLElement;
-    this.engine = new SubwayRunnerEngine(canvasWrap, {
-      onHudUpdate: (snap) => this.renderHud(snap),
-      onToast: (text, color) => this.showToast(text, color),
-      onScoreRecorded: () => this.renderLeaderboardCard(),
-    });
+    this.engine = new SubwayRunnerEngine(
+      canvasWrap,
+      {
+        onHudUpdate: (snap) => this.renderHud(snap),
+        onToast: (text, color) => this.showToast(text, color),
+        onScoreRecorded: () => this.renderLeaderboardCard(),
+      },
+      initialMode
+    );
   }
 
   private showToast(text: string, color = '#ffd166'): void {
@@ -1159,22 +1164,59 @@ export class SubwayRunnerOverlay {
   }
 
   public close(): void {
+    this.closeInternal(true);
+  }
+
+  /** Hub-driven close: stops the engine and hides the overlay without re-firing onExit. */
+  public closeFromHub(): void {
+    this.closeInternal(false);
+  }
+
+  public setEngineMode(mode: RunnerMode): void {
+    this.engine.setMode(mode);
+  }
+
+  private closeInternal(notifyExit: boolean): void {
+    if (this.closing) return;
+    this.closing = true;
     this.engine.destroy();
     this.root.remove();
     if (activeOverlay === this) activeOverlay = null;
-    this.onExit();
+    if (notifyExit) {
+      this.onExit();
+    } else {
+      const gameContainer = document.getElementById('game-container');
+      if (gameContainer) gameContainer.style.visibility = 'visible';
+    }
   }
 }
 
-export function openSubwayRunner25D(onExit?: () => void): void {
-  if (activeOverlay) return;
+/**
+ * Open the 2.5D runner. New form: (mode, onExit). Legacy form (onExit) still
+ * works so existing callers/deep links keep launching in endless mode.
+ */
+export function openSubwayRunner25D(mode?: RunnerMode | (() => void), onExit?: () => void): void {
+  const resolvedMode: RunnerMode | undefined = typeof mode === 'string' ? mode : undefined;
+  const resolvedExit = typeof mode === 'function' ? mode : onExit;
+  if (activeOverlay) {
+    if (resolvedMode) activeOverlay.setEngineMode(resolvedMode);
+    return;
+  }
   const gameContainer = document.getElementById('game-container');
   if (gameContainer) gameContainer.style.visibility = 'hidden';
 
-  activeOverlay = new SubwayRunnerOverlay(() => {
-    if (gameContainer) gameContainer.style.visibility = 'visible';
-    onExit?.();
-  });
+  activeOverlay = new SubwayRunnerOverlay(
+    () => {
+      if (gameContainer) gameContainer.style.visibility = 'visible';
+      resolvedExit?.();
+    },
+    resolvedMode
+  );
+}
+
+/** Stop the engine and hide the overlay (hub return path; safe when already closed). */
+export function closeSubwayRunner25D(): void {
+  activeOverlay?.closeFromHub();
 }
 
 export function isSubwayRunnerOpen(): boolean {

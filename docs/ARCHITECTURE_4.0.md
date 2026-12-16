@@ -90,3 +90,39 @@ Not owned in wave 1 (do NOT edit): `GameScene.ts`, `SlopeScene.ts`, `ArenaScene.
 2. Code only against the contracts above; if a contract is insufficient, write your need in the final report — don't change it.
 3. Verify with `mise exec -- npx tsc --noEmit` and `mise exec -- npx eslint <your files>`.
 4. Final report: files changed, what works, open issues, contract requests. Keep it short.
+
+## Erik addendum (2026-12-16) — binding additions to 4.0
+
+Source: Erik's own words after 3.3/3.4. These override earlier smaller scopes where they conflict.
+
+### 1. Realism, still 2.5D
+- Keep the Three.js 2.5D runner (`run25d` / `race25d`) as the "3D" mode; do NOT flatten it to pure 2D and do NOT start a full-3D rewrite.
+- Realism pass on the runner: directional shadows, depth fog, lava emissive glow with flickering point light, material roughness/colour variation on track and obstacles, landing dust, camera FOV kick at speed and shake on hits. Cap pixel ratio and shadow map (1024) so it stays smooth on a school laptop.
+- 2D Phaser modes keep the Obsidian & Embers restyle; "realism" there means lighting/particles/shadow polish, not new art from boxes.
+
+### 2. Bots must not be dumb (raise the floor, keep it fair)
+Erik: even Legends felt too easy to beat. Uplift `BOT_RANK_META` / `BotTactics.ts` (wave 2 owner) roughly:
+- L1: reaction 420→300 ms, speedMult 0.86→0.92. Still beatable, but never runs into lava, rarely whiffs point-blank.
+- L2: 290→220 ms, 0.94→1.00. Reliable ladders and platform goals.
+- L3: 200→150 ms, 1.00→1.06. Predictive aim, waits out i-frames, second-hit combos.
+- L4: 130→95 ms, 1.12→1.15. Kite / edge-guard / dodge-leap executed reliably, picks low-HP target.
+- L5: 75→55 ms, 1.20→1.25 max. Team focus and flanking from the start, stomp combos, anti-camp pressure.
+- Slope bots: raise each rank's speed profile so a win is earned; draft and jump timing stay.
+Fairness law: bots win by decisions, not by inflated damage/HP. Player outplay must still work.
+
+### 3. Skins and decorations (coins only, no ads, no real money)
+- Existing 6 skins keep their prices. Add a premium named tier for 3000–5000 coins (long-term goals, rewards already pay 45–3000):
+  «Баслава»/Basslava (3000), «Базальтовый страж» (3000), «Лавовый серфер» (3500), «Обсидиановый монарх» (4000), «Хранитель кратера» (4500), «Феникс кратера» (5000), «Чемпион бездны» (5000).
+- New `DecorationsConfig`: equipable cosmetic overlays on the player/runner (hats, trails, garlands). Seasonal sets appear in the shop in their season and stay owned forever: Winter/New Year (garland, snow trail), Halloween, Summer. Evergreen starter decor included. Prices 800–3000 coins.
+- New skins/decorations: names and descriptions via i18n keys (`skin.<id>.title|desc`, `decor.<id>.title|desc`) in BOTH locales. Legacy `nameRu` stays as fallback only.
+- **No ads, no rewarded-ad buttons, no real-money purchases, no external downloads.** Everything is bought with in-game coins, exactly as Erik asked ("рекламу пока не добавляем — нет денег на рекламу").
+
+### 4. Languages: RU/EN must switch fully (this was a real bug)
+Root cause found: legacy `src/game/ui/menuLanguage.ts` has an EMPTY ru dictionary and a partial en one, so switching to English silently fell back to Russian mid-screen.
+- 4.0 law: every visible string via `t()`; `ru.ts` and `en.ts` key sets must be identical. Add an automated parity test (`src/core/**/*.test.ts`, vitest) that fails on any missing key in either locale.
+- Audit legacy scenes rewritten in wave 2 (Lobby/Result/HUD) for hardcoded RU strings left behind.
+- Scope for 4.0: RU + EN at 100% parity. Finnish/other languages are a post-4.0 backlog item, not a half-finished third locale.
+
+### 5. Branding law
+- The game is **Escape Lava** only. No "skibidi" name, skins, decorations, menu text or modes anywhere. (Checked 2026-12-16: no matches in `src/` — keep it that way.)
+- One downloadable/home-grown build: GitHub Pages. No downloads sections.

@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en" data-theme="obsidian">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Escape Lava 4.0 — UI showcase</title>
+    <link rel="stylesheet" href="./styles/index.css" />
+    <style>
+      body {
+        margin: 0;
+        background: var(--el-bg);
+      }
+      .showcase-section {
+        display: flex;
+        flex-direction: column;
+        gap: var(--el-space-4);
+        padding-block: var(--el-space-4);
+        border-bottom: 1px solid var(--el-border);
+      }
+      .showcase-section:last-child {
+        border-bottom: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="ui-root">
+      <div class="el-hud" aria-hidden="true">
+        <span class="el-hud__chip"><span class="el-num">1 024 m</span></span>
+        <span class="el-hud__chip"
+          ><span class="el-hud__bar" style="width: 7rem"><span style="width: 65%"></span></span
+        ></span>
+      </div>
+
+      <main class="el-screen">
+        <header class="el-screen__header">
+          <div class="el-screen__inner el-row el-row--between">
+            <p class="el-overline">Escape Lava 4.0 · Design system</p>
+            <div class="el-row" role="group" aria-label="Theme">
+              <button
+                type="button"
+                class="el-btn el-btn--sm el-btn--secondary"
+                data-theme-set="obsidian"
+              >
+                Obsidian
+              </button>
+              <button
+                type="button"
+                class="el-btn el-btn--sm el-btn--secondary"
+                data-theme-set="bright"
+              >
+                Bright
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <div class="el-screen__body">
+          <div class="el-screen__inner el-stack el-stack--lg">
+            <section class="showcase-section">
+              <h1 class="el-display-xl">Obsidian and embers</h1>
+              <p class="el-display-lg">Display large</p>
+              <h2 class="el-title">Title sample</h2>
+              <p class="el-subtitle">
+                Subtitle sample with <span class="el-num">1 024</span> tabular numbers.
+              </p>
+              <p class="el-body">
+                Body text at sixteen pixels. One ember accent per screen, calm copy, no emoji icons.
+              </p>
+              <p class="el-caption">Caption text in muted color for meta lines.</p>
+              <p class="el-overline">Overline label</p>
+            </section>
+
+            <section class="showcase-section">
+              <p class="el-overline">Buttons</p>
+              <div class="el-row">
+                <button type="button" class="el-btn el-btn--primary" data-primary>
+                  Primary <span class="el-kbd">Enter</span>
+                </button>
+                <button type="button" class="el-btn el-btn--secondary">Secondary</button>
+                <button type="button" class="el-btn el-btn--ghost">Ghost</button>
+                <button type="button" class="el-btn el-btn--danger">Danger</button>
+                <button type="button" class="el-btn el-btn--primary" disabled>Disabled</button>
+              </div>
+              <div class="el-row">
+                <button type="button" class="el-btn el-btn--primary el-btn--sm">Small</button>
+                <button type="button" class="el-btn el-btn--lg el-btn--primary">Large</button>
+                <button
+                  type="button"
+                  class="el-btn el-btn--icon el-btn--secondary"
+                  aria-label="Settings"
+                >
+                  <svg
+                    class="el-icon"
+                    width="20"
+                    height="20"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    aria-hidden="true"
+                  >
+                    <circle cx="12" cy="12" r="3" />
+                    <path
+                      d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.2 2.2M16.9 16.9l2.2 2.2M19.1 4.9l-2.2 2.2M7.1 16.9l-2.2 2.2"
+                    />
+                  </svg>
+                </button>
+              </div>
+              <button type="button" class="el-btn el-btn--primary el-btn--block">
+                Block full width
+              </button>
+            </section>
+
+            <section class="showcase-section">
+              <p class="el-overline">Cards</p>
+              <div class="el-grid">
+                <button type="button" class="el-card el-card--interactive">
+                  <span class="el-card__media"
+                    ><svg
+                      class="el-icon"
+                      width="40"
+                      height="40"
+                      viewBox="0 0 24 24"
+                      fill="currentColor"
+                      aria-hidden="true"
+                    >
+                      <path d="M6 4l14 8-14 8z" /></svg
+                  ></span>
+                  <span class="el-card__title">Slope race</span>
+                  <span class="el-card__desc"
+                    >Race downhill and hold the line until the finish.</span
+                  >
+                  <span class="el-card__meta"
+                    ><span>2 min</span><span class="el-badge el-badge--accent">New</span></span
+                  >
+                </button>
+                <button
+                  type="button"
+                  class="el-card el-card--interactive el-card--selected"
+                  aria-pressed="true"
+                >
+                  <span class="el-card__media"></span>
+                  <span class="el-card__title">Selected card</span>
+                  <span class="el-card__desc">Selected state keeps the ember border.</span>
+                  <span class="el-card__meta"><span>Solo</span></span>
+                </button>
+                <button type="button" class="el-card el-card--locked" aria-disabled="true">
+                  <span class="el-card__media"></span>
+                  <span class="el-card__title">Locked card</span>
+                  <span class="el-card__desc">Four hundred coins to unlock this mode.</span>
+                  <span class="el-card__meta"
+                    ><span class="el-badge el-badge--danger">Locked</span></span
+                  >
+                </button>
+              </div>
+            </section>
+
+            <section class="showcase-section">
+              <p class="el-overline">Tabs and segmented</p>
+              <div class="el-tabs" role="tablist">
+                <button type="button" class="el-tab" role="tab" aria-selected="true">Solo</button>
+                <button type="button" class="el-tab" role="tab" aria-selected="false">
+                  Arcade
+                </button>
+                <button type="button" class="el-tab" role="tab" aria-selected="false">
+                  Versus
+                </button>
+                <button type="button" class="el-tab" role="tab" aria-selected="false" disabled>
+                  Workshop
+                </button>
+              </div>
+              <div class="el-segmented" role="group" aria-label="Difficulty">
+                <button type="button" aria-pressed="false">Calm</button>
+                <button type="button" aria-pressed="true">Normal</button>
+                <button type="button" aria-pressed="false">Hard</button>
+              </div>
+            </section>
+
+            <section class="showcase-section">
+              <p class="el-overline">Fields</p>
+              <div class="el-field">
+                <label class="el-field__label" for="sc-name">Runner name</label>
+                <input id="sc-name" class="el-input" type="text" placeholder="Name" />
+                <p class="el-field__hint">Shown on records screens.</p>
+              </div>
+              <div class="el-field">
+                <label class="el-field__label" for="sc-speed">Speed</label>
+                <input
+                  id="sc-speed"
+                  class="el-slider"
+                  type="range"
+                  min="0"
+                  max="100"
+                  value="60"
+                  style="--el-slider-fill: 60%"
+                />
+              </div>
+              <div class="el-row el-row--between">
+                <div class="el-field">
+                  <span class="el-field__label" id="sc-stepper-label">Laps</span>
+                  <div class="el-stepper" role="group" aria-labelledby="sc-stepper-label">
+                    <button type="button" data-step="-1" aria-label="Fewer laps">−</button>
+                    <output class="el-stepper__value" aria-live="polite">3</output>
+                    <button type="button" data-step="1" aria-label="More laps">+</button>
+                  </div>
+                </div>
+                <label class="el-toggle">
+                  <input type="checkbox" role="switch" checked />
+                  <span class="el-toggle__track" aria-hidden="true"></span>
+                  <span>Reduce motion</span>
+                </label>
+                <label class="el-toggle">
+                  <input type="checkbox" role="switch" disabled />
+                  <span class="el-toggle__track" aria-hidden="true"></span>
+                  <span>Disabled switch</span>
+                </label>
+              </div>
+            </section>
+
+            <section class="showcase-section">
+              <p class="el-overline">Badges, progress and list</p>
+              <div class="el-row">
+                <span class="el-badge el-badge--accent">Accent</span>
+                <span class="el-badge el-badge--info">Info</span>
+                <span class="el-badge el-badge--success">Success</span>
+                <span class="el-badge el-badge--danger">Danger</span>
+                <span class="el-badge">Neutral</span>
+              </div>
+              <div
+                class="el-progress"
+                role="progressbar"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                aria-valuenow="65"
+              >
+                <div class="el-progress__fill" style="width: 65%"></div>
+              </div>
+              <div
+                class="el-progress el-progress--success"
+                role="progressbar"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                aria-valuenow="40"
+              >
+                <div class="el-progress__fill" style="width: 40%"></div>
+              </div>
+              <div class="el-list">
+                <div class="el-list__row el-list__row--highlight">
+                  <span class="el-list__rank">1</span><span class="el-list__name">Ember runner</span
+                  ><span class="el-list__value">1 024 m</span>
+                </div>
+                <div class="el-list__row">
+                  <span class="el-list__rank">2</span><span class="el-list__name">Basalt guard</span
+                  ><span class="el-list__value">987 m</span>
+                </div>
+                <div class="el-list__row">
+                  <span class="el-list__rank">3</span
+                  ><span class="el-list__name">Crater keeper</span
+                  ><span class="el-list__value">910 m</span>
+                </div>
+              </div>
+              <div class="el-skeleton" style="height: 3rem" aria-hidden="true"></div>
+            </section>
+
+            <section class="showcase-section">
+              <p class="el-overline">Overlays</p>
+              <div class="el-row">
+                <button type="button" class="el-btn el-btn--secondary" id="sc-open-modal">
+                  Open modal
+                </button>
+                <button type="button" class="el-btn el-btn--secondary" id="sc-toast">
+                  Show toast
+                </button>
+              </div>
+              <p class="el-caption">
+                Press <span class="el-kbd">Esc</span> or <span class="el-kbd">B</span> on a gamepad
+                to go back. Tab through the page to see the focus ring.
+              </p>
+            </section>
+          </div>
+        </div>
+
+        <footer class="el-screen__footer">
+          <div class="el-screen__inner el-row el-row--between">
+            <span class="el-caption">Escape Lava 4.0 design system · src/ui/styles</span>
+            <span class="el-caption"
+              ><span class="el-kbd">Enter</span> confirm ·
+              <span class="el-kbd">Esc</span> back</span
+            >
+          </div>
+        </footer>
+      </main>
+
+      <div class="el-modal" id="sc-modal" hidden>
+        <div class="el-modal__panel" role="dialog" aria-modal="true" aria-label="Sample dialog">
+          <h2 class="el-modal__title">Sample dialog</h2>
+          <div class="el-modal__body">
+            <p class="el-body">Modal panel with a title, body copy and footer actions.</p>
+          </div>
+          <div class="el-modal__footer">
+            <button type="button" class="el-btn el-btn--ghost" id="sc-modal-cancel">Cancel</button>
+            <button type="button" class="el-btn el-btn--primary" id="sc-modal-ok">Confirm</button>
+          </div>
+        </div>
+      </div>
+      <div class="el-toast-host" id="sc-toasts"></div>
+    </div>
+
+    <script>
+      document.querySelectorAll('[data-theme-set]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          document.documentElement.dataset.theme = b.dataset.themeSet;
+        });
+      });
+      var modal = document.getElementById('sc-modal');
+      document.getElementById('sc-open-modal').addEventListener('click', function () {
+        modal.hidden = false;
+        document.getElementById('sc-modal-ok').focus();
+      });
+      function closeModal() {
+        modal.hidden = true;
+        document.getElementById('sc-open-modal').focus();
+      }
+      document.getElementById('sc-modal-ok').addEventListener('click', closeModal);
+      document.getElementById('sc-modal-cancel').addEventListener('click', closeModal);
+      modal.addEventListener('click', function (e) {
+        if (e.target === modal) closeModal();
+      });
+      document.getElementById('sc-toast').addEventListener('click', function () {
+        var host = document.getElementById('sc-toasts');
+        var el = document.createElement('div');
+        el.className = 'el-toast el-toast--success';
+        el.setAttribute('role', 'status');
+        el.textContent = 'New record · 1 024 m';
+        host.appendChild(el);
+        setTimeout(function () {
+          el.remove();
+        }, 4000);
+      });
+    </script>
+  </body>
+</html>

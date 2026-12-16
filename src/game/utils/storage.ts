@@ -2,6 +2,7 @@ import {
   AchievementId,
   ArmorTier,
   WeaponTier,
+  DecorationId,
   DifficultyLevel,
   GhostSample,
   HighScoreEntry,
@@ -9,6 +10,7 @@ import {
   SkinId,
 } from '../types';
 import { getWeaponById } from '../config/GearConfig';
+import { getDecorationById } from '../config/DecorationsConfig';
 
 const STORAGE_KEY = 'escape_lava_data';
 const CURRENT_VERSION = 3;
@@ -30,6 +32,8 @@ function getDefaultData(): HighScores {
     coins: 0,
     unlockedSkins: ['cyber'],
     selectedSkin: 'cyber',
+    unlockedDecorations: [],
+    equippedDecorations: [],
     achievements: [],
     soundMuted: false,
     musicMuted: false,
@@ -50,6 +54,14 @@ function normalizeData(data: Partial<HighScores>): HighScores {
   const unique = <T>(value: unknown, fallback: T[]): T[] =>
     Array.from(new Set(Array.isArray(value) ? (value as T[]) : fallback));
   const unlockedSkins = unique<SkinId>(data.unlockedSkins, defaults.unlockedSkins);
+  const unlockedDecorations = unique<DecorationId>(
+    data.unlockedDecorations,
+    defaults.unlockedDecorations
+  );
+  const equippedDecorations = unique<DecorationId>(
+    data.equippedDecorations,
+    defaults.equippedDecorations
+  ).filter((id) => unlockedDecorations.includes(id));
   const unlockedArmors = unique<ArmorTier>(data.unlockedArmors, defaults.unlockedArmors);
   const unlockedWeapons = unique<WeaponTier>(data.unlockedWeapons, defaults.unlockedWeapons);
   const achievements = unique<AchievementId>(data.achievements, defaults.achievements);
@@ -66,6 +78,8 @@ function normalizeData(data: Partial<HighScores>): HighScores {
     coins: data.coins ?? defaults.coins,
     unlockedSkins,
     selectedSkin: data.selectedSkin ?? defaults.selectedSkin,
+    unlockedDecorations,
+    equippedDecorations,
     achievements,
     soundMuted: data.soundMuted ?? defaults.soundMuted,
     musicMuted: data.musicMuted ?? defaults.musicMuted,
@@ -256,6 +270,81 @@ export function setAudioPrefs(soundMuted: boolean, musicMuted: boolean): void {
   data.soundMuted = soundMuted;
   data.musicMuted = musicMuted;
   saveGameData(data);
+  syncAudioPrefsToProfile(soundMuted, musicMuted);
+}
+
+/**
+ * Mirror legacy mute flags into the 4.0 profile settings volumes so the hub
+ * settings screen and old scenes agree. Key/schema owned by `src/core/profile`.
+ */
+function syncAudioPrefsToProfile(soundMuted: boolean, musicMuted: boolean): void {
+  try {
+    const raw = localStorage.getItem('escape_lava_profile_v1');
+    if (!raw) return;
+    const store = JSON.parse(raw) as { settings?: Record<string, unknown> };
+    if (!store.settings) return;
+    const unmute = (current: unknown, fallback: number): number =>
+      typeof current === 'number' && current > 0 ? current : fallback;
+    store.settings.sfxVolume = soundMuted ? 0 : unmute(store.settings.sfxVolume, 0.8);
+    store.settings.musicVolume = musicMuted ? 0 : unmute(store.settings.musicVolume, 0.6);
+    localStorage.setItem('escape_lava_profile_v1', JSON.stringify(store));
+  } catch {
+    /* Profile store is optional; legacy flags above remain authoritative for old scenes. */
+  }
+}
+
+export function getUnlockedDecorations(): DecorationId[] {
+  return [...loadGameData().unlockedDecorations];
+}
+
+export function getEquippedDecorations(): DecorationId[] {
+  return [...loadGameData().equippedDecorations];
+}
+
+export function unlockDecoration(id: DecorationId): boolean {
+  const data = loadGameData();
+  if (data.unlockedDecorations.includes(id)) {
+    return false;
+  }
+  data.unlockedDecorations.push(id);
+  saveGameData(data);
+  return true;
+}
+
+/** Equip a decoration; at most one per kind (hat/trail/garland/aura) stays equipped. */
+export function equipDecoration(id: DecorationId): boolean {
+  const data = loadGameData();
+  if (!data.unlockedDecorations.includes(id)) {
+    return false;
+  }
+  const kind = getDecorationById(id).kind;
+  data.equippedDecorations = [
+    ...data.equippedDecorations.filter((equipped) => getDecorationById(equipped).kind !== kind),
+    id,
+  ];
+  saveGameData(data);
+  return true;
+}
+
+export function unequipDecoration(id: DecorationId): void {
+  const data = loadGameData();
+  data.equippedDecorations = data.equippedDecorations.filter((equipped) => equipped !== id);
+  saveGameData(data);
+}
+
+export function purchaseDecoration(
+  id: DecorationId,
+  price: number
+): { ok: boolean; alreadyOwned?: boolean } {
+  const data = loadGameData();
+  if (data.unlockedDecorations.includes(id)) {
+    return { ok: true, alreadyOwned: true };
+  }
+  if (data.coins < price) return { ok: false };
+  data.coins -= price;
+  data.unlockedDecorations.push(id);
+  saveGameData(data);
+  return { ok: true };
 }
 
 export function getGhost(difficulty: DifficultyLevel): GhostSample[] | null {

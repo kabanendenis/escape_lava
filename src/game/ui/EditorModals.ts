@@ -1,3 +1,22 @@
+import {
+  ACCENT_ACTIVE_CSS,
+  ACCENT_CSS,
+  ACCENT_TEXT_CSS,
+  BG_CSS,
+  BORDER_CSS,
+  FONT_BODY,
+  FONT_DISPLAY,
+  INFO_TEXT_CSS,
+  OVERLAY_CSS,
+  RADIUS_LG,
+  RADIUS_MD,
+  RADIUS_SM,
+  SUCCESS_TEXT_CSS,
+  SURFACE_2_CSS,
+  SURFACE_CSS,
+  TEXT_CSS,
+} from './theme';
+
 type Meta = { name: string; author: string };
 
 function ensureEditorModalStyles(): void {
@@ -5,16 +24,16 @@ function ensureEditorModalStyles(): void {
   const style = document.createElement('style');
   style.id = 'editor-modal-styles';
   style.textContent = `
-    .el-modal-backdrop{position:fixed;inset:0;z-index:50;background:rgba(2,6,23,.72);display:flex;align-items:center;justify-content:center;font-family:Rubik,system-ui,sans-serif}
-    .el-modal-card{width:min(520px,92vw);padding:24px;border-radius:22px;background:linear-gradient(145deg,rgba(15,23,42,.96),rgba(32,14,20,.96));border:1px solid rgba(255,138,42,.36);box-shadow:0 22px 80px rgba(0,0,0,.55);color:#f8fafc}
-    .el-modal-card h2{margin:0 0 16px;font-family:'Russo One',sans-serif;font-size:24px;color:#fff7ed;text-align:center}
-    .el-modal-card input,.el-modal-card textarea{box-sizing:border-box;width:100%;margin:7px 0 12px;padding:11px 13px;border-radius:12px;border:1px solid rgba(125,211,252,.28);outline:none;background:rgba(2,6,23,.7);color:#fff;font-size:16px}
+    .el-modal-backdrop{position:fixed;inset:0;z-index:50;background:${OVERLAY_CSS};display:flex;align-items:center;justify-content:center;font-family:${FONT_BODY},system-ui,sans-serif}
+    .el-modal-card{width:min(520px,92vw);padding:24px;border-radius:${RADIUS_LG}px;background:linear-gradient(145deg,${SURFACE_CSS},${SURFACE_2_CSS});border:1px solid ${BORDER_CSS};box-shadow:0 22px 80px rgba(0,0,0,.55);color:${TEXT_CSS}}
+    .el-modal-card h2{margin:0 0 16px;font-family:'${FONT_DISPLAY}',sans-serif;font-size:24px;color:${TEXT_CSS};text-align:center}
+    .el-modal-card input,.el-modal-card textarea{box-sizing:border-box;width:100%;margin:7px 0 12px;padding:11px 13px;border-radius:${RADIUS_MD}px;border:1px solid ${BORDER_CSS};outline:none;background:${BG_CSS};color:${TEXT_CSS};font-size:16px}
     .el-modal-card textarea{min-height:76px;resize:vertical;word-break:break-all}
     .el-modal-row{display:flex;gap:10px;justify-content:center;margin-top:14px}
-    .el-modal-btn{border:1px solid rgba(125,211,252,.35);border-radius:12px;padding:10px 18px;background:#17243a;color:#fff;font-weight:800;cursor:pointer}
-    .el-modal-btn.primary{background:linear-gradient(180deg,#f97316,#c2410c);border-color:#fdba74}
-    .el-modal-note{min-height:20px;text-align:center;color:#86efac;font-weight:700}
-    .el-modal-code{max-height:92px;overflow:auto;padding:9px;border-radius:10px;background:rgba(2,6,23,.72);color:#a5f3fc;font-size:11px;word-break:break-all}`;
+    .el-modal-btn{border:1px solid ${BORDER_CSS};border-radius:${RADIUS_MD}px;padding:10px 18px;background:${SURFACE_2_CSS};color:${TEXT_CSS};font-weight:800;cursor:pointer}
+    .el-modal-btn.primary{background:linear-gradient(180deg,${ACCENT_CSS},${ACCENT_ACTIVE_CSS});border-color:${ACCENT_TEXT_CSS}}
+    .el-modal-note{min-height:20px;text-align:center;color:${SUCCESS_TEXT_CSS};font-weight:700}
+    .el-modal-code{max-height:92px;overflow:auto;padding:9px;border-radius:${RADIUS_SM}px;background:${BG_CSS};color:${INFO_TEXT_CSS};font-size:11px;word-break:break-all}`;
   document.head.appendChild(style);
 }
 

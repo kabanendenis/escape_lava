@@ -1,0 +1,112 @@
+/* Overlays: modal + toasts. Modal parts beyond __panel (__title/__body/__footer) are design-system additions. */
+
+.el-modal {
+  position: fixed;
+  inset: 0;
+  z-index: var(--el-z-modal);
+  display: grid;
+  place-items: center;
+  padding: var(--el-space-4);
+  padding-top: calc(env(safe-area-inset-top, 0px) + var(--el-space-4));
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--el-space-4));
+  background: var(--el-overlay);
+}
+.el-modal[hidden] {
+  display: none;
+}
+.el-modal__panel {
+  width: min(30rem, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: var(--el-space-6);
+  background: var(--el-surface);
+  border: var(--el-border-w) solid var(--el-border-strong);
+  border-radius: var(--el-radius-lg);
+  color: var(--el-text);
+  box-shadow: var(--el-shadow-lg);
+  animation: el-modal-in var(--el-duration-med) var(--el-ease);
+}
+@keyframes el-modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.el-modal__title {
+  font-family: var(--el-font-display);
+  font-weight: 600;
+  font-size: var(--el-text-title);
+  line-height: var(--el-leading-tight);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  margin: 0 0 var(--el-space-2);
+}
+.el-modal__body {
+  color: var(--el-text);
+}
+.el-modal__body .el-muted {
+  color: var(--el-text-muted);
+}
+.el-modal__footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--el-space-3);
+  margin-top: var(--el-space-5);
+}
+
+.el-toast-host {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + var(--el-space-4));
+  z-index: var(--el-z-toast);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--el-space-2);
+  width: min(26rem, calc(100vw - 2 * var(--el-space-4)));
+  pointer-events: none;
+}
+.el-toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--el-space-2);
+  width: 100%;
+  padding: var(--el-space-3) var(--el-space-4);
+  background: var(--el-surface-2);
+  border: var(--el-border-w) solid var(--el-border-strong);
+  border-radius: var(--el-radius-md);
+  color: var(--el-text);
+  font-size: var(--el-text-sm);
+  font-weight: 500;
+  box-shadow: var(--el-shadow-md);
+  animation: el-toast-in var(--el-duration-med) var(--el-ease);
+}
+@keyframes el-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.el-toast--success {
+  border-color: color-mix(in srgb, var(--el-success) 55%, var(--el-border-strong));
+}
+.el-toast--success .el-icon {
+  color: var(--el-success-text);
+}
+.el-toast--danger {
+  border-color: color-mix(in srgb, var(--el-danger) 55%, var(--el-border-strong));
+}
+.el-toast--danger .el-icon {
+  color: var(--el-danger-text);
+}

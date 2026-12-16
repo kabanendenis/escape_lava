@@ -37,7 +37,11 @@ export function setLang(next: Lang): void {
   } catch {
     /* ignore */
   }
-  document.documentElement.lang = next;
+  try {
+    document.documentElement.lang = next;
+  } catch {
+    /* Non-DOM environment (tests): language state still switches. */
+  }
   listeners.forEach((fn) => fn(next));
 }
 

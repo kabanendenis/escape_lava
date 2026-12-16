@@ -1,0 +1,111 @@
+/* Base reset + focus ring + reduced motion, scoped to the DOM hub root. */
+
+:root {
+  color-scheme: dark;
+}
+:root[data-theme='bright'] {
+  color-scheme: light;
+}
+
+#ui-root *,
+#ui-root *::before,
+#ui-root *::after,
+.el-modal *,
+.el-modal *::before,
+.el-modal *::after,
+.el-toast-host *,
+.el-toast-host *::before,
+.el-toast-host *::after {
+  box-sizing: border-box;
+}
+
+#ui-root {
+  font-family: var(--el-font-body);
+  font-size: var(--el-text-body);
+  line-height: var(--el-leading-normal);
+  color: var(--el-text);
+  background: var(--el-bg);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#ui-root button,
+#ui-root input,
+#ui-root select,
+#ui-root textarea {
+  font-family: inherit;
+}
+
+#ui-root ::selection {
+  background: var(--el-accent);
+  color: var(--el-accent-ink);
+}
+
+/* Thin scrollbars inside hub screens. */
+#ui-root .el-screen__body {
+  scrollbar-width: thin;
+  scrollbar-color: var(--el-border-strong) transparent;
+}
+#ui-root .el-screen__body::-webkit-scrollbar {
+  width: 8px;
+}
+#ui-root .el-screen__body::-webkit-scrollbar-thumb {
+  background: var(--el-border-strong);
+  border-radius: var(--el-radius-full);
+}
+
+/* 5-state contract: focus-visible gets the 2px ring (2px offset) everywhere interactive. */
+#ui-root :focus-visible,
+.el-modal :focus-visible,
+.el-toast-host :focus-visible {
+  outline: none;
+  box-shadow: var(--el-focus-ring);
+}
+#ui-root :focus:not(:focus-visible),
+.el-modal :focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* Keyboard/gamepad focus should be obvious; mouse focus stays quiet via :focus-visible above. */
+#ui-root [data-focus-current='true'] {
+  box-shadow: var(--el-focus-ring);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #ui-root *,
+  #ui-root *::before,
+  #ui-root *::after,
+  .el-modal *,
+  .el-modal *::before,
+  .el-modal *::after,
+  .el-toast-host *,
+  .el-toast-host *::before,
+  .el-toast-host *::after,
+  .el-hud *,
+  .el-hud *::before,
+  .el-hud *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* In-game "reduce motion" setting mirrors the media query. */
+:root[data-reduce-motion='true'] #ui-root *,
+:root[data-reduce-motion='true'] #ui-root *::before,
+:root[data-reduce-motion='true'] #ui-root *::after,
+:root[data-reduce-motion='true'] .el-modal *,
+:root[data-reduce-motion='true'] .el-modal *::before,
+:root[data-reduce-motion='true'] .el-modal *::after,
+:root[data-reduce-motion='true'] .el-toast-host *,
+:root[data-reduce-motion='true'] .el-toast-host *::before,
+:root[data-reduce-motion='true'] .el-toast-host *::after,
+:root[data-reduce-motion='true'] .el-hud *,
+:root[data-reduce-motion='true'] .el-hud *::before,
+:root[data-reduce-motion='true'] .el-hud *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}

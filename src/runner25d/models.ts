@@ -63,6 +63,18 @@ function hexToNum(hex: string): number {
   return parseInt(hex.replace('#', ''), 16);
 }
 
+/** One-time shadow flags for a built rig (spawn/build time, never per-frame). */
+export function applyObjectShadows(root: THREE.Object3D, cast = true): void {
+  root.traverse((obj) => {
+    if (!(obj instanceof THREE.Mesh)) return;
+    const mat = obj.material as THREE.Material | THREE.Material[];
+    const transparent = Array.isArray(mat) ? mat.some((m) => m.transparent) : mat.transparent;
+    if (transparent || obj.name === 'heroShadow') return;
+    obj.castShadow = cast;
+    obj.receiveShadow = true;
+  });
+}
+
 function makeMat(
   color: number,
   options: {
@@ -418,6 +430,8 @@ export function buildHeroMesh(
   skateboardGroup.add(deck, deckGlow, nose, tail, skateFlameL, skateFlameR);
   bodyTilt.add(skateboardGroup);
 
+  applyObjectShadows(root);
+
   return {
     root,
     bodyTilt,
@@ -474,6 +488,7 @@ export function buildObstacleMesh(
     lampR.position.x = 1.15;
 
     group.add(postL, postR, beam, lampL, lampR);
+    applyObjectShadows(group);
     return group;
   }
 
@@ -504,6 +519,7 @@ export function buildObstacleMesh(
     arrow.position.set(0, 2.25, 0.42);
 
     group.add(pillarL, pillarR, topBeam, glowEdge, arrow);
+    applyObjectShadows(group);
     return group;
   }
 
@@ -548,18 +564,23 @@ export function buildObstacleMesh(
       bar.rotation.x = slopeAngle;
       group.add(bar);
     }
+    applyObjectShadows(group);
     return group;
   }
 
   if (kind === 'train' || kind === 'moving_train') {
     const isMoving = kind === 'moving_train';
-    const bodyColor = isMoving ? 0x7f1d1d : 0x1e293b;
     const stripeColor = isMoving ? 0xff4d2a : 0xf97316;
+    // Deterministic build-time shade/roughness variation (no per-frame cost).
+    const shade = Math.abs(Math.round(length * 7 + (isMoving ? 3 : 0))) % 3;
+    const bodyColor = isMoving
+      ? ([0x7f1d1d, 0x8a2a22, 0x6d1a24] as const)[shade]
+      : ([0x1e293b, 0x273449, 0x1a2436] as const)[shade];
 
     // Main car hull spanning z = 0 (front facing player) to z = -length (back)
     const hull = new THREE.Mesh(
       new THREE.BoxGeometry(2.58, TRAIN_HEIGHT - 0.35, length),
-      makeMat(bodyColor, { roughness: 0.38, metalness: 0.48 })
+      makeMat(bodyColor, { roughness: 0.34 + shade * 0.06, metalness: 0.48 })
     );
     hull.position.set(0, (TRAIN_HEIGHT - 0.35) / 2 + 0.35, -length / 2);
     group.add(hull);
@@ -571,7 +592,7 @@ export function buildObstacleMesh(
         emissive: isMoving ? 0x991b1b : 0x0f172a,
         emissiveIntensity: 0.35,
         metalness: 0.6,
-        roughness: 0.3,
+        roughness: 0.28 + shade * 0.05,
       })
     );
     roof.position.set(0, TRAIN_HEIGHT, -length / 2);
@@ -629,6 +650,7 @@ export function buildObstacleMesh(
     bumper.position.set(0, 0.35, 0.12);
     group.add(bumper);
 
+    applyObjectShadows(group);
     return group;
   }
 
@@ -668,6 +690,7 @@ export function buildObstacleMesh(
     ring.position.y = 0.06;
 
     group.add(legs, body, head, eyeL, eyeR, armL, armR, ring);
+    applyObjectShadows(group);
     return group;
   }
 
@@ -686,6 +709,7 @@ export function buildObstacleMesh(
   topCoin.rotation.x = Math.PI / 2;
   topCoin.position.set(0, 1.65, 0);
   group.add(box, trim, topCoin);
+  applyObjectShadows(group);
   return group;
 }
 
@@ -787,21 +811,34 @@ export interface TrackChunkVisuals {
   railStrips: THREE.Mesh[];
   lavaSideMeshes: THREE.Mesh[];
   decoMeshes: THREE.Mesh[];
+  /** 0..n chunk index; engine re-applies a small lightness offset per biome. */
+  variant: number;
 }
 
-export function buildTrackChunk(length: number, theme: RunnerBiomeTheme): TrackChunkVisuals {
+export function buildTrackChunk(
+  length: number,
+  theme: RunnerBiomeTheme,
+  variant = 0
+): TrackChunkVisuals {
   const group = new THREE.Group();
   const roadWidth = LANE_WIDTH * 3 + 1.4;
+  const shade = ((variant % 3) + 3) % 3;
 
-  // Main elevated volcanic bridge deck
-  const roadMat = makeMat(theme.roadColor, { roughness: 0.78, metalness: 0.18 });
+  // Main elevated volcanic bridge deck (per-chunk roughness/tint variation)
+  const roadMat = makeMat(theme.roadColor, {
+    roughness: 0.72 + shade * 0.08,
+    metalness: 0.18,
+  });
+  roadMat.color.offsetHSL(0, 0, (shade - 1) * 0.03);
   const roadMesh = new THREE.Mesh(new THREE.BoxGeometry(roadWidth, 0.7, length), roadMat);
   roadMesh.position.set(0, -0.35, -length / 2);
   group.add(roadMesh);
 
   // 3 Subway-style double steel rails + sleepers per lane
-  const railMat = makeMat(0x94a3b8, { metalness: 0.82, roughness: 0.25 });
-  const sleeperMat = makeMat(0x334155, { roughness: 0.85 });
+  const railMat = makeMat(0x94a3b8, { metalness: 0.82, roughness: 0.22 + shade * 0.05 });
+  const sleeperMats = ([0x2b3648, 0x334155, 0x3d4b63] as const).map((c) =>
+    makeMat(c, { roughness: 0.85 })
+  );
   const railStrips: THREE.Mesh[] = [];
 
   for (const lane of [-1, 0, 1]) {
@@ -813,7 +850,10 @@ export function buildTrackChunk(length: number, theme: RunnerBiomeTheme): TrackC
     });
     const sleeperCount = Math.floor(length / 2.5);
     for (let s = 0; s < sleeperCount; s++) {
-      const sleeper = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.04, 0.34), sleeperMat);
+      const sleeper = new THREE.Mesh(
+        new THREE.BoxGeometry(1.92, 0.04, 0.34),
+        sleeperMats[(s + shade) % sleeperMats.length]
+      );
       sleeper.position.set(cx, 0.015, -s * 2.5 - 1.25);
       group.add(sleeper);
     }
@@ -857,16 +897,24 @@ export function buildTrackChunk(length: number, theme: RunnerBiomeTheme): TrackC
 
   // Canyon volcanic cliffs / glowing crystals & torch pillars rushing past
   const decoMeshes: THREE.Mesh[] = [];
-  const cliffMat = makeMat(theme.cliffColor, { roughness: 0.88 });
+  const cliffMats = [-0.03, 0, 0.035].map((dl) => {
+    const m = makeMat(theme.cliffColor, { roughness: 0.88 });
+    m.color.offsetHSL(0, 0, dl);
+    return m;
+  });
   const accentMat = makeMat(theme.accentColor, {
     emissive: theme.accentColor,
     emissiveIntensity: 1.0,
   });
 
+  let rockIndex = shade;
   for (let z = 4; z < length; z += 12) {
     for (const side of [-1, 1]) {
       const h = 5 + ((z * 17 + (side > 0 ? 5 : 1)) % 7);
-      const rock = new THREE.Mesh(new THREE.ConeGeometry(2.8, h, 5), cliffMat);
+      const rock = new THREE.Mesh(
+        new THREE.ConeGeometry(2.8, h, 5),
+        cliffMats[rockIndex++ % cliffMats.length]
+      );
       rock.position.set(side * (roadWidth / 2 + 5.2), h / 2 - 2.3, -z);
       rock.rotation.y = z * 0.4;
       group.add(rock);
@@ -881,7 +929,9 @@ export function buildTrackChunk(length: number, theme: RunnerBiomeTheme): TrackC
     }
   }
 
-  return { group, roadMesh, railStrips, lavaSideMeshes, decoMeshes };
+  // Track receives shadows (deck/sleepers/rails); deco stays out of the caster pass.
+  applyObjectShadows(group, false);
+  return { group, roadMesh, railStrips, lavaSideMeshes, decoMeshes, variant };
 }
 
 export function buildLavaWave(): { group: THREE.Group; waveMesh: THREE.Mesh } {

@@ -25,7 +25,20 @@ export type WeaponTier =
   | 'axe_obsidian_kb1'
   | 'axe_obsidian_kb2'
   | 'axe_obsidian_kb3';
-export type SkinId = 'cyber' | 'magma' | 'ninja' | 'astro_cat' | 'skeleton' | 'phoenix';
+export type SkinId =
+  | 'cyber'
+  | 'magma'
+  | 'ninja'
+  | 'astro_cat'
+  | 'skeleton'
+  | 'phoenix'
+  | 'basslava'
+  | 'basalt_guardian'
+  | 'lava_surfer'
+  | 'obsidian_monarch'
+  | 'crater_keeper'
+  | 'crater_phoenix'
+  | 'abyss_champion';
 export type BiomeId = 'magma' | 'fortress' | 'crystal' | 'sky';
 export type AchievementId =
   | 'first_win'
@@ -44,6 +57,45 @@ export type AchievementId =
 
 export interface SkinDefinition {
   id: SkinId;
+  /** i18n keys (`skin.<id>.title|desc`); `nameRu`/`descriptionRu` stay as fallback text. */
+  nameKey?: string;
+  descriptionKey?: string;
+  nameRu: string;
+  descriptionRu: string;
+  price: number;
+  primaryColor: string;
+  secondaryColor: string;
+  accentColor: string;
+  trailColor: number;
+  glowColor: number;
+}
+
+export type DecorationSeason = 'evergreen' | 'winter' | 'halloween' | 'summer';
+export type DecorationKind = 'hat' | 'trail' | 'garland' | 'aura';
+export type DecorationId =
+  | 'ember_beanie'
+  | 'ember_trail'
+  | 'guardian_aura'
+  | 'frost_hat'
+  | 'new_year_garland'
+  | 'snow_trail'
+  | 'winter_aura'
+  | 'pumpkin_hat'
+  | 'witch_garland'
+  | 'ghost_trail'
+  | 'phantom_aura'
+  | 'beach_hat'
+  | 'sun_garland'
+  | 'solar_trail'
+  | 'solar_aura';
+
+export interface DecorationDefinition {
+  id: DecorationId;
+  season: DecorationSeason;
+  kind: DecorationKind;
+  /** i18n keys (`decor.<id>.title|desc`); `nameRu`/`descriptionRu` stay as fallback text. */
+  nameKey: string;
+  descriptionKey: string;
   nameRu: string;
   descriptionRu: string;
   price: number;
@@ -218,6 +270,8 @@ export interface HighScores {
   coins: number;
   unlockedSkins: SkinId[];
   selectedSkin: SkinId;
+  unlockedDecorations: DecorationId[];
+  equippedDecorations: DecorationId[];
   achievements: AchievementId[];
   soundMuted: boolean;
   musicMuted: boolean;

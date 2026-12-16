@@ -1,5 +1,15 @@
 import Phaser from 'phaser';
 import { soundEngine } from '../managers';
+import {
+  BG_CSS,
+  FONT_BODY,
+  FONT_DISPLAY,
+  INFO,
+  RADIUS_MD,
+  SURFACE,
+  SURFACE_2,
+  TEXT_CSS,
+} from './theme';
 
 export const UI_TEXT_RESOLUTION =
   typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 2, 2) : 2;
@@ -12,9 +22,9 @@ export function createCrispText(
   style: Phaser.Types.GameObjects.Text.TextStyle = {}
 ): Phaser.GameObjects.Text {
   return scene.add.text(x, y, value, {
-    fontFamily: 'Rubik, Arial, sans-serif',
+    fontFamily: `${FONT_BODY}, Arial, sans-serif`,
     resolution: UI_TEXT_RESOLUTION,
-    stroke: '#050814',
+    stroke: BG_CSS,
     strokeThickness: 3,
     ...style,
   });
@@ -40,12 +50,12 @@ export function createCrispButton(
 ): Phaser.GameObjects.Container {
   const width = opts.width,
     height = opts.height,
-    r = opts.radius ?? 14;
+    r = opts.radius ?? RADIUS_MD;
   const bg = scene.add.graphics();
   const draw = (fill: number) => {
     bg.clear();
     bg.fillStyle(fill, 0.86).fillRoundedRect(-width / 2, -height / 2, width, height, r);
-    bg.lineStyle(2, opts.borderColor ?? 0x7dd3fc, 0.48).strokeRoundedRect(
+    bg.lineStyle(2, opts.borderColor ?? INFO, 0.48).strokeRoundedRect(
       -width / 2,
       -height / 2,
       width,
@@ -53,18 +63,18 @@ export function createCrispButton(
       r
     );
   };
-  draw(opts.fillColor ?? 0x07111f);
+  draw(opts.fillColor ?? SURFACE);
   const text = createCrispText(scene, 0, 0, opts.label, {
-    fontFamily: `${opts.fontFamily ?? 'Russo One'}, Rubik, Arial, sans-serif`,
+    fontFamily: `${opts.fontFamily ?? FONT_DISPLAY}, ${FONT_BODY}, Arial, sans-serif`,
     fontSize: `${opts.fontSize ?? 16}px`,
-    color: opts.textColor ?? '#ffffff',
+    color: opts.textColor ?? TEXT_CSS,
   }).setOrigin(0.5);
   const zone = scene.add.zone(0, 0, width, height).setInteractive({ useHandCursor: true });
   zone.on('pointerover', () => {
-    draw(opts.hoverFillColor ?? opts.fillColor ?? 0x102033);
+    draw(opts.hoverFillColor ?? opts.fillColor ?? SURFACE_2);
     soundEngine.playUiHover();
   });
-  zone.on('pointerout', () => draw(opts.fillColor ?? 0x07111f));
+  zone.on('pointerout', () => draw(opts.fillColor ?? SURFACE));
   zone.on('pointerdown', () => {
     soundEngine.playUiClick();
     opts.onClick();

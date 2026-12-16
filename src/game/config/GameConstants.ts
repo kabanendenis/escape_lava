@@ -1,3 +1,5 @@
+import { BG, BG_CSS, BORDER, BORDER_STRONG, INFO, TEXT_CSS } from '../ui/theme';
+
 export const GAME_WIDTH = 960;
 export const GAME_HEIGHT = 600;
 
@@ -50,14 +52,16 @@ export const CAMERA = {
   LOOK_AHEAD_Y: -100,
 };
 
+// Values mirror src/game/ui/theme.ts (source of truth: src/ui/tokens.css).
+// COIN keeps its gold: no token equivalent exists.
 export const COLORS = {
-  BACKGROUND: 0x1a1a2e,
-  PLATFORM: 0x8b7355,
-  LADDER: 0x654321,
-  PORTAL: 0x4444ff,
+  BACKGROUND: BG,
+  PLATFORM: BORDER_STRONG,
+  LADDER: BORDER,
+  PORTAL: INFO,
   COIN: 0xffcc33,
-  UI_TEXT: '#ffffff',
-  UI_SHADOW: '#000000',
+  UI_TEXT: TEXT_CSS,
+  UI_SHADOW: BG_CSS,
 };
 
 export const SCENES = {

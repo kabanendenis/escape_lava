@@ -1,0 +1,79 @@
+/* Typography: display = Barlow Condensed (600/700, uppercase), body = Inter. */
+
+.el-display-xl {
+  font-family: var(--el-font-display);
+  font-weight: 700;
+  font-size: var(--el-text-display-xl);
+  line-height: var(--el-leading-tight);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin: 0;
+}
+
+.el-display-lg {
+  font-family: var(--el-font-display);
+  font-weight: 600;
+  font-size: var(--el-text-display-lg);
+  line-height: var(--el-leading-tight);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin: 0;
+}
+
+.el-title {
+  font-family: var(--el-font-display);
+  font-weight: 600;
+  font-size: var(--el-text-title);
+  line-height: var(--el-leading-tight);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  margin: 0;
+}
+
+.el-subtitle {
+  font-family: var(--el-font-body);
+  font-weight: 600;
+  font-size: var(--el-text-subtitle);
+  line-height: var(--el-leading-normal);
+  margin: 0;
+}
+
+.el-body {
+  font-family: var(--el-font-body);
+  font-weight: 400;
+  font-size: var(--el-text-body);
+  line-height: var(--el-leading-normal);
+  margin: 0;
+}
+
+.el-caption {
+  font-family: var(--el-font-body);
+  font-weight: 400;
+  font-size: var(--el-text-caption);
+  line-height: var(--el-leading-normal);
+  color: var(--el-text-muted);
+  margin: 0;
+}
+
+.el-overline {
+  font-family: var(--el-font-body);
+  font-weight: 600;
+  font-size: var(--el-text-overline);
+  line-height: 1.3;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--el-text-muted);
+  margin: 0;
+}
+
+.el-muted {
+  color: var(--el-text-muted);
+}
+
+/* Tabular display numbers (scores, timers, values). */
+.el-num {
+  font-family: var(--el-font-display);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}

@@ -1,0 +1,55 @@
+/* In-game DOM HUD chips/bars (later waves). Update via state changes, never per-frame DOM rebuilds. */
+
+.el-hud {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + var(--el-space-3));
+  left: max(var(--el-space-4), env(safe-area-inset-left, 0px));
+  right: max(var(--el-space-4), env(safe-area-inset-right, 0px));
+  z-index: var(--el-z-hud);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--el-space-3);
+  pointer-events: none;
+  color: var(--el-text);
+  font-family: var(--el-font-body);
+}
+
+.el-hud__chip {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--el-space-2);
+  min-height: var(--el-control-h-sm);
+  padding: var(--el-space-1) var(--el-space-3);
+  background: color-mix(in srgb, var(--el-surface) 86%, transparent);
+  border: var(--el-border-w) solid var(--el-border-strong);
+  border-radius: var(--el-radius-full);
+  font-family: var(--el-font-display);
+  font-weight: 600;
+  font-size: var(--el-text-subtitle);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.03em;
+  box-shadow: var(--el-shadow-sm);
+}
+.el-hud__chip .el-icon {
+  color: var(--el-accent-text);
+}
+
+.el-hud__bar {
+  display: block;
+  min-width: 5rem;
+  height: 0.5rem;
+  border-radius: var(--el-radius-full);
+  background: var(--el-surface-2);
+  border: var(--el-border-w) solid var(--el-border);
+  overflow: hidden;
+}
+.el-hud__bar > span,
+.el-hud__bar-fill {
+  display: block;
+  height: 100%;
+  background: var(--el-accent);
+  border-radius: inherit;
+  transition: width var(--el-duration-med) var(--el-ease);
+}

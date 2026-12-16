@@ -47,12 +47,16 @@ function render(id: ScreenId, params: ScreenParams): void {
 }
 
 export function navigate(id: ScreenId, params: ScreenParams = {}): void {
+  // Wave1: some screens land in wave2. Navigating to an unregistered id is a
+  // no-op (history untouched) instead of pushing an entry that renders nothing.
+  if (!factories.has(id)) return;
   history.push({ id, params });
   render(id, params);
 }
 
 /** Replace current screen without adding history (e.g. re-render after language change). */
 export function replace(id: ScreenId, params: ScreenParams = {}): void {
+  if (!factories.has(id)) return;
   if (history.length) history[history.length - 1] = { id, params };
   else history.push({ id, params });
   render(id, params);

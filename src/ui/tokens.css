@@ -1,0 +1,143 @@
+/*
+ * Escape Lava 4.0 design tokens — Obsidian & Embers.
+ * Single source of truth for DOM UI color/size/motion. No hardcoded hex outside this file.
+ * Theme switch: document.documentElement.dataset.theme = 'obsidian' | 'bright' (default obsidian).
+ * Optional in-game reduce-motion setting: document.documentElement.dataset.reduceMotion = 'true'.
+ */
+@import '@fontsource/barlow-condensed/600.css';
+@import '@fontsource/barlow-condensed/700.css';
+@import '@fontsource/inter/400.css';
+@import '@fontsource/inter/500.css';
+@import '@fontsource/inter/600.css';
+@import '@fontsource/inter/700.css';
+
+:root,
+:root[data-theme='obsidian'] {
+  --el-bg: #161210;
+  --el-surface: #211b17;
+  --el-surface-2: #2c251f;
+  --el-surface-3: #3a3129;
+  --el-border: #463b31;
+  --el-border-strong: #5f5041;
+  --el-text: #f4ede3;
+  --el-text-muted: #b8a894;
+  --el-text-faint: #9a8a74;
+
+  --el-accent: #f96d1b;
+  --el-accent-hover: #ff8438;
+  --el-accent-active: #e05a0e;
+  --el-accent-ink: #241304;
+  --el-accent-text: #ff8f4d;
+
+  --el-info: #38b6d9;
+  --el-info-text: #7dd7f2;
+  --el-info-ink: #06222b;
+
+  --el-danger: #f0524a;
+  --el-danger-hover: #f56a61;
+  --el-danger-active: #d93b33;
+  --el-danger-ink: #2b0705;
+  --el-danger-text: #ff7a70;
+
+  --el-success: #53b981;
+  --el-success-text: #74d69f;
+
+  --el-focus: #5fd4e6;
+  --el-overlay: rgb(10 7 5 / 68%);
+  --el-skeleton: #2c251f;
+  --el-shadow-sm: 0 1px 2px rgb(0 0 0 / 35%);
+  --el-shadow-md: 0 8px 24px rgb(0 0 0 / 40%);
+  --el-shadow-lg: 0 24px 64px rgb(0 0 0 / 55%);
+  --el-slider-track: #2c251f;
+  --el-toggle-track: #2c251f;
+}
+
+:root[data-theme='bright'] {
+  --el-bg: #f5efe6;
+  --el-surface: #fffdf8;
+  --el-surface-2: #eee4d3;
+  --el-surface-3: #e3d5be;
+  --el-border: #d5c4ab;
+  --el-border-strong: #b39b7a;
+  --el-text: #2a2118;
+  --el-text-muted: #6d5d49;
+  --el-text-faint: #77644c;
+
+  --el-accent: #bc4d07;
+  --el-accent-hover: #a84305;
+  --el-accent-active: #8f3804;
+  --el-accent-ink: #fff7ee;
+  --el-accent-text: #9c3f05;
+
+  --el-info: #0e7d99;
+  --el-info-text: #0b6b84;
+  --el-info-ink: #ffffff;
+
+  --el-danger: #c92a22;
+  --el-danger-hover: #b02318;
+  --el-danger-active: #9c1d15;
+  --el-danger-ink: #ffffff;
+  --el-danger-text: #b02318;
+
+  --el-success: #1e8a4c;
+  --el-success-text: #146c3a;
+
+  --el-focus: #0b6b84;
+  --el-overlay: rgb(43 32 20 / 45%);
+  --el-skeleton: #eee4d3;
+  --el-shadow-sm: 0 1px 2px rgb(42 33 24 / 12%);
+  --el-shadow-md: 0 8px 24px rgb(42 33 24 / 16%);
+  --el-shadow-lg: 0 24px 64px rgb(42 33 24 / 22%);
+  --el-slider-track: #eee4d3;
+  --el-toggle-track: #eee4d3;
+}
+
+:root {
+  /* Focus ring: 2px gap + 2px ring (game-ui-ux rule). */
+  --el-focus-ring: 0 0 0 2px var(--el-bg), 0 0 0 4px var(--el-focus);
+  --el-focus-ring-inset: inset 0 0 0 2px var(--el-surface), inset 0 0 0 4px var(--el-focus);
+
+  --el-font-display: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  --el-font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --el-text-display-xl: clamp(2.75rem, 6vw, 4rem);
+  --el-text-display-lg: clamp(2rem, 4.5vw, 3rem);
+  --el-text-title: 1.5rem;
+  --el-text-subtitle: 1.125rem;
+  --el-text-body: 1rem;
+  --el-text-sm: 0.875rem;
+  --el-text-caption: 0.8125rem;
+  --el-text-overline: 0.75rem;
+  --el-leading-tight: 1.05;
+  --el-leading-normal: 1.45;
+
+  /* 4/8 spacing grid. */
+  --el-space-1: 0.25rem;
+  --el-space-2: 0.5rem;
+  --el-space-3: 0.75rem;
+  --el-space-4: 1rem;
+  --el-space-5: 1.25rem;
+  --el-space-6: 1.5rem;
+  --el-space-8: 2rem;
+  --el-space-10: 2.5rem;
+  --el-space-12: 3rem;
+
+  --el-radius-sm: 0.5rem;
+  --el-radius-md: 0.75rem;
+  --el-radius-lg: 1.125rem;
+  --el-radius-full: 999px;
+
+  --el-control-h: 2.75rem;
+  --el-control-h-sm: 2.25rem;
+  --el-control-h-lg: 3.375rem;
+  --el-border-w: 1px;
+
+  --el-duration-fast: 120ms;
+  --el-duration-med: 200ms;
+  --el-duration-slow: 320ms;
+  --el-ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+
+  --el-z-hud: 50;
+  --el-z-modal: 100;
+  --el-z-toast: 120;
+}

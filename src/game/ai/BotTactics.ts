@@ -66,14 +66,14 @@ export const BOT_RANK_META: Record<BotRank, BotRankMeta> = {
     badge: '🐣',
     colorHex: '#9ca3af',
     colorNum: 0x9ca3af,
-    reactionMs: 420,
-    aggression: 0.28,
+    reactionMs: 300,
+    aggression: 0.3,
     dodgeChance: 0,
     pickupAwareness: 0,
     edgeGuardWeight: 0,
     teamFocusWeight: 0,
     kiteWeight: 0,
-    lavaCautionPx: 80,
+    lavaCautionPx: 150,
   },
   FIGHTERS: {
     level: 2,
@@ -83,14 +83,14 @@ export const BOT_RANK_META: Record<BotRank, BotRankMeta> = {
     badge: '🥊',
     colorHex: '#38bdf8',
     colorNum: 0x38bdf8,
-    reactionMs: 290,
-    aggression: 0.55,
-    dodgeChance: 0.12,
-    pickupAwareness: 0.25,
-    edgeGuardWeight: 0.12,
-    teamFocusWeight: 0.12,
-    kiteWeight: 0.12,
-    lavaCautionPx: 120,
+    reactionMs: 220,
+    aggression: 0.62,
+    dodgeChance: 0.22,
+    pickupAwareness: 0.4,
+    edgeGuardWeight: 0.2,
+    teamFocusWeight: 0.2,
+    kiteWeight: 0.2,
+    lavaCautionPx: 170,
   },
   PROS: {
     level: 3,
@@ -100,14 +100,14 @@ export const BOT_RANK_META: Record<BotRank, BotRankMeta> = {
     badge: '⚔',
     colorHex: '#4ade80',
     colorNum: 0x4ade80,
-    reactionMs: 200,
-    aggression: 0.72,
-    dodgeChance: 0.38,
-    pickupAwareness: 0.75,
-    edgeGuardWeight: 0.3,
-    teamFocusWeight: 0.35,
-    kiteWeight: 0.35,
-    lavaCautionPx: 155,
+    reactionMs: 150,
+    aggression: 0.78,
+    dodgeChance: 0.5,
+    pickupAwareness: 0.8,
+    edgeGuardWeight: 0.45,
+    teamFocusWeight: 0.5,
+    kiteWeight: 0.5,
+    lavaCautionPx: 185,
   },
   CHAMPIONS: {
     level: 4,
@@ -117,14 +117,14 @@ export const BOT_RANK_META: Record<BotRank, BotRankMeta> = {
     badge: '👑',
     colorHex: '#facc15',
     colorNum: 0xfacc15,
-    reactionMs: 130,
-    aggression: 0.85,
-    dodgeChance: 0.75,
-    pickupAwareness: 0.9,
-    edgeGuardWeight: 0.85,
-    teamFocusWeight: 0.6,
-    kiteWeight: 0.85,
-    lavaCautionPx: 185,
+    reactionMs: 95,
+    aggression: 0.9,
+    dodgeChance: 0.85,
+    pickupAwareness: 0.92,
+    edgeGuardWeight: 0.9,
+    teamFocusWeight: 0.75,
+    kiteWeight: 0.9,
+    lavaCautionPx: 200,
   },
   LEGENDS: {
     level: 5,
@@ -134,14 +134,14 @@ export const BOT_RANK_META: Record<BotRank, BotRankMeta> = {
     badge: '🔥',
     colorHex: '#ff6b1a',
     colorNum: 0xff6b1a,
-    reactionMs: 75,
+    reactionMs: 55,
     aggression: 1,
-    dodgeChance: 0.95,
+    dodgeChance: 0.98,
     pickupAwareness: 1,
     edgeGuardWeight: 1,
     teamFocusWeight: 1,
     kiteWeight: 1,
-    lavaCautionPx: 215,
+    lavaCautionPx: 225,
   },
 };
 
@@ -190,7 +190,7 @@ export interface SlopeRankProfile {
 /** Shared 5-tier definitions for SlopeScene (Wave 2C) — same AI, slope tuning. */
 export const SLOPE_RANK_PROFILES: Record<BotRank, SlopeRankProfile> = {
   NOOBS: {
-    speedMult: 0.86,
+    speedMult: 0.92,
     jumpPrecision: 0.55,
     burstChance: 0.03,
     draftBonus: 0,
@@ -198,7 +198,7 @@ export const SLOPE_RANK_PROFILES: Record<BotRank, SlopeRankProfile> = {
     labelRu: 'Нубы',
   },
   FIGHTERS: {
-    speedMult: 0.94,
+    speedMult: 1.0,
     jumpPrecision: 0.74,
     burstChance: 0.08,
     draftBonus: 0.25,
@@ -206,7 +206,7 @@ export const SLOPE_RANK_PROFILES: Record<BotRank, SlopeRankProfile> = {
     labelRu: 'Бойцы',
   },
   PROS: {
-    speedMult: 1.0,
+    speedMult: 1.06,
     jumpPrecision: 0.88,
     burstChance: 0.14,
     draftBonus: 0.5,
@@ -214,7 +214,7 @@ export const SLOPE_RANK_PROFILES: Record<BotRank, SlopeRankProfile> = {
     labelRu: 'Про',
   },
   CHAMPIONS: {
-    speedMult: 1.12,
+    speedMult: 1.15,
     jumpPrecision: 0.95,
     burstChance: 0.22,
     draftBonus: 0.9,
@@ -222,7 +222,7 @@ export const SLOPE_RANK_PROFILES: Record<BotRank, SlopeRankProfile> = {
     labelRu: 'Чемпионы',
   },
   LEGENDS: {
-    speedMult: 1.2,
+    speedMult: 1.25,
     jumpPrecision: 1,
     burstChance: 0.32,
     draftBonus: 1.3,
@@ -448,6 +448,8 @@ function bestLadderDown(
     if (ladder.topY > self.y + 44) continue;
     if (ladder.bottomY < self.y + 8) continue;
     if (ladder.bottomY < goalY - 40) continue;
+    // Never climb down a ladder whose foot is already at the lava surface.
+    if (ladder.bottomY > world.lavaY - 60) continue;
     const cost =
       Math.abs(ladder.x - self.x) * 1.5 + Math.max(0, goalY - ladder.bottomY) * 2;
     if (cost < bestCost) {
@@ -458,11 +460,82 @@ function bestLadderDown(
   return best;
 }
 
+/** A goal whose centre is this close to the lava is not worth dropping for. */
+const LAVA_DROP_MARGIN_PX = 80;
+
+/** True when an intact platform above the lava spans `x` (with padding). */
+function hasLandingAt(
+  world: ArenaWorldSnapshot,
+  x: number,
+  padPx = 16,
+): boolean {
+  return world.platforms.some(
+    (platform) =>
+      platform.intact &&
+      platform.y < world.lavaY - 24 &&
+      x >= platform.x - platform.width / 2 - padPx &&
+      x <= platform.x + platform.width / 2 + padPx,
+  );
+}
+
+/**
+ * Lava-drop guard: while grounded, never walk off the current platform's
+ * edge unless another intact platform above the lava can actually catch the
+ * fall — either just beyond that edge or under the goal itself. Walking off
+ * an edge with no landing is how bots used to path straight into the lava.
+ */
+function guardAgainstLavaDrop(
+  move: Move,
+  self: ArenaFighterSnapshot,
+  world: ArenaWorldSnapshot,
+  goalX: number,
+): Move {
+  if (!self.onGround || self.onLadder) return move;
+  const under = platformUnder(self, world);
+  if (!under) return move;
+  const left = under.x - under.width / 2;
+  const right = under.x + under.width / 2;
+  const directions: Array<{ pressed: boolean; edge: number; atEdge: boolean }> = [
+    { pressed: move.left, edge: left, atEdge: self.x <= left + 16 },
+    { pressed: move.right, edge: right, atEdge: self.x >= right - 16 },
+  ];
+  for (const { pressed, edge, atEdge } of directions) {
+    if (!pressed || !atEdge) continue;
+    const dir = edge === right ? 1 : -1;
+    const beyondX = edge + dir * 30;
+    const landingBeyond = world.platforms.some((platform) => {
+      if (!platform.intact || platform === under) return false;
+      if (platform.y >= world.lavaY - 24) return false;
+      if (platform.y < self.y - 60 || platform.y > self.y + 220) return false;
+      const pLeft = platform.x - platform.width / 2;
+      const pRight = platform.x + platform.width / 2;
+      const reachMin = Math.min(edge, edge + dir * 180) - 24;
+      const reachMax = Math.max(edge, edge + dir * 180) + 24;
+      return pRight >= reachMin && pLeft <= reachMax && beyondX >= pLeft - 40 && beyondX <= pRight + 40;
+    });
+    if (!landingBeyond && !hasLandingAt(world, goalX)) {
+      if (dir < 0) move.left = false;
+      else move.right = false;
+    }
+  }
+  return move;
+}
+
+/** Predicted X of a foe: higher ranks lead their movement (timing only). */
+function predictX(fighter: ArenaFighterSnapshot, level: number): number {
+  const horizon =
+    level <= 1 ? 0 : level === 2 ? 0.08 : level === 3 ? 0.18 : level === 4 ? 0.22 : 0.28;
+  if (horizon === 0) return fighter.x;
+  return fighter.x + clamp(fighter.vx * horizon, -90, 90);
+}
+
 /**
  * Platform & ladder navigator: emits movement inputs that walk/climb/drop
  * toward `(goalX, goalY)`. Climbs ladders when the goal is higher, descends
  * ladders or walks off the nearest safe ledge when it is lower, and hops
  * small same-tier gaps when the goal lies just past a platform edge.
+ * `level` widens ladder alignment/step-off tolerances (L2+ climbs reliably;
+ * NOOBS keep the clumsy tolerances that keep them beatable).
  */
 function moveTowardGoal(
   self: ArenaFighterSnapshot,
@@ -470,6 +543,7 @@ function moveTowardGoal(
   goalX: number,
   goalY: number,
   stopWithinPx = 12,
+  level = 1,
 ): Move {
   const move = noMove();
   const dx = goalX - self.x;
@@ -481,9 +555,12 @@ function moveTowardGoal(
     }
   };
 
+  const ladderAlignPx = level <= 1 ? 16 : level === 2 ? 24 : 28;
+  const ladderStepPx = level >= 3 ? 24 : 30;
+
   if (self.onLadder) {
-    if (dy < -30) move.up = true;
-    else if (dy > 30) move.down = true;
+    if (dy < -ladderStepPx) move.up = true;
+    else if (dy > ladderStepPx) move.down = true;
     else towardGoal(); // level with the goal: step off the ladder sideways
     return move;
   }
@@ -493,7 +570,7 @@ function moveTowardGoal(
     const ladder = bestLadderUp(self, world, goalY);
     if (ladder) {
       const ladderDx = ladder.x - self.x;
-      if (Math.abs(ladderDx) > 16) {
+      if (Math.abs(ladderDx) > ladderAlignPx) {
         if (ladderDx < 0) move.left = true;
         else move.right = true;
         if (!self.onGround && self.vy > 120) move.jump = true;
@@ -503,24 +580,40 @@ function moveTowardGoal(
       }
     } else {
       towardGoal();
-      if (self.onGround && Math.abs(dx) < 150) move.jump = true;
+      // Jump for the higher goal only when still over the current platform
+      // or when a landing above the lava actually spans the goal X.
+      const underNow = self.onGround ? platformUnder(self, world) : null;
+      const overPlatform =
+        underNow !== null &&
+        self.x >= underNow.x - underNow.width / 2 - 10 &&
+        self.x <= underNow.x + underNow.width / 2 + 10;
+      if (
+        self.onGround &&
+        Math.abs(dx) < 150 &&
+        (overPlatform || hasLandingAt(world, goalX))
+      ) {
+        move.jump = true;
+      }
     }
-    return move;
+    return guardAgainstLavaDrop(move, self, world, goalX);
   }
 
   if (dy > 34) {
     // Goal is lower: descend a ladder if one reaches down, else walk off
     // the ledge of the platform underfoot (never jump — a drop is wanted).
+    // But never drop toward a goal sitting at the lava surface, and never
+    // walk off an edge with no landing platform above the lava below.
+    if (goalY > world.lavaY - LAVA_DROP_MARGIN_PX) return move;
     const ladder = bestLadderDown(self, world, goalY);
     if (ladder && Math.abs(ladder.x - self.x) <= Math.abs(dx) + 90) {
       const ladderDx = ladder.x - self.x;
-      if (Math.abs(ladderDx) > 16) {
+      if (Math.abs(ladderDx) > ladderAlignPx) {
         if (ladderDx < 0) move.left = true;
         else move.right = true;
       } else {
         move.down = true;
       }
-      return move;
+      return guardAgainstLavaDrop(move, self, world, goalX);
     }
     const under = self.onGround ? platformUnder(self, world) : null;
     if (under) {
@@ -530,7 +623,7 @@ function moveTowardGoal(
         dx < -10 ? left + 4 : dx > 10 ? right - 4 : self.x - left <= right - self.x ? left + 4 : right - 4;
       if (self.x > edgeX + 6) move.left = true;
       else if (self.x < edgeX - 6) move.right = true;
-      return move;
+      return guardAgainstLavaDrop(move, self, world, goalX);
     }
     towardGoal();
     return move;
@@ -545,12 +638,18 @@ function moveTowardGoal(
       const right = under.x + under.width / 2;
       const edgeX = move.left ? left : right;
       const beyond = move.left ? goalX < left : goalX > right;
-      if (beyond && Math.abs(self.x - edgeX) < 20 && Math.abs(goalX - edgeX) < 130) {
+      if (
+        beyond &&
+        Math.abs(self.x - edgeX) < 20 &&
+        Math.abs(goalX - edgeX) < 130 &&
+        goalY < world.lavaY - 60 &&
+        hasLandingAt(world, goalX)
+      ) {
         move.jump = true;
       }
     }
   }
-  return move;
+  return guardAgainstLavaDrop(move, self, world, goalX);
 }
 
 /** Nearest intact, non-crumbling platform point clear of the lava (escape goal). */
@@ -568,6 +667,7 @@ function safeEscapeGoal(
     const score =
       horizontal +
       (platform.crumbling ? 500 : 0) +
+      (platform.y > world.lavaY - 60 ? 900 : 0) +
       Math.max(0, platform.y - (world.lavaY - 150)) * 2.2 +
       (platform.y >= self.y - 10 ? 260 : 0) -
       (self.y - platform.y) * 0.25;
@@ -596,9 +696,11 @@ function highestSafeGoal(world: ArenaWorldSnapshot): { x: number; y: number } | 
 function isCriticalEscape(
   self: ArenaFighterSnapshot,
   world: ArenaWorldSnapshot,
+  meta?: BotRankMeta,
 ): boolean {
   const lavaDist = world.lavaY - self.y;
-  if (lavaDist < 120) return true;
+  const criticalDist = meta ? Math.max(120, meta.lavaCautionPx * 0.8) : 120;
+  if (lavaDist < criticalDist) return true;
   const under = platformUnder(self, world);
   if (under?.crumbling && !self.onLadder) return true;
   if (self.vy > 380 && lavaDist < 260) return true;
@@ -637,7 +739,9 @@ function selectTarget(
       score = distance;
     } else {
       score = distance;
-      score -= (1 - hpFraction(foe)) * 170 * (0.4 + meta.teamFocusWeight * 0.6);
+      // Low-HP finishes matter more the higher the rank (L4+ hunts them).
+      const lowHpScale = meta.level >= 4 ? 1.3 : 1;
+      score -= (1 - hpFraction(foe)) * 170 * (0.4 + meta.teamFocusWeight * 0.6) * lowHpScale;
       score -= foe.armor === 0 ? 45 * meta.aggression : Math.max(0, 20 - foe.armor * 4);
       if (!foe.canTakeDamage) score += 35;
       // Team focus: an ally already pressuring this foe from the opposite
@@ -652,6 +756,18 @@ function selectTarget(
           sign(self.x - foe.x) !== 0,
       );
       if (flankingAlly) score -= 110 * meta.teamFocusWeight;
+      // LEGENDS focus fire from the start: any ally already on this foe
+      // pulls the bot onto the same target, flanked or not.
+      if (meta.level >= 5) {
+        const allyOnFoe = world.fighters.some(
+          (fighter) =>
+            fighter.alive &&
+            fighter.id !== self.id &&
+            fighter.team === self.team &&
+            dist(fighter.x, fighter.y, foe.x, foe.y) < 280,
+        );
+        if (allyOnFoe) score -= 85 * meta.teamFocusWeight;
+      }
       if (personality === 'ASSASSIN') {
         const backExposed = sign(foe.x - self.x) === foe.facing;
         if (backExposed) score -= 55;
@@ -694,8 +810,10 @@ function pickupValue(
 
 /**
  * Attack gating: range/vertical/cooldown aware. Level 3+ refuses to waste a
- * swing on i-frames (`!target.canTakeDamage`); NOOBS only connect point-blank
- * and whiff often, which keeps them genuinely beatable.
+ * swing on i-frames (`!target.canTakeDamage`) and leads a moving foe
+ * (predictive reach). NOOBS still whiff at the edge of their reach and on
+ * the slow 300ms reaction — genuinely beatable — but point-blank swings
+ * connect instead of missing in your face.
  */
 function shouldAttack(
   self: ArenaFighterSnapshot,
@@ -706,11 +824,19 @@ function shouldAttack(
   if (self.attackCooldownRemainingMs > 0) return false;
   if (meta.level >= 3 && !target.canTakeDamage) return false;
   const range = self.weaponRange > 0 ? self.weaponRange : 70;
-  const rangeFactor = meta.level === 1 ? 0.52 : meta.level === 2 ? 0.66 : 0.8;
+  const rangeFactor =
+    meta.level === 1 ? 0.74 : meta.level === 2 ? 0.8 : meta.level === 3 ? 0.85 : 0.88;
   const behindTarget =
     sign(self.x - target.x) === -target.facing;
   const reach = range * rangeFactor * (personality === 'ASSASSIN' && behindTarget ? 1.12 : 1);
-  return Math.abs(target.x - self.x) <= reach && Math.abs(target.y - self.y) <= 56;
+  const dx = Math.abs(target.x - self.x);
+  const dy = Math.abs(target.y - self.y);
+  // Point-blank always connects (all ranks): a face-to-face whiff was the
+  // cheapest "dumb bot" tell, especially at L1.
+  if (dx <= 36 && dy <= 44) return true;
+  const effectiveDx =
+    meta.level >= 3 ? Math.abs(predictX(target, meta.level) - self.x) : dx;
+  return effectiveDx <= reach && dy <= 56;
 }
 
 interface Candidate {
@@ -748,7 +874,7 @@ export function decideArenaBotMove(
   if (
     memory.cachedAction &&
     now < memory.nextDecisionAt &&
-    !isCriticalEscape(self, world)
+    !isCriticalEscape(self, world, meta)
   ) {
     return { ...memory.cachedAction, callout: undefined };
   }
@@ -775,9 +901,12 @@ export function decideArenaBotMove(
       // Graded urgency: merely entering the caution radius scores ~55 (below
       // ENGAGE/KITE, so bots keep fighting on low platforms while the lava is
       // still dormant), but the curve steepens fast as it closes in — a bot
-      // ~100px above the surface abandons the fight instantly.
+      // ~100px above the surface abandons the fight instantly. Deep inside
+      // the radius the escape outbids every combat intent outright: no bot,
+      // NOOBS included, paths onward into the lava.
       const urgency = 1 - clamp(lavaDist / dangerDist, 0, 1);
       score = Math.max(score, 55 + 150 * Math.pow(urgency, 1.6));
+      if (lavaDist < dangerDist * 0.65) score = Math.max(score, 175);
     }
     if (onCrumbling) score = Math.max(score, 150);
     if (self.vy > 320 && lavaDist < 340) score = Math.max(score, 160);
@@ -826,7 +955,7 @@ export function decideArenaBotMove(
       candidates.push({
         intent: 'BACKSTAB',
         score,
-        goalX: clamp(target.x - target.facing * 55, 30, world.width - 30),
+        goalX: clamp(predictX(target, level) - target.facing * 55, 30, world.width - 30),
         goalY: target.y,
         stopWithinPx: 14,
       });
@@ -866,7 +995,7 @@ export function decideArenaBotMove(
         candidates.push({
           intent: 'EDGE_PUSH',
           score,
-          goalX: clamp(target.x - pushDir * Math.max(38, weaponRange * 0.55), 30, world.width - 30),
+          goalX: clamp(predictX(target, level) - pushDir * Math.max(38, weaponRange * 0.55), 30, world.width - 30),
           goalY: target.y,
           stopWithinPx: 12,
         });
@@ -883,11 +1012,16 @@ export function decideArenaBotMove(
     ) {
       const alignment = 1 - Math.abs(dxToTarget) / 150;
       const aboveBonus = self.y < target.y - 28 && self.y > target.y - 180 ? 8 : 0;
-      const score = (58 + alignment * 22 + aboveBonus) * personalityMul(1.35, 0.8, 1.1);
+      // LEGENDS chain stomps: a low-HP or ally-pressured foe below gets the
+      // extra follow-up weight that turns one stomp into a combo.
+      const legendChainBonus =
+        level >= 5 ? (hpFraction(target) <= 0.45 ? 16 : 0) + (targetDist < 180 ? 8 : 0) : 0;
+      const score =
+        (58 + alignment * 22 + aboveBonus) * personalityMul(1.35, 0.8, 1.1) + legendChainBonus;
       candidates.push({
         intent: 'STOMP',
         score,
-        goalX: target.x,
+        goalX: predictX(target, level),
         goalY: target.y,
         stopWithinPx: 10,
       });
@@ -899,10 +1033,25 @@ export function decideArenaBotMove(
     {
       const focusBonus =
         level >= 5 && hpFraction(target) <= 0.45 ? 12 * meta.teamFocusWeight : 0;
+      // Combo follow-up (PROS+): swing again the moment the weapon is back
+      // in range, and chase a launched foe (high knockback vx) to its
+      // landing instead of staring at where it was.
+      let comboBonus = 0;
+      if (level >= 3) {
+        if (self.attackCooldownRemainingMs === 0 && targetDist < weaponRange * 1.35) {
+          comboBonus += 10;
+        }
+        if (Math.abs(target.vx) > 170 && targetDist < 340) comboBonus += 12;
+      }
+      // Anti-camp pressure (LEGENDS): a foe planted on the spot gets closed
+      // on immediately instead of being politely orbited.
+      const antiCampBonus =
+        level >= 5 && target.onGround && Math.abs(target.vx) < 10 && targetDist < 460 ? 12 : 0;
+      const predictedTargetX = predictX(target, level);
       const goalX =
         personality === 'ASSASSIN'
-          ? clamp(target.x - target.facing * 36, 30, world.width - 30)
-          : target.x;
+          ? clamp(predictedTargetX - target.facing * 36, 30, world.width - 30)
+          : predictedTargetX;
       const stopWithinPx =
         personality === 'TRICKSTER'
           ? weaponRange * 0.7
@@ -912,7 +1061,8 @@ export function decideArenaBotMove(
       candidates.push({
         intent: 'ENGAGE',
         // Distance-decayed so a nearby pickup outbids chasing a far-off foe.
-        score: 52 + meta.aggression * 18 + focusBonus - targetDist * 0.025,
+        score:
+          52 + meta.aggression * 18 + focusBonus + comboBonus + antiCampBonus - targetDist * 0.025,
         goalX,
         goalY: target.y,
         stopWithinPx,
@@ -969,7 +1119,7 @@ export function decideArenaBotMove(
     stopWithinPx: 12,
   };
 
-  const move = moveTowardGoal(self, world, winner.goalX, winner.goalY, winner.stopWithinPx);
+  const move = moveTowardGoal(self, world, winner.goalX, winner.goalY, winner.stopWithinPx, level);
 
   // Dodge-leap execution: jump the foe's head toward its back.
   if (winner.intent === 'BACKSTAB') {
@@ -988,7 +1138,9 @@ export function decideArenaBotMove(
   if (target && (winner.intent === 'ENGAGE' || winner.intent === 'EDGE_PUSH' || winner.intent === 'BACKSTAB')) {
     attack = shouldAttack(self, target, meta, personality);
     if (attack) {
-      const dxToTarget = target.x - self.x;
+      // PROS+ turn toward where the foe will be, matching predictive aim.
+      const dxToTarget =
+        (level >= 3 ? predictX(target, level) : target.x) - self.x;
       const facingTarget =
         Math.abs(dxToTarget) <= 20 || sign(dxToTarget) === self.facing;
       if (!facingTarget && Math.abs(dxToTarget) > 12) {
