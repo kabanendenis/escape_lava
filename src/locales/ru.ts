@@ -148,6 +148,8 @@ export const ru: Record<string, string> = {
   'profile.editName': 'Изменить имя',
   'profile.saveName': 'Сохранить',
   'profile.lastMode': 'Последний режим',
+  'profile.currentSkin': 'Текущий скин',
+  'profile.changeSkin': 'Сменить скин',
   'profile.runs': 'Забеги',
 
   // settings.* (fields mirror PlayerSettings in src/core/profile)

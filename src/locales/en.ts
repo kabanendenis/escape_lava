@@ -148,6 +148,8 @@ export const en: Record<string, string> = {
   'profile.editName': 'Edit name',
   'profile.saveName': 'Save',
   'profile.lastMode': 'Last mode',
+  'profile.currentSkin': 'Current skin',
+  'profile.changeSkin': 'Change skin',
   'profile.runs': 'Runs',
 
   // settings.* (fields mirror PlayerSettings in src/core/profile)

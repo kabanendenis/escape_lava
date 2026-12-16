@@ -1,12 +1,13 @@
-import { back, registerScreen, type ScreenInstance } from '../../app/router';
+import { back, navigate, registerScreen, type ScreenInstance } from '../../app/router';
 import { formatNumber, t } from '../../core/i18n';
 import { getProfileSummary } from '../../core/profile';
 import { TROPHY_AXES } from '../../game/config/GearConfig';
-import { ACHIEVEMENTS } from '../../game/config/SkinsConfig';
-import { getAchievements, getUnlockedWeapons } from '../../game/utils/storage';
+import { ACHIEVEMENTS, getSkinById } from '../../game/config/SkinsConfig';
+import { getAchievements, getSelectedSkin, getUnlockedWeapons } from '../../game/utils/storage';
 import { MODES } from '../../modes/registry';
 import { btn } from '../components/button';
 import { card } from '../components/card';
+import { skinPreview } from '../components/skinPreview';
 import { progressBar } from '../components/controls';
 import { h, icon } from '../dom';
 import { FocusScope } from '../focus';
@@ -24,6 +25,11 @@ function createProfileScreen(): ScreenInstance {
   const lastMode = summary.lastModeId
     ? MODES.find((mode) => mode.id === summary.lastModeId)
     : undefined;
+  const skin = getSkinById(getSelectedSkin());
+  const skinNameKey = skin.nameKey ?? `skin.${skin.id}.title`;
+  const skinName = t(skinNameKey) !== skinNameKey ? t(skinNameKey) : skin.nameRu;
+  const skinDescKey = skin.descriptionKey ?? `skin.${skin.id}.desc`;
+  const skinDesc = t(skinDescKey) !== skinDescKey ? t(skinDescKey) : skin.descriptionRu;
 
   const backButton = btn({
     variant: 'ghost',
@@ -99,6 +105,36 @@ function createProfileScreen(): ScreenInstance {
             'p',
             { class: 'el-caption' },
             `${t('profile.xp')}: ${formatNumber(summary.xp)} / ${formatNumber(summary.xpToNext)}`,
+          ),
+        ),
+        h(
+          'section',
+          { class: 'el-stack el-stack--sm' },
+          h('h2', { class: 'el-subtitle' }, t('profile.currentSkin')),
+          h(
+            'div',
+            { class: 'el-row' },
+            h(
+              'div',
+              {
+                style:
+                  'width:9rem;flex:none;border-radius:var(--el-radius-md);background:var(--el-surface-2);display:flex;align-items:center;justify-content:center;padding:var(--el-space-2);',
+              },
+              skinPreview(skin, '6rem'),
+            ),
+            h(
+              'div',
+              { class: 'el-stack el-stack--sm' },
+              h('p', { class: 'el-title' }, skinName),
+              h('p', { class: 'el-caption' }, skinDesc),
+              btn({
+                variant: 'secondary',
+                size: 'sm',
+                iconName: 'shirt',
+                label: t('profile.changeSkin'),
+                onClick: () => navigate('arsenal', { tab: 'skins' }),
+              }),
+            ),
           ),
         ),
         h(

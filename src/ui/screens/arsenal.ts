@@ -36,7 +36,7 @@ import {
   toggleArmorPlate,
   unequipDecoration,
 } from '../../game/utils/storage';
-import { btn, card, cardBadge, toast } from '../components';
+import { btn, card, cardBadge, skinPreview, toast } from '../components';
 import type { CardBadge } from '../components';
 import { clear, h, icon } from '../dom';
 import { FocusScope } from '../focus';
@@ -261,7 +261,7 @@ function createArsenalScreen(params: ScreenParams): ScreenInstance {
     return card({
       title: loc(skin.nameKey ?? `skin.${skin.id}.title`, skin.nameRu),
       desc: loc(skin.descriptionKey ?? `skin.${skin.id}.desc`, skin.descriptionRu),
-      media: swatchMedia(skin.primaryColor, skin.secondaryColor, skin.accentColor),
+      media: skinPreview(skin),
       meta: priceMeta(skin.price),
       badge,
       footer: cardFooter(button, cantAfford),
