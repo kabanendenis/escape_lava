@@ -12,7 +12,7 @@ import { Ui } from '../ui/ui';
 import { Fx } from '../fx/fx';
 import { patchMaterial } from '../fx/materials';
 import { loadMode } from '../modes/registry';
-import type { Ctx, GameMode, ModeId, ModeResult, ModeSetup, QualityTier } from './types';
+import type { Ctx, GameMode, MenuKind, ModeId, ModeResult, ModeSetup, QualityTier } from './types';
 
 export interface Outcome extends ModeResult { newRecord: boolean; newStars: number }
 export interface Shell {
@@ -21,6 +21,8 @@ export interface Shell {
   pause(mode: ModeId, setup: ModeSetup): void;
   result(o: Outcome): void;
   failed(mode: ModeId, error: unknown): void;
+  /** A screen over the running world: level choice, shop, records, the present. Resolves when it is closed. */
+  menu(kind: MenuKind, mode?: ModeId): Promise<void>;
   /** Runs every frame in real time, for screens that need it (menus with a gamepad). */
   update?(dt: number): void;
 }
@@ -112,13 +114,15 @@ export class App {
     const engine = this.engine, scene = new THREE.Scene(), fx = new Fx(scene, engine.quality), physics = new Physics();
     const ctx: Ctx = {
       engine, scene, physics, fx, input: this.input, assets: this.assets, audio: this.audio, save: this.save, ui: this.ui, quality: engine.quality,
+      menu: (k, m) => this.menu(k, m),
       goTo: (m, s) => void this.start(m, s), finish: (r) => this.finish(r),
     };
     this.input.count = setup.players === 2 ? 2 : 1; this.input.wantLock = true;
     let mode: GameMode | null = null;
     try {
-      mode = await loadMode(id);
-      await mode.init(ctx, setup, (p) => load.progress(p * 0.92));
+      // Any hero may wear any skin and hold any weapon, so these three are always there.
+      const [m] = await Promise.all([loadMode(id), this.assets.load(['heroes', 'skeletons', 'weapons'], (p) => load.progress(p * 0.3))]); mode = m;
+      await mode.init(ctx, setup, (p) => load.progress(0.3 + p * 0.62));
       this.session = { mode, ctx, setup, started: false, finished: false };
       engine.scene = scene; engine.resetClock(); engine.fitViews();
       physics.beginStep(); physics.step(); physics.interpolate(1); mode.update(0, 1); fx.update(0, engine.views[0].camera);
@@ -162,9 +166,15 @@ export class App {
 
   pause(): void {
     const s = this.session;
-    if (!s?.started || s.finished || this.engine.paused || this.busy) return;
+    if (!s?.started || s.finished || this.engine.paused || this.busy || this.menuOpen) return;
     this.engine.paused = true; this.input.releasePointer(); this.input.enabled = false; this.audio.duck(0.6, 0.4);
     this.shell.pause(s.mode.id, s.setup);
+  }
+  private menuOpen = false;
+  async menu(kind: MenuKind, mode?: ModeId): Promise<void> {
+    if (this.menuOpen) return;
+    this.menuOpen = true; this.input.releasePointer(); this.input.enabled = false; this.input.flush();
+    try { await this.shell.menu(kind, mode); } finally { this.menuOpen = false; if (!this.busy && !this.engine.paused) { this.input.enabled = true; this.input.flush(); } }
   }
   resume(): void { this.engine.paused = false; this.input.enabled = true; this.input.flush(); }
 

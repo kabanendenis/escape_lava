@@ -80,6 +80,8 @@ export interface GameMode {
   dispose(): void;
 }
 
+export type MenuKind = 'setup' | 'shop' | 'records' | 'gift' | 'help';
+
 /** Handed to a mode by the app. scene, physics and fx are fresh for every mode and are destroyed after dispose(). */
 export interface Ctx {
   engine: Engine;
@@ -92,6 +94,8 @@ export interface Ctx {
   save: Save;
   ui: Ui;
   quality: QualitySettings;
+  /** Open an app screen over the running world (the island uses it); resolves when it is closed. Controls are off meanwhile. */
+  menu(kind: MenuKind, mode?: ModeId): Promise<void>;
   /** Leave this mode and start another one (fades through the loading screen). */
   goTo(mode: ModeId, setup?: ModeSetup): void;
   /** The round is over: pays coins, stores records and shows the result screen. Call once. */
