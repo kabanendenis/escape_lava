@@ -9,12 +9,13 @@ export function install(register: (n: string, load: () => Promise<void>, make: (
   register('magnus', loadMagnus, (events) => {
     let d: Magnus = null!, t = 0, state = '', mood = 0.35; const tgt = new THREE.Vector3(); const root = new THREE.Group(); root.add(lake(90));
     return {
-      root, size: 56, centre: new THREE.Vector3(0, 32, 4), states: ['idle', 'rise', 'look', 'roar', 'slam', 'slamR', 'sweep', 'sweepR', 'throw', 'inhale', 'sneeze', 'hurt', 'laugh', 'surprised', 'frozen', 'defeated', 'sleep', 'watch'],
+      root, size: 56, centre: new THREE.Vector3(0, 32, 4), states: ['idle', 'rise', 'look', 'roar', 'slam', 'slamR', 'sweep', 'sweepR', 'throw', 'inhale', 'sneeze', 'hurt', 'laugh', 'surprised', 'clap', 'offer', 'chill', 'frozen', 'defeated', 'sleep', 'watch'],
       reset() { d?.dispose(); d = createMagnus({ mood, onEvent: (e) => events.push(`${t.toFixed(2)} ${e}`) }); root.add(d.root); t = 0; (window as unknown as { magnus: Magnus }).magnus = d; },
       play(n) {
         state = n; const loop = ['rise', 'look', 'frozen', 'defeated', 'sleep'].includes(n); if (loop) d.play(n as MagnusState, { blend: n === 'frozen' ? 0.2 : 0.01 });
         if (n !== 'rise' && n !== 'defeated') for (let i = 0; i < (n === 'sleep' ? 260 : 90); i++) d.update(1 / 60);
-        t = 0; events.length = 0; if (n.endsWith('R')) d.play(n.slice(0, -1) as MagnusState, { side: -1 }); else if (!loop && n !== 'idle' && n !== 'watch') d.play(n as MagnusState);
+        if (n === 'chill') { d.chill = 1; for (let i = 0; i < 90; i++) d.update(1 / 60); } if (n === 'offer') { d.offer(0, { x: 12, y: 24, z: 26 }); for (let i = 0; i < 200; i++) d.update(1 / 60); }
+        t = 0; events.length = 0; if (n.endsWith('R')) d.play(n.slice(0, -1) as MagnusState, { side: -1 }); else if (!loop && n !== 'idle' && n !== 'watch' && n !== 'offer' && n !== 'chill') d.play(n as MagnusState);
       },
       update(dt) { t += dt; if (state === 'watch') d.lookAt(tgt.set(Math.sin(t) * 40, 20 + 15 * Math.sin(t * 0.7), 45)); d.update(dt); },
       look(v) { mood = v; if (d) d.mood = v; },

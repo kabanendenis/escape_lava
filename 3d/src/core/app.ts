@@ -12,6 +12,7 @@ import { Ui } from '../ui/ui';
 import { Fx } from '../fx/fx';
 import { patchMaterial } from '../fx/materials';
 import { loadMode } from '../modes/registry';
+import { splitShadows } from './shadows';
 import type { Ctx, GameMode, MenuKind, ModeId, ModeResult, ModeSetup, QualityTier, View } from './types';
 
 export interface Outcome extends ModeResult { newRecord: boolean; newStars: number }
@@ -134,7 +135,7 @@ export class App {
       // Any hero may wear any skin and hold any weapon, so these three are always there.
       const [m] = await Promise.all([loadMode(id), this.assets.load(['heroes', 'skeletons', 'weapons'], (p) => load.progress(p * 0.3))]); mode = m;
       await mode.init(ctx, setup, (p) => load.progress(0.3 + p * 0.62));
-      this.session = { mode, ctx, setup, started: false, finished: false };
+      splitShadows(scene); this.session = { mode, ctx, setup, started: false, finished: false };
       engine.scene = scene; engine.resetClock(); engine.fitViews();
       physics.beginStep(); physics.step(); physics.interpolate(1); mode.update(0, 1); fx.update(0, engine.views[0].camera);
       await engine.renderer.compileAsync(scene, engine.views[0].camera).catch(() => {});

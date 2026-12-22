@@ -54,6 +54,10 @@ export class Input {
   onAny: (() => void) | null = null;
   enabled = true;
   private readonly keys = new Set<string>();
+  /** Pressed since the last poll, and released before it: a quick tap still counts for one frame. */
+  private readonly fresh = new Set<string>(); private readonly late = new Set<string>();
+  private press(code: string): void { this.keys.add(code); this.fresh.add(code); this.late.delete(code); }
+  private release(code: string): void { if (this.fresh.has(code)) this.late.add(code); else this.keys.delete(code); }
   private mx = 0; private my = 0; private wheel = 0;
   private releasing = false;
   private readonly next: [Set<Action>, Set<Action>] = [new Set(), new Set()];
@@ -62,17 +66,17 @@ export class Input {
     const typing = (e: Event): boolean => (e.target as HTMLElement | null)?.closest?.('input,textarea,select') != null;
     window.addEventListener('keydown', (e) => {
       if (typing(e)) return;
-      this.keys.add(e.code); this.onAny?.(); this.device(0, 'keys');
+      this.press(e.code); this.onAny?.(); this.device(0, 'keys');
       if (this.enabled && /^(Arrow|Space|Tab|Backspace|Slash)/.test(e.code)) e.preventDefault();
     });
-    window.addEventListener('keyup', (e) => this.keys.delete(e.code));
+    window.addEventListener('keyup', (e) => this.release(e.code));
     window.addEventListener('blur', () => this.keys.clear());
     canvas.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'touch') return;
-      this.keys.add(`Mouse${e.button}`); this.onAny?.(); this.device(0, 'keys');
+      this.press(`Mouse${e.button}`); this.onAny?.(); this.device(0, 'keys');
       if (this.enabled && this.wantLock && this.count === 1 && document.pointerLockElement !== canvas) void Promise.resolve(canvas.requestPointerLock?.()).catch(() => {});
     });
-    window.addEventListener('pointerup', (e) => this.keys.delete(`Mouse${e.button}`));
+    window.addEventListener('pointerup', (e) => this.release(`Mouse${e.button}`));
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     window.addEventListener('mousemove', (e) => { if (document.pointerLockElement === canvas) { this.mx += e.movementX; this.my += e.movementY; } });
     window.addEventListener('wheel', (e) => { this.wheel += Math.sign(e.deltaY); }, { passive: true });
@@ -126,7 +130,7 @@ export class Input {
       p.look.x += lx; p.look.y += this.invertY ? -ly : ly;
       p.set(set);
     }
-    this.mx = this.my = this.wheel = 0;
+    this.mx = this.my = this.wheel = 0; this.fresh.clear(); for (const c of this.late) this.keys.delete(c); this.late.clear();
   }
   flush(): void { this.players[0].flush(); this.players[1].flush(); }
   clearLook(): void { for (const p of this.players) p.look.x = p.look.y = 0; }
