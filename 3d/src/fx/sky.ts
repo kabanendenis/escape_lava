@@ -67,9 +67,9 @@ const DEFS: Record<EnvPreset, EnvDef> = {
     exposure: 0.94, contrast: 1.06, saturation: 1.08, vignette: 0.2, shadows: C('#e9f1ff'), highlights: C('#fffaf2'), bloom: 0.55,
   },
   crater: {
-    sunAz: 0.5, sunEl: 1.18, sun: C('#ffe2b8'), sunI: 2.7, disc: 1, discCol: C('#fff1d8', 9), shadow: 0.9,
+    sunAz: 0.5, sunEl: 1.18, sun: C('#ffe2b8'), sunI: 2.0, disc: 1, discCol: C('#fff1d8', 9), shadow: 0.9,
     zenith: C('#4d8fd0'), mid: C('#a8d0ea'), horizon: C('#4a1d10', 0.85), horizonSun: C('#6b2a12', 0.95), ground: C('#a83408', 1.2), fogPow: 2, fog: 0.0062,
-    hemiSky: C('#9fc0ee'), hemiGround: C('#ff6a2a'), hemiI: 0.95, envI: 1.25, rim: C('#b8d4ff', 0.42),
+    hemiSky: C('#a9c6f0'), hemiGround: C('#e08a62'), hemiI: 1.55, envI: 1.25, rim: C('#b8d4ff', 0.42),
     clouds: { cover: 0.52, density: 0.95, scale: 0.0005, seed: 3.1, base: 620, top: 1900, wisp: 0.2 }, cloudLit: C('#fff4e2', 1.05), cloudShade: C('#8fb4d8', 0.85), cirrus: 0.2,
     volcano: null, plumeLit: C('#fff'), plumeShade: C('#888'), plume: [0, 0, 0], glow: 0,
     hills: C('#000'), hillsH: 0, stars: 0, aurora: 0, moon: false, crater: true, weather: 'embers', weatherN: 0.9,
@@ -123,7 +123,8 @@ void main() {
     float hh = max(hp.y, 0.0); float up = clamp(hh / uCr.y, 0.0, 1.0);
     // light falls in from the disc of sky; the sunny side of the rim catches the sun
     float cold = (0.22 + 1.6 * up * up) * (0.55 + 0.45 * n.y);
-    float lit = max(dot(n, elSunDir), 0.0) * smoothstep(rimH - 120.0 * (0.35 + 0.9 * max(dot(-inw, -normalize(vec3(elSunDir.x, 0.0, elSunDir.z))), 0.0)), rimH, hp.y);
+    vec3 n2 = normalize(inw - tn * (bn.r * 1.7 + sn.r * 0.45) - vec3(0.0, 1.0, 0.0) * (bn.g * 1.9 + sn.g * 0.45)); // broad facets only: fine ones turn to fur in raking sun
+    float lit = max(dot(n2, elSunDir) + 0.16, 0.0) * 0.86 * smoothstep(rimH - 120.0 * (0.35 + 0.9 * max(dot(-inw, -normalize(vec3(elSunDir.x, 0.0, elSunDir.z))), 0.0)), rimH, hp.y);
     vec3 w = alb * (uMid * cold * 1.5 + elSunColor * lit * 0.55) + alb * vec3(1.0, 0.27, 0.05) * (3.4 * exp(-hh / 42.0) * (0.55 - 0.45 * n.y));
     float ck = (1.0 - smoothstep(0.02, 0.085, big.r)) * smoothstep(0.50, 0.70, texture2D(elNoise, q * 0.0041).r + 0.26 * exp(-hh / 45.0));
     w += elHeat(ck * (0.34 + 0.42 * exp(-hh / 70.0)));
@@ -156,7 +157,7 @@ void main() {
     for (int i = 0; i < 18; i++) {
       float h = 1.0 + (float(i) + jit) * 0.027; vec2 p = d.xz / (d.y + 0.10) * h * 0.55;
       p += (elSoft(p * 0.07 + elTime * 0.0030).rg - 0.5) * 2.2;
-      float r = texture2D(elNoise, p * vec2(0.10, 0.17) + vec2(elTime * 0.0011, 0.0)).r; float cur = exp(-pow((r - 0.5) * 15.0, 2.0)) * smoothstep(0.30, 0.62, texture2D(elNoise, p * 0.06 + 0.6, 2.0).g); float ray = 0.25 + 1.5 * pow(texture2D(elNoise, p * vec2(0.62, 0.62) + elTime * 0.006).r, 2.0);
+      float r = texture2D(elNoise, p * vec2(0.10, 0.17) + vec2(elTime * 0.0011, 0.0)).r; float cur = exp(-elSq((r - 0.5) * 15.0)) * smoothstep(0.30, 0.62, texture2D(elNoise, p * 0.06 + 0.6, 2.0).g); float ray = 0.25 + 1.5 * pow(texture2D(elNoise, p * vec2(0.62, 0.62) + elTime * 0.006).r, 2.0);
       float k = (float(i) + jit) / 18.0; au += cur * ray * mix(vec3(0.10, 1.0, 0.48), vec3(0.16, 0.42, 1.0), smoothstep(0.25, 0.95, k)) * exp(-k * 2.1);
     }
     col += au * 0.17 * uSk.w * smoothstep(0.04, 0.30, d.y) * smoothstep(1.02, 0.55, d.y);

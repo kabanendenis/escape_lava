@@ -87,7 +87,7 @@ async function buildFall(): Promise<void> {
   for (let i = 0; i < 5; i++) await plat('platform_4x4x1', i % 2 ? 'blue' : 'yellow', -14 + i * 5.4, 1.2 + (i % 2) * 1.1, -8 - (i % 3) * 2); await hero('Barbarian', -8.6, 3.35, -10, 0.5); look(-13, 6.5, -17, 1, 6.5, 6);
 }
 async function buildClimb(): Promise<void> {
-  const lava = fx.createLava({ level: 0, shape: 'circle', size: 64, open: num('open', 0.36) }); const rock = rockMaterial({ crackHeight: 11, side: THREE.BackSide });
+  const lava = fx.createLava({ level: 0, shape: 'circle', size: 64, open: num('open', 0.36) }); const rock = rockMaterial({ crackHeight: 11, relief: 0.6, side: THREE.BackSide });
   const g = new THREE.CylinderGeometry(24, 21, 90, 96, 60, true), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)), y = p.getY(i), k = 1 + 0.07 * Math.sin(a * 5 + y * 0.13) + 0.06 * Math.sin(a * 9 - y * 0.31) + 0.035 * Math.sin(a * 21 + y * 0.9); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); } g.translate(0, 38, 0); g.computeVertexNormals();
   const wall = new THREE.Mesh(g, rock); wall.receiveShadow = true; scene.add(wall); const jobs: Promise<unknown>[] = [];
   for (let i = 0; i < 22; i++) { const a = i * 0.62, r = 8 + Math.sin(i * 1.7) * 2; jobs.push(plat(['platform_4x4x1', 'platform_2x2x2', 'platform_4x2x1', 'platform_6x2x1'][i % 4], ['blue', 'yellow', 'green', 'red'][i % 4], Math.cos(a) * r, 2 + i * 1.7, Math.sin(a) * r, a)); }

@@ -92,7 +92,7 @@ const FRAG_COLOR = /* glsl */`
   #endif`;
 const FRAG_ROCK_COLOR = /* glsl */`
   #ifdef EL_ROCK
-  vec3 elGN = normalize(cross(dFdx(vElW), dFdy(vElW)));
+  vec3 elGN = normalize(cross(dFdx(vElW), dFdy(vElW)) + vec3(0.0, 1e-9, 0.0));
   #ifndef FLAT_SHADED
   elGN = normalize(vElNw);
   #endif
@@ -147,14 +147,14 @@ const FRAG_LIGHT = /* glsl */`
       outgoingLight += diffuseColor.rgb * l * (wrap * 2.6);
       // the lava mirrored in smooth faces
       float mir = smoothstep(0.1, -0.6, reflect(-elVd, elN).y) * (1.0 - roughnessFactor * 0.75);
-      outgoingLight += l * mir * (0.10 + 0.5 * pow(1.0 - max(dot(elN, elVd), 0.0), 3.0));
+      outgoingLight += l * mir * (0.10 + 0.5 * pow(max(1.0 - max(dot(elN, elVd), 0.0), 0.0), 3.0));
       // the hot waterline
       float hn = texture2D(elNoise, vec2(vElW.x + vElW.z, vElW.y) * 0.16 + elTime * 0.01).r;
       float line = exp(-max(hh - 0.10, 0.0) * mix(5.0, 20.0, clamp(elN.y, 0.0, 1.0)) / (0.35 + hn)) * step(-1.5, hh); // narrow on beaches, tall on walls
       outgoingLight = mix(outgoingLight, outgoingLight * 0.25, clamp(line * 1.4, 0.0, 0.85) * min(near, 1.0));
       outgoingLight += elHeat(0.22 + 0.42 * line * (0.5 + hn)) * line * line * min(near, 1.0) * 0.9;
     }
-    float rimF = pow(1.0 - max(dot(elN, elVd), 0.0), 3.5) * (0.35 + 0.65 * smoothstep(-0.4, 0.7, elN.y));
+    float rimF = pow(max(1.0 - max(dot(elN, elVd), 0.0), 0.0), 3.5) * (0.35 + 0.65 * smoothstep(-0.4, 0.7, elN.y));
     #ifdef EL_ROCK
     rimF *= 0.3;
     #endif

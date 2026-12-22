@@ -108,7 +108,7 @@ vec3 elShade(ElLava s, vec3 N, vec3 V, vec3 toPoint) {
   vec3 H = normalize(V + elSunDir);
   float gl = pow(max(dot(N, H), 0.0), 38.0) * (0.35 + s.grain);
   c += elSunColor * gl * 0.035 * s.crust;
-  float fr = pow(1.0 - max(dot(N, V), 0.0), 4.0);
+  float fr = pow(max(1.0 - max(dot(N, V), 0.0), 0.0), 4.0);
   c += elFogAt(reflect(-V, N)) * fr * 0.12 * s.crust;
   return c + s.glow;
 }
@@ -147,7 +147,7 @@ void main() {
   if (uSplashOn > 0.5) for (int i = 0; i < 4; i++) {
     vec4 s = uSplash[i]; float age = elTime - s.z; if (age < 0.0 || age > 2.6 || s.w <= 0.0) continue;
     vec2 d = vW.xz - s.xy; float r = length(d); float R = 0.4 + s.w * (1.2 + 3.4 * (1.0 - exp(-age * 1.7)));
-    float band = exp(-pow((r - R) / (0.22 + 0.35 * s.w * min(age + 0.3, 1.0)), 2.0)) * (1.0 - age / 2.6);
+    float band = exp(-elSq((r - R) / (0.22 + 0.35 * s.w * min(age + 0.3, 1.0)))) * (1.0 - age / 2.6);
     float pool = (1.0 - smoothstep(0.0, R, r)) * exp(-age * 1.5);
     hot += band * 0.85 + pool * 0.8; ringSl += d / max(r, 0.01) * band * sin((r - R) * 5.0) * 1.4;
   }

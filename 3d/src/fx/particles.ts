@@ -133,7 +133,7 @@ const T_FRAG = /* glsl */`
 varying vec4 vC; varying vec2 vQ; varying float vAdd;
 void main() {
   float e = abs(vQ.x * 2.0 - 1.0); float a = vC.a * vC.a * (1.0 - e * e * 0.85); if (a < 0.004) discard;
-  vec3 c = mix(vC.rgb, vC.rgb * 1.5 + 0.25 * max(vC.r, max(vC.g, vC.b)), pow(vC.a, 3.0) * (1.0 - e));
+  vec3 c = mix(vC.rgb, vC.rgb * 1.5 + 0.25 * max(vC.r, max(vC.g, vC.b)), vC.a * vC.a * vC.a * (1.0 - e));
   #ifdef TONE_MAPPING
   c = toneMapping(c);
   #endif

@@ -62,6 +62,7 @@ ${V}float elTime; ${V}sampler2D elNoise; ${V}vec3 elSunDir; ${V}vec3 elSunColor;
 ${V}vec3 elFogColor; ${V}vec3 elFogSun; ${V}vec4 elFogP;
 // Soft, large-scale noise with one fetch: a small mip level with rounded steps between its texels.
 vec4 elSoft(vec2 uv) { vec2 q = uv * 64.0 - 0.5, i = floor(q), f = q - i; f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0); return textureLod(elNoise, (i + f + 0.5) / 64.0, 3.0); }
+float elSq(float x) { return x * x; } // pow() of a negative number is NaN on some GPUs
 vec3 elFogAt(vec3 dir) {
   float s = max(dot(normalize(vec3(dir.x, dir.y * 0.35, dir.z)), normalize(vec3(elSunDir.x, elSunDir.y * 0.35, elSunDir.z))), 0.0);
   return mix(elFogColor, elFogSun, pow(s, elFogP.w) * 0.85);
