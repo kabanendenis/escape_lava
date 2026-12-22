@@ -19,8 +19,8 @@ export const TUNE = [
   { tempo: 0.62, rest: 2.2, stun: 5.6, hearts: 7, soft: 1.0, turn: 0.22, combo: 1, balls: 2, iced: 11, spikes: 2, hold: 0.3 },
   { tempo: 0.74, rest: 1.6, stun: 4.9, hearts: 6, soft: 0.8, turn: 0.38, combo: 1, balls: 3, iced: 10, spikes: 2, hold: 0.46 },
   { tempo: 0.85, rest: 1.15, stun: 4.3, hearts: 5, soft: 0.68, turn: 0.46, combo: 2, balls: 4, iced: 9, spikes: 3, hold: 0.72 },
-  { tempo: 0.94, rest: 0.8, stun: 3.7, hearts: 4, soft: 0.62, turn: 0.54, combo: 2, balls: 5, iced: 8, spikes: 3, hold: 1 },
-  { tempo: 1, rest: 0.45, stun: 3.4, hearts: 4, soft: 0.56, turn: 0.62, combo: 3, balls: 6, iced: 7, spikes: 4, hold: 1.2 },
+  { tempo: 0.94, rest: 0.8, stun: 3.7, hearts: 5, soft: 0.62, turn: 0.54, combo: 2, balls: 5, iced: 8, spikes: 3, hold: 1 },
+  { tempo: 1, rest: 0.45, stun: 3.4, hearts: 5, soft: 0.56, turn: 0.62, combo: 3, balls: 6, iced: 7, spikes: 4, hold: 1.2 },
 ] as const;
 export type Tuning = (typeof TUNE)[number];
 
@@ -265,7 +265,7 @@ export class Iskra {
   *desperate(): Script {
     let n = 0; yield* this.wait(0.5);
     for (;;) {
-      const jumps = this.tune.combo; for (let i = 0; i < jumps; i++) { yield* this.leap(); yield* this.wait(0.25 / this.rate); }
+      const jumps = Math.min(2, this.tune.combo); for (let i = 0; i < jumps; i++) { yield* this.leap(); yield* this.wait(0.5 / this.rate); }
       yield* n % 2 ? this.sweep() : this.breath(); if (n % 3 === 2) yield* this.claw(this.tune.combo);
       // Out of breath: the chance.
       this.move = 'tired'; this.dragon.play('hurt'); yield* this.stun(this.tune.stun * 0.95); if (n % 2 === 0) yield* this.roar(); n++; yield* this.wait(this.tune.rest * 0.6);
