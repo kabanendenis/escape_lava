@@ -27,6 +27,7 @@ import { keyCap, type KeyFor } from '../../ui/keys';
 
 type Phase = 'board' | 'intro' | 'wheel' | 'count' | 'fight' | 'ko' | 'between' | 'end' | 'podium' | 'trophy' | 'done';
 const LESSON = [['attack', 3, 'tHit'], ['dash', 1, 'tDash'], ['block', 1, 'tBlock']] as const;
+let lastArena: ArenaId | null = null;
 const GOAL = 3, FLAG = 'arena_cup', _v = new THREE.Vector3();
 const level = (v: unknown, d: number): SkillLevel => clamp(Math.round(Number(v ?? d)) || d, 1, 5) as SkillLevel;
 const count = (v: unknown, d: number, a: number, b: number): number => { const n = Math.round(Number(v ?? d)); return clamp(Number.isFinite(n) ? n : d, a, b); };
@@ -100,7 +101,7 @@ class ArenaMode implements GameMode {
     this.ctx.audio.music(this.cup?.stage === 2 ? 'boss' : 'battle'); if (this.sim) { this.go('fight'); this.fight.running = true; return; }
     if (this.cup) { this.go('board'); this.ctx.input.enabled = false; void cupBoard(this.ctx.ui, this.cup, this.fight.setup.teams[1].length).then(() => { if (this.closed) return; this.ctx.input.enabled = true; this.ctx.input.flush(); this.present(); }); } else this.present();
   }
-  private present(): void { this.go('intro'); this.view.intro(); this.ctx.ui.banner(s(this.place).toUpperCase(), { sub: s(`${this.place}S` as Key), seconds: 2.4, tone: this.place === 'frost' ? 'ice' : 'lava' }); }
+  private present(): void { this.go('intro'); if (this.ctx.again && !this.cup && lastArena === this.place) this.t = 2; lastArena = this.place; this.view.intro(); this.ctx.ui.banner(s(this.place).toUpperCase(), { sub: s(`${this.place}S` as Key), seconds: this.t > 0 ? 0.7 : 2.4, tone: this.place === 'frost' ? 'ice' : 'lava' }); }
   private countIn(): void {
     this.go('count'); this.view.play(); this.view.snap(); this.ctx.input.flush(); const { score, round } = this.fight, last = score[0] === GOAL - 1 && score[1] === GOAL - 1; this.ctx.ui.banner(last ? s('final') : s('round', { n: round }), { seconds: 0.9, tone: 'gold' }); void this.ctx.ui.countdown(s('fight'));
   }

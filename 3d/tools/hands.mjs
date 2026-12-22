@@ -43,6 +43,11 @@ async function step(s, say) {
   else if (head === 'tap') await page.touchscreen.tap(...arg.split(',').map(Number));
   else if (head === 'look') await page.evaluate(([x, y]) => window.dispatchEvent(new CustomEvent('el-look', { detail: { x, y } })), arg.split(',').map(Number));
   else if (head === 'js') say(JSON.stringify(await page.evaluate(arg.replaceAll('~', ' '))));
+  else if (head === 'pad') { // pad:A:80 presses a button, pad:0,1:600 pushes the left stick (x right, y up)
+    const [k, ms] = arg.split(':'), i = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'Back', 'Start', 'LS', 'RS', 'Up', 'Down', 'Left', 'Right'].indexOf(k), axes = i < 0 ? k.split(',').map(Number) : null;
+    await page.evaluate(([i, axes]) => { const pad = window.__pad ??= { connected: true, mapping: 'standard', index: 0, id: 'mock', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }; navigator.getGamepads = () => [pad, null, null, null]; if (axes) pad.axes = [axes[0], -axes[1], 0, 0]; else pad.buttons[i] = { pressed: true, value: 1 }; }, [i, axes]);
+    await page.waitForTimeout(Number(ms ?? 90)); await page.evaluate(() => { window.__pad.axes = [0, 0, 0, 0]; window.__pad.buttons = window.__pad.buttons.map(() => ({ pressed: false, value: 0 })); }); await page.waitForTimeout(60);
+  }
   else if (head === 'goto') await go(arg);
   else if (head === 'size') { const [w, h] = arg.split('x').map(Number); await page.setViewportSize({ width: w, height: h }); }
   else if (head === 'texts') say(await page.evaluate(() => document.body.innerText.replace(/\n+/g, ' | ')));

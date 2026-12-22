@@ -24,7 +24,7 @@ const TABS: [ShopTab, IconName][] = [['heroes', 'hero'], ['decor', 'hat'], ['wea
 const SEASON_ICON: Partial<Record<DecorDef['season'], IconName>> = { winter: 'ice', halloween: 'skull', summer: 'fire' };
 
 function shelf(tab: ShopTab): AnyItem[] {
-  if (tab === 'heroes') return [...SKINS];
+  if (tab === 'heroes') return [...SKINS].sort((a, b) => Number(a.plain) - Number(b.plain)); // the bright ones first: something to wish for at the first look
   if (tab === 'boards') return [...BOARDS];
   if (tab === 'weapons') return [...WEAPONS];
   const now = seasonNow(), rank = (d: DecorDef): number => (d.season === now ? 0 : d.season === 'evergreen' ? 1 : 2);

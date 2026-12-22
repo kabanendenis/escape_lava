@@ -13,14 +13,14 @@ import type { SfxName } from './audio';
 const s = defineStrings({
   ru: {
     hub: 'Остров', tower: 'Башня', slope: 'Склон', arena: 'Арена', flood: 'Потоп', dragon: 'Дракон', lab: 'Мастерская',
-    failTitle: 'Что-то пошло не так', failText: 'Этот мир не загрузился. Вернёмся на остров.', giftHint: 'Под ёлкой для тебя что-то лежит', giftCoins: '+100 монет! Хватит на первый скин', level: 'Уровень {n}',
+    failTitle: 'Что-то пошло не так', failText: 'Этот мир не загрузился. Вернёмся на остров.', giftHint: 'Под ёлкой для тебя что-то лежит', giftCoins: '+100 монет! Хватит на первый скин', imported: 'Монеты и скины из старой игры уже здесь!', level: 'Уровень {n}',
     floodS: 'Копай, строй и не дай лаве победить', f1: 'Испытания', f2: 'Выживание', f2h: 'Лава прибывает волнами. Сколько продержишься?', f3: 'Свободная стройка', f3h: 'Строй что хочешь. Лаву включишь, когда будешь готов.',
     dragonS: 'Победи, приручи и лети', d1: 'Битва с драконом', d1h: 'Искра сторожит гору. Победи её честно, и она станет другом.', d2: 'Полёт', d2h: 'Верхом на Искре через кольца над вулканом.', d3: 'Битва с Магнусом', d3h: 'Лавовый великан проснулся. Садись на дракона!',
     t1: 'Пепельный спуск', t2: 'Ледяной хребет', t3: 'Золотая шахта', daily: 'Забег дня', endless: 'Без конца', track: 'Трасса {n}', cup: 'Чемпионат', m: 'м', best: 'Лучший результат',
   },
   en: {
     hub: 'Island', tower: 'Tower', slope: 'Slope', arena: 'Arena', flood: 'Flood', dragon: 'Dragon', lab: 'Workshop',
-    failTitle: 'Something went wrong', failText: 'This world did not load. Back to the island.', giftHint: 'There is something for you under the tree', giftCoins: '+100 coins! Enough for your first skin', level: 'Level {n}',
+    failTitle: 'Something went wrong', failText: 'This world did not load. Back to the island.', giftHint: 'There is something for you under the tree', giftCoins: '+100 coins! Enough for your first skin', imported: 'Your coins and skins from the old game are here!', level: 'Level {n}',
     floodS: 'Dig, build and hold back the lava', f1: 'Challenges', f2: 'Survival', f2h: 'Lava comes in waves. How long can you last?', f3: 'Free building', f3h: 'Build whatever you like. Switch the lava on when you are ready.',
     dragonS: 'Beat it, tame it, fly', d1: 'Fight the dragon', d1h: 'Spark guards the mountain. Win fairly and she becomes a friend.', d2: 'Flight', d2h: 'Ride Spark through the rings above the volcano.', d3: 'Battle with Magnus', d3h: 'The lava giant is awake. Get on the dragon!',
     t1: 'Ash Descent', t2: 'Ice Ridge', t3: 'Gold Mine', daily: 'Run of the day', endless: 'Endless', track: 'Track {n}', cup: 'Championship', m: 'm', best: 'Best result',
@@ -123,6 +123,7 @@ export function createShell(app: App): Shell & { begin(): Promise<void> } {
       await openTitle(ui).result; app.audio.unlock();
       if (!data.flags.named) { const r = await openName(ui, { name: data.name, lang: getLang() }).result; save.setName(r.name); data.settings.lang = r.lang; data.flags.named = true; save.commit(); }
       app.input.enabled = true; app.input.flush(); app.mode?.signal?.('play');
+      if (data.flags.imported === true) { data.flags.imported = 'seen'; save.commit(); setTimeout(() => ui.toast(s('imported'), { icon: 'check', tone: 'good' }), 6500); }
       if (!data.flags.gift) setTimeout(() => ui.toast(s('giftHint'), { icon: 'gift', tone: 'good' }), 3200);
     },
   };

@@ -74,8 +74,8 @@ class Slope implements GameMode {
   }
 
   start(): void {
-    this.phase = 'intro'; this.t = 0; const { audio, ui } = this.ctx; audio.music('race'); this.loops = { wind: audio.loop('wind_loop', { volume: 0 }), board: audio.loop('board_loop', { volume: 0 }), rumble: audio.loop('rumble_loop', { volume: 0 }) };
-    ui.banner(this.endless ? s('endless') : s(`t${this.n}` as Key), { sub: this.endless ? s('subE') : s(`sub${this.n}` as Key), tone: this.n === 2 && !this.endless ? 'ice' : this.n === 3 ? 'gold' : 'lava', seconds: INTRO - 0.7 }); audio.sfx('giant_roar', { volume: 0.5 });
+    this.phase = 'intro'; this.t = this.ctx.again ? INTRO - 0.8 : 0; const { audio, ui } = this.ctx; audio.music('race'); this.loops = { wind: audio.loop('wind_loop', { volume: 0 }), board: audio.loop('board_loop', { volume: 0 }), rumble: audio.loop('rumble_loop', { volume: 0 }) };
+    ui.banner(this.endless ? s('endless') : s(`t${this.n}` as Key), { sub: this.endless ? s('subE') : s(`sub${this.n}` as Key), tone: this.n === 2 && !this.endless ? 'ice' : this.n === 3 ? 'gold' : 'lava', seconds: this.ctx.again ? 0.6 : INTRO - 0.7 }); audio.sfx('giant_roar', { volume: 0.5 });
   }
 
   fixedUpdate(dt: number): void {

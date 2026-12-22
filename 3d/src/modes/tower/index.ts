@@ -146,11 +146,11 @@ class TowerMode implements GameMode {
 
   // ---- The app calls ----
   start(): void {
-    const { audio, ui } = this.ctx; this.phase = 'fly'; this.t = 0; audio.music('tower');
+    const { audio, ui } = this.ctx; this.phase = 'fly'; this.t = this.ctx.again ? 2.7 : 0; audio.music('tower');
     const lava = audio.loop('lava_loop'), rumble = audio.loop('rumble_loop'); lava.volume(0); rumble.volume(0); this.loops = [lava, rumble];
     const alone = this.race.runners.length === 1, par = this.par;
-    audio.sfx('giant_roar', { volume: 0.6 }); ui.say(s('magnus'), s(this.variant === 'endless' ? 'mEndless' : (`m${this.plan.theme}` as 'm1')), { portrait: 'magnus', seconds: 4.4 });
-    ui.banner(this.variant === 'levels' ? levelName(this.level) : s(this.variant), { sub: this.variant === 'levels' ? chapterName(this.plan.theme) : this.variant === 'daily' ? chapterName(this.plan.theme) : s('goalsEndless'), tone: this.plan.theme === 2 ? 'ice' : this.plan.theme === 3 ? 'gold' : 'lava', seconds: 2.6 });
+    audio.sfx('giant_roar', { volume: 0.6 }); if (!this.ctx.again) ui.say(s('magnus'), s(this.variant === 'endless' ? 'mEndless' : (`m${this.plan.theme}` as 'm1')), { portrait: 'magnus', seconds: 4.4 });
+    ui.banner(this.variant === 'levels' ? levelName(this.level) : s(this.variant), { sub: this.variant === 'levels' ? chapterName(this.plan.theme) : this.variant === 'daily' ? chapterName(this.plan.theme) : s('goalsEndless'), tone: this.plan.theme === 2 ? 'ice' : this.plan.theme === 3 ? 'gold' : 'lava', seconds: this.ctx.again ? 0.6 : 2.6 });
     if (this.variant !== 'endless') this.goals = s(alone ? 'goalsAlone' : 'goals', { t: par });
   }
   private goals = ''; private get par(): string { const p = this.plan.par; return `${Math.floor(p / 60)}:${String(p % 60).padStart(2, '0')}`; }

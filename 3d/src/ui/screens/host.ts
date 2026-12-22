@@ -59,7 +59,9 @@ export class ScreenHost {
 
   focus(k?: string): void { const t = this.top; if (!t) return; const l = focusables(t.el); focusOn((k ? l.find((e) => e.dataset.k === k) : undefined) ?? l.find((e) => e.hasAttribute('data-first')) ?? l[0]); }
   private dir(d: Dir): void { const t = this.top; if (!t) return; if (t.spec.any) { t.spec.any(t.ctx); return; } const a = document.activeElement; if (step(t.el, d) && a !== document.activeElement) this.ui.sound('move'); }
-  private ok(): void { const t = this.top; if (!t) return; if (t.spec.any) { t.spec.any(t.ctx); return; } const a = document.activeElement as HTMLElement | null; if (a && t.el.contains(a)) a.click(); else this.focus(); }
+  private ok(): void { const t = this.top; if (!t) return; if (t.spec.any) { t.spec.any(t.ctx); return; } const a = document.activeElement as HTMLElement | null; if (!a || !t.el.contains(a)) { this.focus(); return; }
+    if (typing()) { const go = a.dataset.enter; if (go) t.el.querySelector<HTMLElement>(`[data-k=${go}]`)?.click(); else this.dir('down'); return; } // a gamepad has no letters: the name stays as it is
+    a.click(); }
   back(): void { const t = this.top; if (!t) return; if (t.spec.any) { t.spec.any(t.ctx); return; } if (t.spec.back) { this.ui.sound('back'); t.spec.back(t.ctx); } }
   private tab(d: 1 | -1): void { const t = this.top; t?.spec.tab?.(d, t.ctx); }
   private key(e: KeyboardEvent): void {

@@ -113,6 +113,9 @@ export class App {
     });
     return this.busy;
   }
+  private lastPlace = '';
+  /** Is this the place that was on the screen a moment ago? Then its introduction is already known. */
+  private same(id: ModeId, o: ModeSetup): boolean { const key = [id, o.variant, o.level ?? o.track, o.arena, o.players ?? 1].join('|'), was = this.lastPlace; this.lastPlace = key; return key === was; }
   private async build(id: ModeId, setup: ModeSetup): Promise<void> {
     window.__ready = false;
     const load = this.shell.loading(id, setup);
@@ -123,7 +126,7 @@ export class App {
     const ctx: Ctx = {
       engine, scene, physics, fx, input: this.input, assets: this.assets, audio: this.audio, save: this.save, ui: this.ui, quality: engine.quality,
       menu: (k, m) => this.menu(k, m),
-      goTo: (m, s) => void this.start(m, s), finish: (r) => this.finish(r),
+      again: this.same(id, setup), goTo: (m, s) => void this.start(m, s), finish: (r) => this.finish(r),
     };
     this.input.count = setup.players === 2 ? 2 : 1; this.input.wantLock = true;
     let mode: GameMode | null = null;
