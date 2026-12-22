@@ -23,7 +23,7 @@ export const TEAMS: readonly Team[] = [
   { name: { ru: 'Чёрная корона', en: 'The Black Crown' }, icon: 'crown', color: '#c94a3a', tier: 2, members: [m('Обсидиан', 'Obsidian', 'obsidian_monarch', 'rusher', 'phantom_aura'), m('Тень короля', 'King’s Shade', 'crater_phoenix', 'thief')] },
 ];
 /** Rank of the quarter-final, semi-final and final rivals. */
-export const CUP_LEVELS: Record<CupId, readonly [SkillLevel, SkillLevel, SkillLevel]> = { 1: [1, 2, 3], 2: [2, 3, 4], 3: [4, 5, 5] };
+export const CUP_LEVELS: Record<CupId, readonly [SkillLevel, SkillLevel, SkillLevel]> = { 1: [1, 2, 2], 2: [2, 3, 4], 3: [4, 5, 5] };
 export const CUP_TROPHY: Record<CupId, string> = { 1: 'axe_obsidian_kb1', 2: 'axe_obsidian_kb2', 3: 'axe_obsidian_kb3' };
 export const CUP_COINS: Record<CupId, { fight: number; trophy: number }> = { 1: { fight: 30, trophy: 150 }, 2: { fight: 60, trophy: 400 }, 3: { fight: 110, trophy: 900 } };
 const PLACES: Record<CupId, readonly [ArenaId, ArenaId]> = { 1: ['ship', 'frost'], 2: ['gears', 'ship'], 3: ['frost', 'gears'] };

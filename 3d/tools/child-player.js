@@ -150,6 +150,7 @@
       if ((K.mash -= dt) <= 0 && d < 3.4 + clumsy * 1.2 && K.plan !== 'block') { hands.tap('attack', rnd() < 0.08 ? 0.6 : 0.08); K.mash = between(0.16, 0.3 + clumsy * 0.14); }
       if (fight.items.bombNear(m.f) && rnd() < dt * 1.5) hands.tap('use', 0.1);
     }
+    if (mode.cup && mode.phase === 'board') { document.querySelector('.screens [data-first]')?.click(); await new Promise((ok) => setTimeout(ok, 700)); if (mode.phase === 'board') { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Enter', key: 'Enter', bubbles: true })); await new Promise((ok) => setTimeout(ok, 700)); } }
     let guard = 0; while (guard++ < limit * 60 && mode.phase !== 'done' && mode.phase !== 'end') { for (const K of kids) think(K, 1 / 60); step(); if (mode.phase === 'fight') fightT += 1 / 60; const n = fight.score[0] + fight.score[1]; if (n !== lastRound) { lastRound = n; rounds.push(`${fight.score.join(':')} ${Math.round(fight.arena.t)}s ${kids.map((k) => `${k.m.f.alive ? '♥' + Math.round(k.m.f.hp) : 'out'} ko${k.m.f.kos}`).join('/')}`); } if (snap) { if (shots && window.__snap && new RegExp(shots).test(snap)) await picture(snap); snap = ''; } }
     for (const K of kids) K.hands.free(); const real = guard / 60; for (let i = 0; i < 400 && mode.phase !== 'done'; i++) step();
     const pc = (a, b) => Math.round((a / Math.max(1, b)) * 100);

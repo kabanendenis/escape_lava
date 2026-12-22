@@ -73,8 +73,8 @@ class ArenaMode implements GameMode {
     if (this.cup) {
       const c = this.cup, lv = cupLevel(c), foe = TEAMS[rival(c)], own = TEAMS[0], mate = Math.max(1, lv - 1) as SkillLevel, make = (m: (typeof foe.members)[number], l: SkillLevel, a: number): Spec => ({ name: tr(m.name), skin: m.skin, level: l, style: m.style, armour: a, plates: RIVAL_PLATES[l], decorations: m.wears ? [...m.wears] : [], ...armsOf(m.style, l) });
       const we = [me(0), ...(players === 2 ? [me(1)] : []), ...own.members.filter((m) => m.skin !== e.skin).slice(0, c.allies).map((m) => make(m, mate, RIVAL_ARMOUR[mate]))].slice(0, 4);
-      // A big team is made of weaker fighters.
-      return [we, foe.members.slice(0, Math.min(4, we.length + 1)).map((m, i) => make(m, (foe.members.length > we.length && i > 0 ? Math.max(1, lv - 1) : lv) as SkillLevel, RIVAL_ARMOUR[lv])).map((x, i) => (c.stage === 2 && i === 0 ? { ...x, weapon: arenaWeapon(weaponFor(CUP_TROPHY[c.cup])), shield: undefined } : x))]; // the last captain holds what you came for
+      // A big team is made of weaker fighters. In the bronze cup nobody is outnumbered: it is the first trophy.
+      return [we, foe.members.slice(0, Math.min(4, we.length + (c.cup === 1 ? 0 : 1))).map((m, i) => make(m, (foe.members.length > we.length && i > 0 ? Math.max(1, lv - 1) : lv) as SkillLevel, RIVAL_ARMOUR[lv])).map((x, i) => (c.stage === 2 && i === 0 ? { ...x, weapon: arenaWeapon(weaponFor(CUP_TROPHY[c.cup])), shield: undefined } : x))]; // the last captain holds what you came for
     }
     const mates = count(o.allies, players === 2 || o.variant === 'duel' ? 0 : 1, 0, this.versus ? 3 : 4 - players), foes = count(o.enemies, this.versus ? 1 : 2, 1, 4), skins = [e.skin, 'hero_barbarian'], ours = bots(rng, mates, diff, lang, RIVAL_ARMOUR[diff], skins), theirs = bots(rng, this.versus ? foes - 1 : foes, diff, lang, RIVAL_ARMOUR[diff], [...skins, ...ours.map((x) => x.skin)]);
     const used = new Set(ours.map((x) => x.name)); for (const t of theirs) { for (let i = 0; i < 40 && used.has(t.name); i++) t.name = bots(rng, 1, diff, lang, 0, [])[0].name; used.add(t.name); }
