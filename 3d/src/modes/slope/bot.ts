@@ -9,7 +9,7 @@ export const newBrain = (): Brain => ({ seed: 0, think: 0, aim: 0, dodge: 0, dod
 
 const PACE = [0.75, 0.77, 0.86, 0.93, 1];
 /** Metres of lead for the full discount, and the discount. */
-const EASY = [[900, 0.03], [250, 0.15], [900, 0.08]];
+const EASY = [[900, 0.03], [250, 0.15], [500, 0.12]];
 const q1 = new Spot(), _d: Danger = { ds: 0, x: 0, y: 0, on: 0, spin: 0 };
 
 export function drive(sim: Sim, r: Rider, dt: number): void {

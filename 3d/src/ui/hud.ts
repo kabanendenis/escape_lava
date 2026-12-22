@@ -218,8 +218,8 @@ export class ArrowWidget implements Handle {
 /** Name and small health bar over a head. */
 export class PlateWidget implements Handle {
   readonly el: HTMLElement; private f = h('i'); private x = -9999; private y = 0; private s = 0; private on = false; private q = -1;
-  constructor(private hud: Hud, private view: ViewId, o: { name: string; tone?: Tone; color?: string; hp?: boolean }) {
-    this.el = div(`w-plate t-${o.tone ?? 'bad'}`, span('w-plate-n', o.name), o.hp === false ? null : div('w-plate-b', this.f)); if (o.color) this.el.style.setProperty('--c', o.color); hud.free_(this.el, view); hud.keep_(this);
+  constructor(private hud: Hud, private view: ViewId, o: { name: string; tone?: Tone; color?: string; hp?: boolean; /** An arrow instead of a name: this one is you. */ me?: boolean }) {
+    this.el = div(`w-plate t-${o.tone ?? 'bad'}`, o.me ? span('w-me') : span('w-plate-n', o.name), o.hp === false ? null : div('w-plate-b', this.f)); if (o.color) this.el.style.setProperty('--c', o.color); hud.free_(this.el, view); hud.keep_(this);
   }
   /** NDC of a point above the head. scale: 1 close, smaller far away; visible=false hides (behind the camera, too far). */
   at(x: number, y: number, visible = true, scale = 1): void {
@@ -257,7 +257,7 @@ export class Hud {
   /** Cooldown ring: dash by default. */
   ring(o: ConstructorParameters<typeof RingWidget>[1] = {}): RingWidget { return new RingWidget(this, o); }
   arrow(o: { view?: ViewId; icon?: IconName; portrait?: string; tone?: Tone; color?: string } = {}): ArrowWidget { return new ArrowWidget(this, o.view ?? 0, o); }
-  plate(o: { view?: ViewId; name: string; tone?: Tone; color?: string; hp?: boolean }): PlateWidget { return new PlateWidget(this, o.view ?? 0, o); }
+  plate(o: { view?: ViewId; name: string; tone?: Tone; color?: string; hp?: boolean; me?: boolean }): PlateWidget { return new PlateWidget(this, o.view ?? 0, o); }
   /** Number that jumps out of a hit. NDC, like plates. Pooled: the oldest one is reused. */
   damage(x: number, y: number, value: number | string, kind: DamageKind = 'hit', view: ViewId = 0): void {
     if (x < -1.1 || x > 1.1 || y < -1.1 || y > 1.1 || this.hidden) return;

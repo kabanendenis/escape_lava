@@ -30,6 +30,7 @@ import { s, chapterName, levelName } from './strings';
 import { THEMES, type Theme } from './theme';
 import { Tower } from './tower';
 import { mat, mesh, shared, balloon } from './props';
+import { keyCap } from '../../ui/keys';
 
 const COLORS = ['#ffd23f', '#58c4ff', '#ff6b4a', '#7be05a', '#c98bff', '#ff9ed2', '#f4f1e8'];
 const POWER: Record<PowerKind, { icon: IconName; model: string; tone: 'ice' | 'gold' | 'good' | 'lava'; time: number }> = {
@@ -41,7 +42,7 @@ const HEAL = 30, MAX_HEARTS = 5;
 const heartsFor = (level: number, lost: number): number => Math.min(MAX_HEARTS, (level <= 3 ? 4 : 3) + lost);
 const TILTS = [-1, 0.16, 0.55, 0.75, 0.98];
 type Phase = 'wait' | 'fly' | 'count' | 'race' | 'escape' | 'over';
-interface Hud { hearts: HeartsWidget; place: PlaceWidget; coins: CounterWidget; gems: CounterWidget | null; gauge: GaugeWidget; rings: Map<PowerKind, RingWidget>; plates: { w: PlateWidget; r: Runner }[] }
+interface Hud { hearts: HeartsWidget; place: PlaceWidget; coins: CounterWidget; gems: CounterWidget | null; gauge: GaugeWidget; rings: Map<PowerKind, RingWidget>; plates: { w: PlateWidget; r: Runner }[]; me: PlateWidget }
 
 class TowerMode implements GameMode {
   readonly id = 'tower' as const;
@@ -105,7 +106,7 @@ class TowerMode implements GameMode {
       this.hud.push({
         hearts: hud.hearts({ view, max: this.hearts }), coins: hud.counter({ view, zone: 'tl', icon: 'coin', tone: 'gold', value: 0 }), gems: this.race.crystals.length ? hud.counter({ view, zone: 'tl', icon: 'crystal', tone: 'ice', value: 0, of: this.race.crystals.length }) : null,
         place: hud.place({ view, total }), gauge: hud.minimapLine({ view, rivals: rivals.map((r) => ({ color: COLORS[r.i], portrait: this.skins[r.i] })), unit: getLang() === 'ru' ? 'м' : 'm', color: COLORS[p.i] }), rings,
-        plates: rivals.map((r) => ({ r, w: hud.plate({ view, name: r.name, color: COLORS[r.i] }) })),
+        plates: rivals.map((r) => ({ r, w: hud.plate({ view, name: r.name, color: COLORS[r.i] }) })), me: hud.plate({ view, name: '', hp: false, me: true }),
       });
       if (alone) this.hud[k].place.remove();
     });
@@ -134,7 +135,7 @@ class TowerMode implements GameMode {
       if (q.item.surge) { if (!this.told.has('surge')) { this.told.add('surge'); ui.banner(s('surge'), { tone: 'lava', seconds: 1.8 }); ui.say(s('magnus'), s('mFinale'), { portrait: 'magnus' }); audio.music('boss'); } audio.sfx('giant_slam'); }
     };
   }
-  private key(r: Runner, a: 'jump' | 'dash' | 'attack'): string { const ru = getLang() === 'ru', two = this.people.length === 2; if (r.i === 1) return a === 'jump' ? 'M' : a === 'dash' ? 'Shift' : 'Enter'; return a === 'jump' ? (ru ? 'Пробел' : 'Space') : a === 'dash' ? 'Shift' : two ? 'F' : ru ? 'Мышь' : 'Mouse'; }
+  private key(r: Runner, a: 'jump' | 'dash' | 'attack'): string { return keyCap(this.ctx.input.player(r.i as 0 | 1), r.i as 0 | 1, this.people.length === 2, a); }
   private hint(r: Runner, text: string, seconds: number): void { const h = this.hints[r.i as 0 | 1]; if (h) { h.text = text; h.until = this.t + seconds; } }
   private home(r: Runner): void {
     const { ctx } = this; ctx.audio.sfx('bell', { at: r.motor.pos }); ctx.audio.sfx('crowd_cheer', { at: r.motor.pos });
@@ -290,9 +291,12 @@ class TowerMode implements GameMode {
     if (this.phase !== 'escape') this.timer?.set(Math.max(0, (race.running ? race.time - this.startAt : 0) * 1000));
     this.people.forEach((p, k) => {
       const h = this.hud[k], cam = this.heroes[p.i].camera!.camera; h.hearts.set(p.hearts); h.place.set(p.place); h.coins.set(p.coins); h.gems?.set(race.crystals.reduce((n, c) => n + (c.got ? 1 : 0), 0));
+      let crowd = false; // an arrow over one's own head, only while somebody is close enough to be mixed up with
       this.marks.length = h.plates.length; h.plates.forEach(({ r, w }, i) => {
+        if (r.active && r.motor.pos.distanceToSquared(p.motor.pos) < 64) crowd = true;
         this.marks[i] = f(r.state === 'home' ? H : r.motor.pos.y); const at = this.heroes[r.i].character.root.position; _v.set(at.x, at.y + 3, at.z); const d = _v.distanceTo(cam.position); _v.project(cam); w.at(_v.x, _v.y, d < 34 && _v.z < 1 && r.active && this.phase === 'race' && this.heroes[r.i].character.visible, clamp(11 / d, 0.45, 1));
       });
+      const own = this.heroes[p.i].character; _v.copy(own.root.position); _v.y += 2.9; _v.project(cam); h.me.at(_v.x, _v.y, crowd && p.active && this.phase === 'race' && own.visible && _v.z < 1);
       h.gauge.set({ you: f(p.motor.pos.y), lava: f(race.lava), rivals: this.marks, gap: p.motor.pos.y - race.lava });
       this.power(p, h, 'boots', p.boots / 10); this.power(p, h, 'magnet', p.magnet / 14); this.power(p, h, 'shield', p.shield / 14); this.power(p, h, 'jetpack', p.jet / 3); this.power(p, h, 'ice', race.frozen / 7);
       const hint = this.hints[k]; this.ctx.ui.prompt(this.t < hint.until && this.phase !== 'over' ? hint.text : null, k as 0 | 1);

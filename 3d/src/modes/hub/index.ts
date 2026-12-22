@@ -41,7 +41,7 @@ class Hub implements GameMode {
   private wind = { value: 0 }; private t = 0; private rng = new Rng(3); private current: Spot | null = null; private open = false; private portalWait = 1;
   private flight: { t: number; from: THREE.Vector3; to: THREE.Vector3; dur: number; peak: number } | null = null; private cannon!: THREE.Object3D; private wet = 0; private smoke = 0; private unLang: (() => void) | null = null; private live = false; private readonly eye = new THREE.Vector3();
   /** The first visit: hands learn running, looking and jumping, and an arrow shows where to go: the present, then the tower. */
-  private purse: CounterWidget | null = null; private pointer: { w: ArrowWidget; to: THREE.Vector3 } | null = null; private lesson = 0; private lessonT = 0; private looked = 0; private jumps = 0; private told: string | null = null; private gift!: Spot;
+  private purse: CounterWidget | null = null; private pointer: { w: ArrowWidget; to: THREE.Vector3 } | null = null; private lesson = 0; private lessonT = 0; private looked = 0; private jumps = 0; private held = false; private told: string | null = null; private gift!: Spot;
 
   /** 1 = the camera circles the island behind the title, 0 = it hangs behind the hero. */
   private far = 0; private farGoal = 0; private farT = 0.4; private readonly fp = new THREE.Vector3(); private readonly fq = new THREE.Quaternion(); private readonly fm = new THREE.Matrix4();
@@ -181,8 +181,8 @@ class Hub implements GameMode {
   /** One short line at a time, gone as soon as it is done. */
   private teach(dt: number): Key | null {
     if (this.lesson > 2) return null; const m = this.me.motor, dev = this.ctx.ui.device, done = (): void => { this.lesson++; this.lessonT = 0; if (this.lesson > 2) { this.ctx.save.data.flags.walked = true; this.ctx.save.commit(); } };
-    this.lessonT += dt; const look = this.ctx.input.player(0).look; this.looked += Math.abs(look.x) + Math.abs(look.y); if (this.ctx.input.player(0).pressed('jump')) this.jumps++;
-    if (this.lesson === 0) { if (Math.hypot(m.pos.x - START.x, m.pos.z - START.z) > 5) done(); } else if (this.lesson === 1) { if (this.lessonT > 1.5 && this.looked > 1.5 || this.lessonT > 7) done(); } else if (this.jumps > 1 && this.lessonT > 1.5 || this.lessonT > 9) done();
+    this.lessonT += dt; const look = this.ctx.input.player(0).look; this.looked += Math.abs(look.x) + Math.abs(look.y); const down = this.ctx.input.player(0).held('jump'); if (down && !this.held) this.jumps++; this.held = down;
+    if (this.lesson === 0) { if (Math.hypot(m.pos.x - START.x, m.pos.z - START.z) > 5) done(); } else if (this.lesson === 1) { if (this.lessonT > 1.5 && this.looked > 0.6 || this.lessonT > 7) done(); } else if (this.jumps > 1 && this.lessonT > 1.5 || this.lessonT > 9) done();
     return this.lesson > 2 ? null : (`${['move', 'look', 'jump'][this.lesson]}${dev === 'gamepad' ? 'Pad' : dev === 'touch' ? 'Touch' : ''}` as Key);
   }
   private async enter(g: Gate): Promise<void> {

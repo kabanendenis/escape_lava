@@ -7,7 +7,7 @@ import type { Hit } from '../../game/combat';
 import type { ArrowWidget, BarWidget, ComboWidget, PlateWidget, RingWidget, TeamsWidget, ViewId } from '../../ui/hud';
 import type { Fight, Man } from './fight';
 
-interface Eye { man: Man; view: ViewId; bar: BarWidget; dash: RingWidget; combo: ComboWidget; hits: number; hitAt: number; plates: Map<Man, PlateWidget>; arrows: Map<Man, ArrowWidget>; still: number; watching: Man | null; watchAt: number }
+interface Eye { man: Man; view: ViewId; bar: BarWidget; dash: RingWidget; combo: ComboWidget; hits: number; hitAt: number; plates: Map<Man, PlateWidget>; arrows: Map<Man, ArrowWidget>; me: PlateWidget; still: number; watching: Man | null; watchAt: number }
 const _v = new THREE.Vector3(), _c = new THREE.Vector3(), _a = new THREE.Vector3(), TEAM = ['#ffb13d', '#6fe3f2', '#e8a08a'];
 
 /** The camera stands a little to the side, so the hero's own head never hides the duel. */
@@ -19,7 +19,7 @@ export class View {
     if (split) hud.layout([{ x: 0, y: 0, w: 0.5, h: 1 }, { x: 0.5, y: 0, w: 0.5, h: 1 }]);
     const face = (m: Man) => ({ name: m.spec.name, portrait: m.spec.skin, you: m.spec.human !== undefined }); this.teams = hud.teams({ view: split ? 'both' : 0, allies: fight.men.filter((m) => m.team === 0).map(face), enemies: fight.men.filter((m) => m.team === 1).map(face), goal });
     for (const m of humans) {
-      const view = m.spec.human as ViewId, e: Eye = { man: m, view, bar: hud.bar({ view, zone: 'bl', label: m.spec.name, max: m.f.maxHp, icon: 'heart', portrait: m.spec.skin, tone: 'lava' }), dash: hud.ring({ view, zone: 'br' }), combo: hud.combo({ view, zone: 'r' }), hits: 0, hitAt: -9, plates: new Map(), arrows: new Map(), still: 9, watching: null, watchAt: -9 };
+      const view = m.spec.human as ViewId, e: Eye = { man: m, view, bar: hud.bar({ view, zone: 'bl', label: m.spec.name, max: m.f.maxHp, icon: 'heart', portrait: m.spec.skin, tone: 'lava' }), dash: hud.ring({ view, zone: 'br' }), combo: hud.combo({ view, zone: 'r' }), hits: 0, hitAt: -9, plates: new Map(), arrows: new Map(), me: hud.plate({ view, name: '', hp: false, me: true }), still: 9, watching: null, watchAt: -9 };
       for (const o of fight.men) if (o !== m) { e.plates.set(o, hud.plate({ view, name: o.spec.name, color: this.color(o, m) })); if (o.team !== m.team) e.arrows.set(o, hud.arrow({ view, portrait: o.spec.skin || 'basalt_guardian', color: this.color(o, m) })); }
       const cam = m.hero.camera!; cam.auto = 0; cam.pitch = 0.42; cam.distance = split ? fight.arena.view + 1 : fight.arena.view; cam.height = 1.7; cam.air = fight.arena.air; this.eyes.push(e);
     }
@@ -66,6 +66,7 @@ export class View {
     for (const e of this.eyes) {
       const f = e.man.f; e.bar.set(Math.ceil(f.hp), Math.ceil(f.armour), f.maxHp, Math.max(1, f.maxArmour)); e.dash.set(e.man.hero.motor.dashReady); if (e.hits > 0) { const left = 1 - (this.time - e.hitAt) / 1.6; if (left <= 0) { e.hits = 0; e.combo.set(0); } else e.combo.set(e.hits, left); }
       const cam = e.man.hero.camera!.camera, live = this.mode === 'play', who = this.subject(e); if (live) cam.updateMatrixWorld();
+      const mine = live && f.alive && fight.men.length > 2; if (mine) { e.man.hero.character.root.getWorldPosition(_v); _v.y += 2.75 * e.man.hero.character.root.scale.y; _v.project(cam); } e.me.at(_v.x, _v.y, mine && _v.z < 1);
       for (const [o, plate] of e.plates) {
         const on = live && o.f.alive && o.gone === 0 && o !== who, arrow = e.arrows.get(o); if (!on) { plate.at(0, 0, false); arrow?.hide(); continue; } o.hero.character.root.getWorldPosition(_v); const d = cam.position.distanceTo(_v); _v.y += (o === fight.giant ? 4.4 : 2.75) * o.hero.character.root.scale.y; _v.project(cam);
         const behind = _v.z > 1; plate.at(_v.x, _v.y, !behind, clamp(13 / d, 0.62, 1.05)); plate.hp((o.f.hp + o.f.armour) / (o.f.maxHp + o.f.maxArmour)); arrow?.at(_v.x, _v.y, behind);

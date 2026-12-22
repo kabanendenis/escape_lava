@@ -23,8 +23,10 @@ import { pickRule, RULE_IDS, type RuleId } from './rules';
 import { circle, glow, prism, stone } from './stone';
 import { line, s, type Key } from './strings';
 import { View } from './view';
+import { keyCap, type KeyFor } from '../../ui/keys';
 
 type Phase = 'board' | 'intro' | 'wheel' | 'count' | 'fight' | 'ko' | 'between' | 'end' | 'podium' | 'trophy' | 'done';
+const LESSON = [['attack', 3, 'tHit'], ['dash', 1, 'tDash'], ['block', 1, 'tBlock']] as const;
 const GOAL = 3, FLAG = 'arena_cup', _v = new THREE.Vector3();
 const level = (v: unknown, d: number): SkillLevel => clamp(Math.round(Number(v ?? d)) || d, 1, 5) as SkillLevel;
 const count = (v: unknown, d: number, a: number, b: number): number => { const n = Math.round(Number(v ?? d)); return clamp(Number.isFinite(n) ? n : d, a, b); };
@@ -121,7 +123,20 @@ class ArenaMode implements GameMode {
   }
   private readonly steer = (m: Man, out: MoveIntent): void => { readIntent(this.ctx.input.player(m.spec.human!), m.hero.camera!.yaw, out); };
   private skip(): boolean { for (const m of this.humans) { const p = this.ctx.input.player(m.spec.human!); if (p.pressed('attack') || p.pressed('jump')) return true; } return false; }
-  private prompts(): void { for (const m of this.humans) { const two = m.spec.human === 1, held = this.fight.items.carried(m.f), near = !held && m.f.alive && this.fight.items.bombNear(m.f); this.ctx.ui.prompt(held ? s(two ? 'throw2' : 'throwIt') : near ? s(two ? 'use2' : 'use') : null, m.spec.human!); } }
+  private prompts(): void {
+    for (const m of this.humans) {
+      const v = m.spec.human!, p = this.ctx.input.player(v), held = this.fight.items.carried(m.f), near = !held && m.f.alive && this.fight.items.bombNear(m.f), key = (a: KeyFor): string => keyCap(p, v, this.humans.length === 2, a);
+      this.ctx.ui.prompt(held ? s('throwIt', { k: key('use') }) : near ? s('use', { k: key('use') }) : m.f.alive ? this.lesson(v, key) : null, v);
+    }
+  }
+  /** The first fight: hit, dash, block. Each line goes as soon as it has been done. */
+  private readonly learn: [step: number, score: number, down: boolean][] = [[0, 0, false], [0, 0, false]];
+  private lesson(v: 0 | 1, key: (a: KeyFor) => string): string | null {
+    const l = this.learn[v], p = this.ctx.input.player(v), flags = this.ctx.save.data.flags; if (flags.arenaTaught || l[0] > 2 || this.setup.auto) return null; l[1] += 1 / 60;
+    const [a, times, text] = LESSON[l[0]]; const down = p.held(a); if (down && !l[2]) l[1] += 100; l[2] = down; // a hundred per press, seconds in the rest
+    if (l[1] >= times * 100 || l[1] % 100 > 12) { l[0]++; l[1] = 0; l[2] = true; if (l[0] > 2 && v === 0) { flags.arenaTaught = true; this.ctx.save.commit(); } return null; }
+    return s(text, { k: key(a) });
+  }
 
   private afterRound(): void {
     const [a, b] = this.fight.score; if (this.sim) { this.reshuffle(); this.fight.startRound(this.forced() ?? 'none'); this.fight.running = true; this.go('fight'); return; }
