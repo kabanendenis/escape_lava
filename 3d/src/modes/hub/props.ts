@@ -5,6 +5,7 @@ import { Rng } from '../../core/math';
 import type { Kit } from '../../game/kit';
 import { patchMaterial } from '../../fx/materials';
 import { heightAt, noise, pathAt, snowAt, toLine } from './terrain';
+import { lamps } from './ground';
 import { FIELD, JETTY, PADS, PLAZA, PORTALS, RAIL, RECORDS, RIVER, SHOP, TREE, VOLCANO } from './layout';
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), _l = { d: 0, t: 0 };
@@ -27,6 +28,25 @@ function scatter(ctx: Ctx, names: string[], count: number, rng: Rng, spot: (x: n
   return names.map((n, i) => { const im = ctx.assets.instanced(n, Math.max(1, lists[i].length)); lists[i].forEach((m, j) => im.setMatrixAt(j, m)); im.count = lists[i].length; im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); im.castShadow = o.shadow !== false; ctx.scene.add(im); return im; });
 }
 
+/** Lantern posts round the square and along the way to the jetty. */
+const POSTS: readonly (readonly [number, number])[] = [[-9.5, -9], [9.5, -9], [-12.5, 3], [12.5, 3], [-3, -24], [3, -24], [-3, -36], [3, -36]];
+/** Everything that shines after dark. `dark` 0 = noon, 1 = night. */
+export function lights(ctx: Ctx, dark: number): void {
+  const { fx } = ctx, warm = '#ffa646', P = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), lamp: THREE.Vector3[] = [], flame: THREE.Vector3[] = [];
+  lamps.value.forEach((v) => v.set(0, 0, 1, 0)); let n = 0;
+  const pool = (x: number, z: number, r: number, k: number): void => { if (n < lamps.value.length) lamps.value[n++].set(x, z, r, k * dark); };
+  for (const [x, z] of POSTS) { const a = Math.atan2(-x, -z), lx = x + Math.sin(a) * 1.28, lz = z + Math.cos(a) * 1.28; lamp.push(P(lx, heightAt(x, z) + 2.5, lz)); pool(lx, lz, 5.2, 1.0); }
+  const f = Math.atan2(-SHOP.x, -SHOP.z), sx = SHOP.x + Math.sin(f) * 1.6, sz = SHOP.z + Math.cos(f) * 1.6; pool(sx, sz, 6.5, 1.4);
+  for (const p of PORTALS) for (const k of [-1, 1]) flame.push(P(p.x + Math.cos(p.yaw) * k * 4.6 + Math.sin(p.yaw) * 0.8, p.h + 2.35, p.z - Math.sin(p.yaw) * k * 4.6 + Math.cos(p.yaw) * 0.8));
+  for (const p of PORTALS) pool(p.x + Math.sin(p.yaw) * 2, p.z + Math.cos(p.yaw) * 2, 7, 0.9);
+  if (dark > 0) { fx.glows(lamp, warm, 2.6, { power: 0.75 * dark, twinkle: 0.12, speed: 3 }); fx.glows(lamp, '#ffd08a', 0.7, { power: 1.6 * dark, twinkle: 0.15, speed: 5 }); }
+  fx.glows(flame, '#ff8a30', 1.5, { power: 0.5 + 0.7 * dark, twinkle: 0.45, speed: 6 });
+  // A garland that winds up the New Year tree.
+  const wire: THREE.Vector3[] = [], y0 = heightAt(TREE.x, TREE.z);
+  for (let i = 0; i < 84; i++) { const t = i / 84, a = t * Math.PI * 2 * 6.5, tier = 1 - ((t * 3.02) % 1) * 0.28, r = (4.7 * (1 - t) + 0.45) * tier; wire.push(P(TREE.x + Math.sin(a) * r, y0 + 2.1 + t * 8.7, TREE.z + Math.cos(a) * r)); }
+  fx.glows(wire, ['#ff4a3d', '#ffc83a', '#4cc8ff', '#5dff8a', '#ff7ae0'], 0.55, { power: 0.9 + 0.7 * dark, twinkle: 0.75, speed: 1.4 });
+  fx.glows([P(TREE.x, y0 + 12.1, TREE.z)], '#ffe28a', 2.4, { power: 0.8 + 0.8 * dark, twinkle: 0.2 });
+}
 /** Leaves right in front of the camera melt away, so a tree never hides the hero. */
 function seeThrough(mesh: THREE.InstancedMesh): void {
   const mat = (mesh.material as THREE.Material).clone(), src = mesh.material as THREE.Material, key = src.customProgramCacheKey.bind(src), before = src.onBeforeCompile.bind(src);
@@ -89,7 +109,7 @@ export function decorate(ctx: Ctx, kit: Kit, wind: { value: number }): void {
   for (let i = 0; i < 15; i++) { const a = i * 0.63 + 3.4, r = 3.5 + (i % 3) * 0.85; put(kinds[i % kinds.length], TREE.x + Math.sin(a) * r, TREE.z + Math.cos(a) * r, { scale: 1.5 + (i % 4) * 0.22, rot: a * 3 }); }
   put('snowman_B', -6.8, 11, { scale: 1.35, rot: 2.6 }); put('snowman_A', 7, 12, { scale: 1.3, rot: -2.5 }); put('snowball_pile', -5, 5.5, { scale: 2.2 });
   put('gingerbread_house_decorated', 11.5, 10.5, { scale: 3, rot: -2.3 });
-  for (const [x, z] of [[-9.5, -9], [9.5, -9], [-12.5, 3], [12.5, 3], [-3, -24], [3, -24], [-3, -36], [3, -36]]) put('post_lantern', x, z, { scale: 1.25, rot: Math.atan2(-x, -z), solid: false });
+  for (const [x, z] of POSTS) put('post_lantern', x, z, { scale: 1.25, rot: Math.atan2(-x, -z), solid: false });
   for (const [x, z] of [[-10.5, -3.5], [10.5, -3.5]]) put('bench_decorated', x, z, { scale: 1.7, rot: Math.atan2(-x, -z) });
   for (const x of [-4, 4]) put('candycane_large', x, -9.5, { scale: 1.35, rot: x < 0 ? 0 : Math.PI, solid: false });
   void PLAZA;
