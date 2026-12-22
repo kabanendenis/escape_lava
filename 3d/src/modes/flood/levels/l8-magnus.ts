@@ -10,7 +10,7 @@ import { Airship } from '../props';
 import type { Folk } from '../folk';
 import { Level, facing, mid, type Spec } from './level';
 
-const PAD = { x: 64, y: 16, z: 84 }, LONG = 145, GULLY = { y: 23, z: 38 }, GIANT = { x: 64, z: -30, scale: 0.95 };
+const PAD = { x: 64, y: 16, z: 84 }, LONG = 145, GULLY = { y: 23, z: 38 }, GIANT = { x: 64, z: -40, scale: 1.35 };
 function build(l: Land): void {
   l.terrain((x, z) => {
     const n = l.noise.fbm(x * 0.045, z * 0.045, 3), e = Math.hypot((x - 64) / 61, (z - 66) / 60); let y = 16 + n * 3; y = Math.max(y, Math.min(26, 16 + Math.max(0, 66 - z) * 0.25) + n * 4); const g = Math.abs(x - 64 - Math.sin(z * 0.09) * 3); if (z < 76 && z > 34) { const f = 16 + Math.max(0, 73 - z) * 0.2; if (g < 8 && z < 71) y = Math.max(y, f + 3); y = Math.min(y, f + Math.max(0, g - 2.6) * 3); }
@@ -42,7 +42,7 @@ class Wrath extends Level {
   private throwRock(): void {
     const g = this.g, r = g.rng, k = r.next(), { x: X, y, z: Z } = PAD, w = g.world; let x: number, z: number, h: number;
     if (k < 0.5) { x = X + (r.next() - 0.5) * 11; z = Z + (r.next() - 0.5) * 5; h = Math.max(y + 4, w.heightAt(x, z)); } else if (k < 0.66) { const m = g.miners[r.int(0, g.miners.length - 1)].motor; x = m.pos.x + m.vel.x * 1.2 + (r.next() - 0.5) * 5; z = m.pos.z + m.vel.z * 1.2 + (r.next() - 0.5) * 5; h = w.heightAt(x, z); } else { const a = r.next() * 6.3, d = 9 + r.next() * 18; x = X + Math.cos(a) * d; z = Z + Math.sin(a) * d; h = w.heightAt(x, z); }
-    const from = this.armed && this.t % 2 < 1 ? this.rockAt : { x: GIANT.x + (r.next() - 0.5) * 30, y: 52, z: GIANT.z + 14 }; this.armed = false; g.meteor(from, { x, y: h, z }, 2.9);
+    const from = this.armed && this.t % 2 < 1 ? this.rockAt : { x: GIANT.x + (r.next() - 0.5) * 30, y: 52, z: GIANT.z + 24 }; this.armed = false; g.meteor(from, { x, y: h, z }, 2.9);
   }
   override update(dt: number): void {
     const g = this.g, w = g.world, { x: X, y, z: Z } = PAD; if (g.over) return; this.t += dt; const t = this.t; if (g.clock) g.clock.left = LONG - t; if (t > LONG - 5 && !this.open) { this.open = true; this.burstRoof(); } this.ark.inflate = t < LONG - 5 ? 0.04 + 0.22 * Math.min(1, t / (LONG - 5)) : 0.26 + 0.74 * Math.min(1, (t - LONG + 5) / 4);

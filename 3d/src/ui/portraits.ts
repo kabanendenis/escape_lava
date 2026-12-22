@@ -59,12 +59,14 @@ function extras(s: SkinDef, back: boolean): string {
 
 const MAGNUS = p('#231a18', 'M10 64V54l6-6V20l8-12h16l8 12v28l6 6v10z') + p('#3a2a25', 'M20 20l6-9h12l6 9v8H20z') + p('#ff7a1a', 'M20 28l10 3v6h-7zM44 28l-10 3v6h7zM22 44l5-2 5 3 5-3 5 2-3 7H25z')
   + p('#ffd36a', 'M23 30l5 2v3h-3zM41 30l-5 2v3h3zM26 45l6 2 6-2-2 4h-8z') + p('#ff7a1a', 'M28 8l-6-10 7 5 3-7 3 7 7-5-6 10zM16 50l5 6-2 8h-2l1-7zM48 50l-5 6 2 8h2l-1-7z') + shade('M34 8h6l8 12v28l6 6v10H38z', 0.3);
-const DRAGON = p('#2f9e6e', 'M14 30l6-14h24l6 14-4 16-8 10H26l-8-10z') + p('#1c5f45', 'M20 16L10 2l14 8zM44 16L54 2 40 10zM29 8l3-8 3 8-3 8z') + p('#b6f5c8', 'M24 44h16l-4 10h-8z') + p('#ffd23d', 'M20 27l9 3-2 6-6-3zM44 27l-9 3 2 6 6-3z') + p('#10231b', 'M25 29l2 1-1 5-2-1zM39 29l-2 1 1 5 2-1zM28 47h2v2h-2zM34 47h2v2h-2z') + shade('M34 16h10l6 14-4 16-8 10h-4z');
+const dragon = (skin: string, horn: string, belly: string, eye: string): string => p(skin, 'M14 30l6-14h24l6 14-4 16-8 10H26l-8-10z') + p(horn, 'M20 16L10 2l14 8zM44 16L54 2 40 10zM29 8l3-8 3 8-3 8z') + p(belly, 'M24 44h16l-4 10h-8z') + p(eye, 'M20 27l9 3-2 6-6-3zM44 27l-9 3 2 6 6-3z') + p('#1c0f0c', 'M25 29l2 1-1 5-2-1zM39 29l-2 1 1 5 2-1zM28 47h2v2h-2zM34 47h2v2h-2z') + shade('M34 16h10l6 14-4 16-8 10h-4z');
+/** Искра: ember and coal while she is wild, orange with sea-green horns once she is a friend. */
+const DRAGON = dragon('#a5261a', '#2b1512', '#ff9a2e', '#ffd23d'), ISKRA = dragon('#ee7b22', '#1f9aa0', '#fff0d8', '#8ff0ff');
 
 /** Portrait for a speech line or a name card: a skin id, a hero id, 'magnus' or 'dragon'. */
 export function portrait(id: string, cls = 'portrait'): SVGElement {
   if (id === 'magnus') return svg('0 -6 64 70', MAGNUS, cls);
-  if (id === 'dragon') return svg('0 -6 64 70', DRAGON, cls);
+  if (id === 'dragon' || id === 'iskra') return svg('0 -6 64 70', id === 'iskra' ? ISKRA : DRAGON, cls);
   const it = itemById(id) ?? itemById(`hero_${id}`), s = it?.kind === 'skin' ? it : skinById(null), l = s.look;
   const eye = l.accessories.includes('glow_eyes') || s.hero === 'rogue_hooded' ? l.emissive?.color ?? l.accent : '#1c1714';
   return svg('0 -6 64 70', extras(s, true) + head(s.hero, l.primary, l.secondary, l.accent, eye) + extras(s, false), cls);
