@@ -27,6 +27,13 @@ describe('CharacterMotor', () => {
     expect(m.vel.z).toBeGreaterThan(8.8);
     run(12); expect(Math.abs(m.vel.z)).toBeLessThan(0.5);
   });
+  it('is never held by the lip of a floor', () => {
+    for (let off = 0.02; off < 0.36; off += 0.02) for (const drop of [0, 0.02, 0.1]) {
+      const ph = new Physics(); ph.box({ x: 0, y: -0.5, z: 5 }, { x: 6, y: 1, z: 10 }); const m = new CharacterMotor(ph, { x: 0.3, y: drop, z: -off });
+      for (let i = 0; i < 60; i++) { ph.beginStep(); m.step(DT, { ...emptyIntent(), z: 1 }); ph.step(); }
+      expect(m.pos.z, `heels ${off.toFixed(2)} over the edge`).toBeGreaterThan(3); ph.dispose();
+    }
+  });
   const peak = (double: boolean, held: boolean): number => {
     const { m, run } = rig(); run(10); let top = 0;
     run(70, (i) => ({ jump: i === 0 || (double && i === 24), jumpHeld: held }), () => { top = Math.max(top, m.pos.y); });
