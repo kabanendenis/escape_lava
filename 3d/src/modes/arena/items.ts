@@ -28,6 +28,7 @@ export class Item implements Target {
   }
 }
 
+const HALO: Partial<Record<Item['kind'], string>> = { heart: '#ff5a4a', shield: '#6fd0ea', potion: '#8ed94f' };
 export class Items {
   readonly list: Item[] = []; readonly fx; private next = 9; private readonly spark = new THREE.Vector3(); private readonly spots: { x: number; z: number; t: number }[] = []; private last: ItemKind = 'heart';
   onTake: ((f: Fighter, kind: ItemKind) => void) | null = null;
@@ -36,8 +37,10 @@ export class Items {
     this.fx = fxOf(ctx);
     const make = (kind: Item['kind'], n: number, look: () => THREE.Object3D): void => { for (let i = 0; i < n; i++) { const it = new Item(kind, this), o = look(); o.traverse((m) => { if ((m as THREE.Mesh).isMesh) m.castShadow = true; }); it.mesh.add(o); ctx.scene.add(it.mesh); this.list.push(it); combat.targets.push(it); } };
     const model = (name: string, k: number, y = 0): THREE.Object3D => { const o = ctx.assets.model(name); o.scale.setScalar(k); o.position.y = y; return o; };
-    make('heart', 1, () => model('heart_red', 1.1, 0.75)); make('shield', 1, () => model('shield_badge_color', 1.25, 1)); make('potion', 1, () => model('potion_huge_green', 2.3, 0.6)); make('bomb', 3, () => model('bomb', 1.45, 0.62)); make('chicken', 1, chicken); make('egg', 6, egg);
+    make('heart', 1, () => model('heart_red', 1.75, 0.95)); make('shield', 1, () => model('shield_badge_color', 1.8, 1.25)); make('potion', 1, () => model('potion_huge_green', 2.9, 0.7)); make('bomb', 3, () => model('bomb', 1.45, 0.62)); make('chicken', 1, chicken); make('egg', 6, egg);
     for (const it of this.list) if (it.kind === 'heart' || it.kind === 'shield' || it.kind === 'potion') it.radius = -9;
+    // A lit circle under everything good, so that it is found from across the arena.
+    const ring = new THREE.RingGeometry(0.95, 1.25, 28).rotateX(-Math.PI / 2); for (const it of this.list) { const c = HALO[it.kind]; if (c) { const m = new THREE.Mesh(ring, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); m.position.y = 0.06; m.renderOrder = 2; it.mesh.add(m); } }
     for (const it of this.list) if (it.kind === 'egg') it.radius = 0.4;
   }
   reset(): void { this.next = this.rng.range(7, 10); for (const it of this.list) this.drop(it); }

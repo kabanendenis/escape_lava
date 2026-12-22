@@ -538,7 +538,7 @@ export class Combat {
     f.clashAt = t.clashAt = this.time; const l = Math.hypot(_a.x, _a.z) || 1, x = _a.x / l, z = _a.z / l;
     for (const g of [f, t]) { const k = g === f ? 1 : -1, c = g.combo; g.cancel(); g.combo = c; g.recoil = 0.2; g.motor.vel.set(x * k * 8, 0, z * k * 8); g.character.anim.once('Melee_Block_Hit', { seconds: 0.32, fade: 0.03 }); g.hold(0.11); }
     _a.copy(f.motor.pos).lerp(t.motor.pos, 0.5); _a.y += 1.35;
-    const near = f.human || t.human; this.fx.burst('spark', _a, { count: 26, scale: 1.3 }); this.fx.ring(_a, { to: 2.2, life: 0.25 }); this.ctx.audio.sfx('block', { at: _a, pitch: 1.25, volume: near ? 1 : 0.6 });
+    const near = f.human || t.human; this.fx.burst('spark', _a, { count: 14, scale: 1.1 }); this.fx.ring(_a, { to: 2.2, life: 0.25 }); this.ctx.audio.sfx('block', { at: _a, pitch: 1.25, volume: near ? 1 : 0.6 });
     if (near) this.ctx.engine.shake(0.35);
     this.onClash?.(f, t);
     return true;
@@ -548,7 +548,7 @@ export class Combat {
     f.guard = Math.min(1, f.guard + 0.25); f.riposte = 1.3; f.parries++; f.blockT = 0; f.hold(0.09);
     by.release(); by.cancel(); by.charge = 0; by.dizzy = Math.max(by.dizzy, 0.95); by.combo = 0; by.motor.vel.set(-Math.sin(by.motor.yaw) * 7, 0, -Math.cos(by.motor.yaw) * 7); by.hold(0.13);
     const near = f.human || by.human; f.center(_a); _a.x += Math.sin(f.motor.yaw) * 0.8; _a.z += Math.cos(f.motor.yaw) * 0.8;
-    this.fx.burst('spark', _a, { count: 30, scale: 1.5 }); this.fx.ring(_a, { to: 3, life: 0.35, color: 0xbff2ff }); by.center(_b); _b.y += 1.4; this.fx.burst('ko_stars', _b, { count: 8 });
+    this.fx.burst('spark', _a, { count: 16, scale: 1.15 }); this.fx.ring(_a, { to: 3, life: 0.35, color: 0xbff2ff }); by.center(_b); _b.y += 1.4; this.fx.burst('ko_stars', _b, { count: 8 });
     this.ctx.audio.sfx('shield', { at: _a, pitch: 1.2, volume: near ? 1 : 0.6 }); this.ctx.audio.sfx('block', { at: _a, pitch: 1.5, volume: near ? 1 : 0.5 });
     if (near) { this.ctx.engine.hitStop(0.05); this.ctx.engine.shake(0.4); }
     f.character.anim.once('Melee_Block_Hit', { arms: true, seconds: 0.3, fade: 0.02 }); void h;

@@ -2,7 +2,7 @@
 // and the camera that flies with the last one out.
 import * as THREE from 'three';
 import type { Ctx } from '../../core/types';
-import { clamp, dampAngle, wrapAngle } from '../../core/math';
+import { damp, clamp, dampAngle, wrapAngle } from '../../core/math';
 import type { Hit } from '../../game/combat';
 import type { ArrowWidget, BarWidget, ComboWidget, PlateWidget, RingWidget, TeamsWidget, ViewId } from '../../ui/hud';
 import type { Fight, Man } from './fight';
@@ -10,6 +10,8 @@ import type { Fight, Man } from './fight';
 interface Eye { man: Man; view: ViewId; bar: BarWidget; dash: RingWidget; combo: ComboWidget; hits: number; hitAt: number; plates: Map<Man, PlateWidget>; arrows: Map<Man, ArrowWidget>; still: number; watching: Man | null; watchAt: number }
 const _v = new THREE.Vector3(), _c = new THREE.Vector3(), _a = new THREE.Vector3(), TEAM = ['#ffb13d', '#6fe3f2', '#e8a08a'];
 
+/** The camera stands a little to the side, so the hero's own head never hides the duel. */
+const ASIDE = 0.32;
 export class View {
   readonly eyes: Eye[] = []; private readonly teams: TeamsWidget; readonly cine = new THREE.PerspectiveCamera(50, 1, 0.15, 900); mode: 'play' | 'intro' | 'fly' | 'podium' = 'play'; t = 0; private flyTo: Man | null = null; private flyA = 0; private readonly flyAt = new THREE.Vector3(); time = 0;
   constructor(readonly ctx: Ctx, readonly fight: Fight, goal: number) {
@@ -43,11 +45,13 @@ export class View {
       const cam = e.man.hero.camera!, who = this.subject(e), input = ctx.input.player(e.view), m = who.hero.motor; e.still = input.look.x || input.look.y ? 0 : e.still + dt;
       // Turns by itself, slowly, toward the rivals: a child fights with one hand on the keys.
       let near: Man | null = null, best = 1e9; for (const o of fight.men) if (o.f.alive && o.team !== who.team) { const d = o.hero.motor.pos.distanceToSquared(m.pos) + (o === fight.giant ? 9 : 0); if (d < best) { best = d; near = o; } }
-      if (near && e.still > 1.2 && fight.running) { const p = near.hero.motor.pos, dx = p.x - m.pos.x, dz = p.z - m.pos.z, d = Math.hypot(dx, dz); if (d > 2.4) { const off = Math.abs(wrapAngle(Math.atan2(dx, dz) - cam.yaw)); cam.yaw = dampAngle(cam.yaw, Math.atan2(dx, dz), clamp((d - 2.4) / 4) * (off > 0.35 ? 1.9 : 0.5), dt); } }
+      if (near && e.still > 1.2 && fight.running) { const p = near.hero.motor.pos, dx = p.x - m.pos.x, dz = p.z - m.pos.z, d = Math.hypot(dx, dz); if (d > 0.9) { const to = Math.atan2(dx, dz), side = wrapAngle(cam.yaw - to) < 0 ? -ASIDE : ASIDE, off = Math.abs(wrapAngle(to + side - cam.yaw)); cam.yaw = dampAngle(cam.yaw, to + side, clamp((d - 0.5) / 4) * (off > 0.35 ? 1.9 : 0.7), dt); } }
+      // Close in for a duel, step back when the rivals are far.
+      cam.distance = damp(cam.distance, (this.eyes.length > 1 ? 1 : 0) + fight.arena.view - 1.7 * (1 - clamp((Math.sqrt(best) - 3) / 7)), 0.9, dt);
       if (who.gone < 90) cam.update(dt, alpha, m, input); else { input.look.x = input.look.y = 0; }
     }
     if (this.mode === 'intro') { const a = 0.9 + this.t * 0.42, k = clamp(this.t / 3), r = R + 5 - k * 5; this.cine.position.set(Math.sin(a) * r, 10 - k * 4, Math.cos(a) * r); this.cine.lookAt(0, 0.5, 0); this.fov(52); }
-    if (this.mode === 'podium') { const a = Math.sin(this.t * 0.22) * 0.55, r = 12.5 - clamp(this.t / 4) * 3; this.cine.position.set(Math.sin(a) * r, 3.4, Math.cos(a) * r); this.cine.lookAt(0, 2.7, 0); this.fov(46); }
+    if (this.mode === 'podium') { const a = Math.sin(this.t * 0.22) * 0.55, r = 14 - clamp(this.t / 4) * 3; this.cine.position.set(Math.sin(a) * r, 4.3, Math.cos(a) * r); this.cine.lookAt(0, 4.05, 0); this.fov(46); }
     if (this.mode === 'fly') {
       const o = this.flyTo!, p = o.hero.motor.pos; if (o.gone < 90) o.hero.motor.at(alpha, this.flyAt); else void p; const k = 1 - Math.exp(-(this.t < 0.02 ? 60 : 5.5) * Math.max(dt, 0.004) * 3); _c.set(this.flyAt.x + Math.sin(this.flyA) * 6.2, Math.max(this.flyAt.y + 2.4, fight.arena.level + 3), this.flyAt.z + Math.cos(this.flyA) * 6.2); this.cine.position.lerp(_c, k); _a.copy(this.flyAt); _a.y += 1; this.cine.lookAt(_a); this.fov(50);
       const sh = ctx.engine.shakeAmount; if (sh > 0.01) this.cine.rotateZ(Math.sin(performance.now() * 0.04) * 0.03 * sh * sh);
@@ -74,6 +78,10 @@ export class View {
       if (!mine || dealt < 0.5) continue; const cam = e.man.hero.camera!.camera; _v.copy(h.at); _v.y += 1.1; _v.project(cam); if (_v.z < 1 && this.mode === 'play') this.ctx.ui.hud.damage(_v.x, _v.y, Math.round(dealt), blocked ? 'shield' : h.heavy ? 'crit' : h.element ?? 'hit', e.view);
     }
   }
-  word(at: THREE.Vector3, text: string): void { for (const e of this.eyes) { _v.copy(at); _v.y += 2.2; _v.project(e.man.hero.camera!.camera); if (_v.z < 1 && Math.abs(_v.x) < 1 && this.mode === 'play') this.ctx.ui.hud.damage(_v.x, _v.y, text, 'text', e.view); } }
+  private said = ''; private saidAt = -9; private step = 0;
+  /** Two words at once stand one above the other; the same word twice in a row is said once. */
+  word(at: THREE.Vector3, text: string): void {
+    const now = this.ctx.engine.time; if (now - this.saidAt < 0.5) { if (text === this.said) return; this.step = (this.step + 1) % 3; } else this.step = 0; this.said = text; this.saidAt = now;
+    for (const e of this.eyes) { _v.copy(at); _v.y += 2.2 + this.step * 0.75; _v.project(e.man.hero.camera!.camera); if (_v.z < 1 && Math.abs(_v.x) < 1 && this.mode === 'play') this.ctx.ui.hud.damage(_v.x, _v.y, text, 'text', e.view); } }
 }
 

@@ -10,6 +10,7 @@ import { readIntent } from '../../core/input';
 import { clamp, Rng } from '../../core/math';
 import { getLang, num } from '../../core/i18n';
 import { tr } from '../../core/catalog';
+import { shieldModel, weaponModel } from '../../game/armoury';
 import { shieldFor, weaponFor } from '../../game/loadout';
 import { Character } from '../../game/character';
 import { ARENAS, type ArenaId } from './arenas/base';
@@ -82,7 +83,7 @@ class ArenaMode implements GameMode {
     };
     fight.onRound = () => { this.lens.push(fight.arena.t); this.go('ko'); if (this.sim) return; const l = fight.lastKo; if (l) { view.fly(l); ctx.engine.slowmo(0.25, 1.5); ctx.engine.post.pulse({ flash: 0.25 }); } };
   }
-  private talk(m: Man, key: Key, chance: number): void { if (this.sim || this.time - this.sayAt < 7 || !this.rng.chance(chance)) return; this.sayAt = this.time; this.ctx.ui.say(m.spec.name, line(m === this.fight.giant ? 'say_giant' : key, this.rng.next()), { portrait: m.spec.skin || 'golem' }); }
+  private talk(m: Man, key: Key, chance: number): void { if (this.sim || this.time - this.sayAt < 7 || !this.rng.chance(chance)) return; this.sayAt = this.time; this.ctx.ui.say(m.spec.name, line(m === this.fight.giant ? 'say_giant' : key, this.rng.next()), { portrait: m.spec.skin || 'basalt_guardian' }); }
   private go(p: Phase): void { this.phase = p; this.t = 0; }
 
   start(): void {
@@ -95,8 +96,9 @@ class ArenaMode implements GameMode {
   }
 
   fixedUpdate(dt: number): void {
-    this.t += dt; this.time += dt; const { fight, t } = this;
+    this.t += dt; this.time += dt; const { fight } = this;
     if (this.phase !== 'podium' && this.phase !== 'trophy' && !(this.phase === 'done' && this.stage?.visible)) fight.step(dt, this.steer); else fight.arena.step(dt, false);
+    const t = this.t; // read after the fight's step: a round that ends there starts a new phase
     switch (this.phase) {
       case 'intro': if (t > 2.9 || (t > 0.4 && this.skip())) this.countIn(); break;
       case 'wheel': if (t > 2.05 && t - dt <= 2.05) { this.spin?.reveal(); this.ctx.audio.sfx('bell'); } if (t > 3.5) { this.spin?.remove(); this.spin = null; this.countIn(); } break;
@@ -129,7 +131,7 @@ class ArenaMode implements GameMode {
       const win = this.fight.men.find((m) => m.f.alive && m.team < 2)?.team ?? -1, c = (this.table[pairs[this.pair % pairs.length]] ??= { win: 0, n: 0, lens: [], hit: 0, off: 0, own: 0 }); if (win >= 0) { c.n++; if (win === 0) c.win++; c.lens.push(Math.round(this.lens.at(-1)!)); } for (const d of this.fight.deaths) if (d.cause === 'hit') c.hit++; else if (d.by) c.off++; else c.own++; this.fight.deaths.length = 0;
       this.pair++; for (const m of this.fight.men) if (m.team < 2) { m.spec.level = side(m.team) as SkillLevel; m.f.maxArmour = m.spec.armour = RIVAL_ARMOUR[m.spec.level]; }
     }
-    const w = this.fight.men.find((m) => m.f.alive && m.team < 2)?.team; for (const m of this.fight.men) if (m.team < 2) { const c = (this.styleWins[m.spec.style] ??= [0, 0]); c[1]++; if (m.team === w) c[0]++; m.spec.style = this.rng.pick(STYLES); const arms = armsOf(m.spec.style, m.spec.level); m.weapon = m.spec.weapon = arms.weapon; m.hero.character.hold('l', arms.shield ?? null); }
+    const w = this.fight.men.find((m) => m.f.alive && m.team < 2)?.team; for (const m of this.fight.men) if (m.team < 2) { const c = (this.styleWins[m.spec.style] ??= [0, 0]); c[1]++; if (m.team === w) c[0]++; m.spec.style = this.rng.pick(STYLES); const arms = armsOf(m.spec.style, m.spec.level); m.weapon = m.spec.weapon = arms.weapon; m.hero.character.hold('l', arms.shield ? shieldModel(this.ctx.assets, arms.shield) : null); }
   }
   private nextRound(): void {
     const rule = this.forced() ?? (this.crazy ? pickRule(this.rng, this.place, this.rule) : 'none'); this.rule = rule; this.fight.startRound(rule); if (!this.crazy) { this.countIn(); return; }
@@ -144,37 +146,37 @@ class ArenaMode implements GameMode {
     const score = s(won || this.versus ? 'score' : 'loseS', { a, b });
     if (cup) {
       const got = report(cup, a, b), c = CUP_COINS[cup.cup], base = { mode: 'arena' as const, setup: { ...this.setup, level: cup.cup, cup: cup.cup, fresh: undefined }, rows };
-      if (got === 'champion') { this.saveCup(null); this.ending = { won: true, coins: c.fight + c.trophy, score: cup.points, rows }; this.go('podium'); this.showPodium(); return; }
+      if (got === 'champion') { const fresh = ctx.save.grant(CUP_TROPHY[cup.cup]); this.saveCup(null); /* saved before the show: leaving it early loses nothing */ this.ending = { fresh, won: true, coins: c.fight + c.trophy, score: cup.points, rows }; this.go('podium'); this.showPodium(); return; }
       this.saveCup(got === 'out' ? null : cup); this.go('done'); const label = got === 'retry' ? s('rematch') : got === 'next' ? s('next') : s('newCup');
       ctx.finish({ ...base, won, title: s(got === 'next' ? 'passed' : got === 'retry' ? 'retryT' : 'cupOutT'), subtitle: got === 'next' ? `${score} · ${s(`stage${cup.stage}` as Key)}` : s(got === 'retry' ? 'retryS' : 'cupOut'), coins: won ? c.fight + kos * 3 : Math.round(c.fight / 3) + kos * 2, next: { label, mode: 'arena', setup: base.setup } }); return;
     }
     this.go('done'); const places = ARENAS.filter((x) => x !== this.place), next = { ...this.setup, arena: this.rng.pick(places), seed: undefined, rule: undefined };
     ctx.finish({ mode: 'arena', setup: { ...this.setup, seed: undefined }, won: won || this.versus, title: this.versus ? s(won ? 'winDuel1' : 'winDuel2') : s(won ? 'win' : 'lose'), subtitle: score, coins: this.versus ? 20 : won ? 12 + diff * 9 + this.fight.setup.teams[1].length * 4 + kos * 2 : 4 + kos * 2, stars: this.versus ? undefined : won ? 3 - Math.min(2, lost) : 0, rows, next: { label: s('next'), mode: 'arena', setup: next } });
   }
-  private ending: { won: boolean; coins: number; score: number; rows: { label: string; value: string }[] } | null = null;
+  private ending: { fresh: boolean; won: boolean; coins: number; score: number; rows: { label: string; value: string }[] } | null = null;
 
   // ---- The podium ----
   private buildPodium(): void {
     const { ctx } = this, g = (this.stage = new THREE.Group()), mat = stone('pave', { tint: '#e6cfa8' }), trim = glow('#ffb23a', 1.5); for (const [x, h, w] of [[0, 2.2, 1.9], [-3.4, 1.4, 1.5], [3.4, 0.9, 1.5]]) { const b = new THREE.Mesh(prism(circle(w, 8), { top: h, height: h + 3, bevel: 0.14, uv: 0.3 }), mat), r = new THREE.Mesh(prism(circle(w + 0.05, 8), { top: h - 0.35, height: 0.14 }), trim); b.position.x = r.position.x = x; b.castShadow = b.receiveShadow = true; g.add(b, r); }
-    const axe = ctx.assets.model('axe_D'); axe.scale.setScalar(1.7); axe.position.set(0, 6.4, 0); axe.name = 'prize'; g.add(axe); g.position.y = -6; g.visible = false; ctx.scene.add(g);
+    const axe = weaponModel(ctx.assets, CUP_TROPHY[this.cup!.cup])!; axe.scale.setScalar(1.4); axe.position.set(0, 6.4, 0); axe.name = 'prize'; g.add(axe); g.position.y = -6; g.visible = false; ctx.scene.add(g);
     const semi = standing(this.cup!, 1), last = standing(this.cup!, 2), beaten = semi.find((id) => id !== undefined && id !== 0 && !last.includes(id)); if (beaten !== undefined) { this.third = new Character(ctx, { skin: TEAMS[beaten].members[0].skin, marker: false }); this.third.root.visible = false; }
   }
   private showPodium(): void {
-    const { fight, ctx } = this; fight.startRound('none', true); this.stage!.visible = true; this.view.podium(); ctx.ui.banner(s('champion'), { tone: 'gold', sub: s('championS', { cup: s(`cup${this.cup!.cup}` as Key) }), seconds: 4 }); ctx.audio.sfx('win'); ctx.audio.sfx('crowd_cheer'); if (this.third) this.third.root.visible = true;
+    const { fight, ctx } = this; fight.startRound('none', true); this.stage!.visible = true; this.view.podium(); ctx.ui.banner(s('champion'), { tone: 'gold', sub: s('championS', { cup: s(`cup${this.cup!.cup}` as Key) }), seconds: 2.6 }); ctx.audio.sfx('win'); ctx.audio.sfx('crowd_cheer'); if (this.third) this.third.root.visible = true;
     for (const x of [-7, 7]) this.sparks.push(ctx.fx.emitter('torch', { position: new THREE.Vector3(x, 1, 0), scale: 2.2 }));
     const seat = (m: Man, x: number, y: number, z: number, clip: string): void => { m.hero.motor.teleport(_v.set(x, y, z), 0); m.hero.motor.state = 'off'; m.hero.motor.grounded = true; m.hero.motor.pace = 0; m.hero.character.anim.once(clip, { seconds: 1.7, hold: 30 }); }; const we = fight.men.filter((m) => m.team === 0), they = fight.men.filter((m) => m.team === 1);
     we.forEach((m, i) => seat(m, i === 0 ? 0 : (i % 2 ? -1 : 1) * 1.05 * Math.ceil(i / 2), 2.2, i ? -0.5 : 0.4, 'Cheering')); they.forEach((m, i) => seat(m, -3.4 + (i - (they.length - 1) / 2) * 1.1, 1.4, 0, 'Waving'));
   }
   /** Rises out of the floor in the first second and a half; confetti and rockets until the player has had enough. */
   private raise(dt: number): void {
-    const { fight, ctx, stage } = this, up = this.phase === 'done' ? 1 : clamp(this.t / 1.5), y = -6 * (1 - up) ** 3; stage!.position.y = y; const prize = stage!.getObjectByName('prize')!; prize.rotation.y += dt * 1.6; prize.position.y = 6.2 + Math.sin(this.time * 2) * 0.15;
+    const { fight, ctx, stage } = this, up = this.phase === 'done' ? 1 : clamp(this.t / 1.5), y = -6 * (1 - up) ** 3; stage!.position.y = y; const prize = stage!.getObjectByName('prize')!; prize.rotation.y += dt * 1.6; prize.position.y = 5.35 + Math.sin(this.time * 2) * 0.15;
     for (const m of fight.men) if (m.gone < 90 && m.team < 2) { const base = m.team === 0 ? 2.2 : 1.4; m.hero.motor.prev.y = m.hero.motor.pos.y; m.hero.motor.pos.y = base + y; if (!m.hero.character.anim.busy || Math.floor(this.time / 1.8) !== Math.floor((this.time - dt) / 1.8)) m.hero.character.anim.once(m.team === 0 ? 'Cheering' : 'Waving', { seconds: 1.7, hold: 2 }); }
     if (this.third) { this.third.root.position.set(3.4, 0.9 + y, 0); this.third.anim.loop('Idle_B'); }
     if (this.time > this.fireAt) { this.fireAt = this.time + this.rng.range(0.25, 0.6); const a = this.rng.range(-1.1, 1.1) + Math.PI; fxOf(ctx).burst('firework', _v.set(Math.sin(a) * 16, this.rng.range(8, 14), Math.cos(a) * 16), { color: this.rng.pick([0xffcc3d, 0xff5a2a, 0x6fe3f2, 0x8ed94f]) }); if (this.rng.chance(0.5)) ctx.fx.burst('confetti', _v.set(this.rng.range(-5, 5), 7, this.rng.range(-1, 3)), { count: 30 }); if (this.rng.chance(0.4)) fight.arena.cheer(1); }
   }
   private trophy(): void {
-    const cup = this.cup!, id = CUP_TROPHY[cup.cup], { ctx } = this, end = this.ending!, fresh = ctx.save.grant(id); this.go('trophy'); ctx.save.flush(); ctx.audio.sfx('chest'); ctx.input.enabled = false;
-    void trophyScreen(ctx.ui, cup, fresh).then((r) => {
+    const cup = this.cup!, id = CUP_TROPHY[cup.cup], { ctx } = this, end = this.ending!; this.go('trophy'); ctx.audio.sfx('chest'); ctx.input.enabled = false;
+    void trophyScreen(ctx.ui, cup, end.fresh).then((r) => {
       if (this.closed) return; if (r === 'wield') ctx.save.equip(id); this.go('done');
       ctx.finish({ mode: 'arena', setup: { ...this.setup, level: cup.cup, cup: cup.cup }, won: true, title: s('champion'), subtitle: s('championS', { cup: s(`cup${cup.cup}` as Key) }), coins: end.coins, stars: cup.retried ? 2 : 3, rows: [{ label: s('wins'), value: '3' }, ...end.rows], record: { board: 'arena.cup', value: cup.cup * 1000 + end.score, better: 'high', format: 'number' }, next: cup.cup < 3 ? { label: s('nextCup'), mode: 'arena', setup: { ...this.setup, variant: 'cup', cup: cup.cup + 1, seed: undefined } } : undefined });
     });
