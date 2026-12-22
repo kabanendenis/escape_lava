@@ -23,5 +23,5 @@ export default defineConfig({
       },
     },
   },
-  optimizeDeps: { entries: ['index.html', ...labs], include: ['three', 'postprocessing', '@dimforge/rapier3d-compat'] },
+  optimizeDeps: { entries: ['index.html', ...labs], include: ['three', 'three/examples/jsm/utils/BufferGeometryUtils.js', 'postprocessing', '@dimforge/rapier3d-compat'] },
 });
