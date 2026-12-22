@@ -56,7 +56,7 @@ export class Sim {
   readonly track: Track; readonly riders: Rider[] = []; readonly rng: Rng; readonly endless: boolean;
   t = 0; /** Seconds until GO. */ wait: number; running = false;
   /** Where the front of the lava avalanche is, in metres of progress. */
-  ava = -46; avaV = 0;
+  ava = -46; avaV = 0; /** A meal makes it lazy for a while, so nobody is eaten twice in a row. */ private full = 0;
   readonly shots: Shot[] = []; readonly order: Rider[] = [];
   /** Seconds until a box is back; crates that are gone; coins taken by whom. */
   readonly boxOff: Float32Array; readonly broken: Uint8Array; readonly coinOff: Uint8Array; readonly bridgeT: Float32Array;
@@ -450,11 +450,12 @@ export class Sim {
     if (near === Infinity) near = first; if (near === -Infinity) near = last = this.track.finish;
     let want: number; const gap = near - this.ava;
     if (this.endless) { want = 23.5 + Math.min(26, this.t * 0.085); if (gap > 62) want = Math.max(want, 27 + (gap - 62) * 0.6); if (gap < 30) want = Math.min(want, 23 + this.t * 0.06); }
-    else want = clamp(27 + (Math.max(near - 88, Math.min(near - 48, last - 22)) - this.ava) * 0.4, 18, 48);
+    else want = clamp(27 + (Math.max(near - 112, Math.min(near - 52, last - 27)) - this.ava) * 0.4, 18, 48);
+    this.full = Math.max(0, this.full - dt); if (this.full > 0 && !this.endless) want = Math.min(want, 25);
     this.avaV = approach(this.avaV, this.t < 1.2 ? 12 : want, 14 * dt); this.ava = Math.min(this.ava + this.avaV * dt, this.endless ? 1e9 : this.track.finish - 24);
     for (const r of this.riders) {
       if (r.prog > this.ava + 1.5 || r.done || r.mode === 'lava' || r.mode === 'spat' || r.mode === 'out' || r.mode === 'ball') continue;
-      r.stunT = 0; r.stun = ''; r.trick = null; r.drift = 0; r.boostT = 0; r.item = null; r.rolling = 0; r.tallySwallow++; this.emit('swallow', r);
+      r.stunT = 0; r.stun = ''; r.trick = null; r.drift = 0; r.boostT = 0; r.item = null; r.rolling = 0; r.tallySwallow++; this.full = 7; this.emit('swallow', r);
       r.X = clamp(r.air ? r.X : r.c.X, -6, 6); r.air = true; r.modeT = 0; r.mode = this.endless ? 'out' : 'lava'; if (this.endless) { r.time = this.t; this.emit('out', r); }
     }
   }
