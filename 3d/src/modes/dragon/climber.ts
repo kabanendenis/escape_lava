@@ -16,7 +16,7 @@ export const P2_SKINS = ['hero_ranger', 'hero_mage', 'hero_rogue'];
 
 export class Climber implements Prey {
   readonly hero: Hero; readonly fighter: Fighter; readonly cam: BossCam; readonly pad: Pad = emptyPad();
-  hearts: number; safe = 0; mode: ClimberMode = 'play'; lost = 0; crystal = false; back = 0;
+  hearts: number; safe = 0; mode: ClimberMode = 'play'; lost = 0; crystal = false; back = 0; /** The last heart went into the lava. */ wet = false;
   private widget: HeartsWidget | null = null; private flingT = 0; private flingDur = 0.9; private readonly from = new THREE.Vector3(); private readonly to = new THREE.Vector3(); private arc = 6;
   /** Height of the ground under a point; set by the scene. */
   groundAt: (x: number, z: number) => number = () => 0;
@@ -46,7 +46,7 @@ export class Climber implements Prey {
     this.fighter.cancel(); this.motor.knock(_v.x * power * k, 6 + power * 0.2, _v.z * power * k, 0.32); this.motor.yaw = Math.atan2(-_v.x, -_v.z); return true;
   }
   private take(kind: 'fire' | 'hit' | 'lava'): void {
-    const { audio, engine, fx } = this.ctx; this.hearts = Math.max(0, this.hearts - 1); this.lost++; this.widget?.set(this.hearts); this.safe = 1.7; this.hero.character.flash();
+    const { audio, engine, fx } = this.ctx; this.wet = kind === 'lava'; this.hearts = Math.max(0, this.hearts - 1); this.lost++; this.widget?.set(this.hearts); this.safe = 1.7; this.hero.character.flash();
     audio.sfx('hurt', { at: this.pos }); if (kind === 'hit') audio.sfx('hit_heavy', { at: this.pos }); else audio.sfx('dragon_fire', { at: this.pos, volume: 0.5, pitch: 1.8 }); fx.burst(kind === 'hit' ? 'hit_heavy' : 'lava_splash', _v.copy(this.pos).setY(this.pos.y + 1.2), { scale: 0.8 });
     engine.shake(0.6); engine.hitStop(0.07); engine.post.pulse({ vignette: 0.55, chroma: 0.35, color: '#ff3010' }, 0.5);
     if (this.hearts <= 0) this.fall(); this.onHurt?.(this.hearts);

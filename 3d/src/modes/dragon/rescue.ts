@@ -83,7 +83,7 @@ export class Rescue {
       { t: 2.7, from: new THREE.Vector3(3, 6, 15), to: new THREE.Vector3(-2, 5, 14), look: () => _b.copy(boss.chest).lerp(h, 0.4), fov: 48, blend: 0.6 },
       { t: 3.4, from: () => _a.set(h.x - 3.4, h.y + 1.5, h.z + 3.6), look: () => _b.copy(boss.head), fov: 52, fovTo: 44 },
       { t: 4.6, from: () => _a.set(h.x + 5, h.y + 3.4, h.z + 14.5), to: () => _a.set(h.x + 2.5, h.y + 3.2, h.z + 13), look: face, fov: 48, enter: () => this.sweep() },
-      { t: 4.6, from: () => _a.set(h.x + 1.5, h.y + 2.2, h.z + 11), to: () => _a.set(h.x + 1.5, h.y + 2.4, h.z + 9.4), look: face, fov: 46, enter: () => { ctx.ui.say(s('iskra'), `${s('chirp')} ${s('chirpS')}`, { portrait: 'dragon', seconds: 3 }); } },
+      { t: 4.6, from: () => _a.set(h.x + 1.5, h.y + 2.2, h.z + 11), to: () => _a.set(h.x + 1.5, h.y + 2.4, h.z + 9.4), look: () => face().lerp(_c, 0.3), fov: 48, enter: () => { ctx.ui.say(s('iskra'), `${s('chirp')} ${s('chirpS')}`, { portrait: 'dragon', seconds: 3 }); } },
       { t: 3.6, from: () => _a.set(1.5, h.y + 4.5, 14), to: () => _a.set(0.5, h.y + 7, 21), look: () => _b.copy(boss.chest).lerp(h, 0.35), fov: 54, enter: () => { ctx.ui.banner(s('friend'), { sub: s('friendS'), tone: 'gold', seconds: 3.2 }); ctx.audio.sfx('win'); this.cheer = true; } }],
     () => this.takeFlight());
   }

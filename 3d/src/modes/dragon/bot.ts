@@ -11,7 +11,7 @@ export class Bot {
   private seen = new Map<Mark, { t: number; blind: boolean }>(); private hit = 0; private jumpT = -1; private wander = 0; private dashT = 0; private stray = 0; private away = 1;
   constructor(private readonly me: Climber, private readonly g: Hunt, private readonly skill: number, private readonly rng: Rng) {}
   think(dt: number): void {
-    const { me, g } = this, p = me.pad, { arena, marks, players, rescue } = g.world, b = g.boss; p.world = true; p.x = p.y = 0; p.jump = p.jumpHeld = p.attack = p.attackHeld = p.use = p.dash = p.hold = false; this.hit -= dt; this.dashT -= dt; this.wander -= dt;
+    const { me, g } = this, p = me.pad, { arena, marks, players, rescue } = g.world, b = g.boss; p.world = true; p.x = p.y = 0; p.jump = p.jumpHeld = p.attack = p.attackHeld = p.use = p.dash = p.hold = false; this.hit -= dt; this.dashT -= dt; this.wander -= dt; if (this.skill < 1) return; // stands still
     if (rescue) { if (rescue.state === 'pull' && this.hit <= 0 && rescue.beat > 0.8 + (this.rng.next() - 0.5) * 0.5 / this.skill) { p.attack = true; this.hit = 0.55; } return; }
     const ride = g.ride; if (ride && ride.who === me) { p.world = false; const late = REACT[this.skill]; p.x = Math.abs(ride.lean) > 0.12 + late * 0.5 ? -Math.sign(ride.lean) : 0; p.world = true; p.hold = ride.roll !== 'no' && (ride.warn > 0.35 + late || ride.roll === 'roll') && ride.warn !== 0.001 && !(this.skill < 3 && ride.t % 7 < 1.1); if (this.hit <= 0 && ride.roll === 'no') { p.attack = true; this.hit = 0.38 + late * 0.4; } return; }
     if (me.mode !== 'play') return;
@@ -24,6 +24,7 @@ export class Bot {
       const dx = x - m.x, dz = z - m.z, d = Math.hypot(dx, dz);
       if (m.kind === 'disc') { if (d < m.a + 0.9) { run(dx || 0.1, dz, 3); danger = true; } }
       else if (m.kind === 'strip') { const sx = Math.sin(m.yaw), sz = Math.cos(m.yaw), al = dx * sx + dz * sz, off = dx * sz - dz * sx; if (al > -4 && al < m.b + 3 && Math.abs(off) < m.a + 1.3) { const sg = Math.abs(off) < 0.3 ? this.away : Math.sign(off); run(sz * sg, -sx * sg, 3); danger = true; if (m.k > 0.9 && this.dashT <= 0 && this.skill > 2) { p.dash = true; this.dashT = 0.9; } } }
+      else if (m.kind === 'cone' && b.move === 'sweep') { const a = wrapAngle(Math.atan2(dx, dz) - m.yaw - Math.PI), l = Math.max(1, d); if (Math.abs(a) > 0.5) run((-dz / l) * Math.sign(a), (dx / l) * Math.sign(a), 3); if (d > 7) run(-dx, -dz, 2.2); else if (d < 5) run(dx, dz, 1.5); danger = true; }
       else if (m.kind === 'cone') { const a = wrapAngle(Math.atan2(dx, dz) - m.yaw); if (d < m.a + 1 && Math.abs(a) < m.b + 0.35) { const sg = Math.abs(a) < 0.06 ? this.away : Math.sign(a); run(Math.cos(m.yaw + a) * sg, -Math.sin(m.yaw + a) * sg, 3); if (m.a < 12) run(dx, dz, 1.2); danger = true; } }
       else if (m.kind === 'ring') { if (m.b < 3.3 && m.b > 3.1) { if (d < m.a && d > 2.6) { if (m.k > 0.94 && me.motor.grounded) this.jumpT = 0; if (d < 4.4) run(-dx, -dz, 1); } } else if (d > m.a - 2.4 && d < m.a + 2.6 && me.motor.grounded) this.jumpT = 0; }
     }

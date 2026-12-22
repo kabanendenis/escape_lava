@@ -40,7 +40,7 @@ export class Hunt implements Variant {
     // All three skies are baked now, so that a change in the fight costs nothing.
     for (const p of [3, 2, 1]) { this.mood(p); progress(0.55 + (4 - p) * 0.08); }
     this.arena = new Arena(ctx, setup.seed ?? 1); this.mood(1); this.marks = new Marks(ctx.scene); this.shots = new Shots(ctx, this.marks, { geo: this.arena.boltGeo, mat: this.arena.iceMat }); this.combat = new Combat(ctx); progress(0.85);
-    for (let i = 0 as 0 | 1; i < this.n; i++) { const p = new Climber(ctx, this.combat, i as 0 | 1, this.tune.hearts, { x: this.n > 1 ? (i ? 1.6 : -1.6) : 0, y: 0.2, z: -12 }, 0); p.groundAt = (x, z) => this.arena.floorAt(x, z); p.onHurt = () => { ctx.save.data.settings.calm || void 0; }; this.players.push(p); this.motors.push(p.motor); }
+    for (let i = 0 as 0 | 1; i < this.n; i++) { const p = new Climber(ctx, this.combat, i as 0 | 1, this.tune.hearts, { x: this.n > 1 ? (i ? 1.6 : -1.6) : 0, y: 0.2, z: -12 }, 0); p.groundAt = (x, z) => this.arena.floorAt(x, z); p.onHurt = () => { if (this.bots.length) { const k = `by_${p.wet ? 'lava' : this.boss.move}`; this.log[k] = (this.log[k] ?? 0) + 1; } }; this.players.push(p); this.motors.push(p.motor); }
     this.boss = new Iskra(ctx, this.arena, this.marks, this.shots, this.players, this.tune, this.rng.fork(3), (m) => { patchMaterial(m, { snow: false }); });
     this.combat.targets.push(...this.boss.targets()); this.spikes = new Spikes(this.boss); this.chain = new Chain(ctx); this.cine = new Cine(ctx, this.n);
     this.boss.onHurt = (d, at, by, weak) => { this.hits++; for (const p of this.players) if (p.fighter === by) { _a.copy(at).project(p.cam.camera); if (_a.z < 1) ctx.ui.hud.damage(_a.x, _a.y, Math.max(1, Math.round(d * 10)), weak ? 'shield' : d > 2 ? 'crit' : 'hit', p.id); } ctx.audio.sfx(weak ? 'block' : 'hit_heavy', { at, jitter: 0.1 }); ctx.fx.burst(weak ? 'spark' : 'hit_heavy', at, { scale: weak ? 0.8 : 1 }); if (!weak) ctx.engine.shake(0.25); };
@@ -52,7 +52,7 @@ export class Hunt implements Variant {
     for (let i = 0; i < 3; i++) { const e = ctx.fx.emitter(i === 0 ? 'embers' : i === 1 ? 'steam' : 'magic_swirl', { position: new THREE.Vector3(0, 0.3, 0), scale: i === 0 ? 1.6 : 1.5, rate: i === 0 ? 5 : 2, area: 1.6, color: i === 2 ? '#ffd08a' : undefined }); e.active = false; this.wind.push(e); }
     for (let i = 0; i < 4; i++) { const a = (i / 4) * 6.283 + 0.8, e = ctx.fx.emitter('smoke_column', { position: new THREE.Vector3(Math.sin(a) * 46, 4, Math.cos(a) * 46), scale: 1.7, color: '#4a3f44' }); e.active = false; this.eruption.push(e); }
     this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#0a0508', transparent: true, opacity: 0, depthWrite: false, map: softDot(), polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 })); this.shadow.renderOrder = 3; this.shadow.visible = false; ctx.scene.add(this.shadow);
-    if (setup.bot) this.bots = this.players.map((p) => new Bot(p, this, clamp(Number(setup.bot), 1, 5), this.rng.fork(7 + p.id)));
+    if (Number(setup.bot) >= 0) this.bots = this.players.map((p) => new Bot(p, this, clamp(Number(setup.bot), 0, 5), this.rng.fork(7 + p.id)));
     this.arena.setPhase(1, true); this.boss.pos.set(0, 40, 60); this.boss.air = true; this.boss.base('glide'); this.boss.step(1 / 60); this.boss.draw(1 / 60, 1); this.cine.camera.position.set(-6, 3, -20); this.cine.camera.lookAt(0, 4, 0); ctx.engine.setViews([this.cine.camera]); this.unLang = onLang(() => this.widgets()); progress(1);
   }
   get world() { return { arena: this.arena, marks: this.marks, players: this.players, rescue: this.rescue }; }
@@ -83,7 +83,7 @@ export class Hunt implements Variant {
       { t: 2.7, from: new THREE.Vector3(-3.2, 1.4, -17.5), to: new THREE.Vector3(-2.2, 1.8, -16.6), look: () => _a.copy(p).setY(2.2).lerp(boss.chest, 0.32), fov: 58 },
       { t: 2.1, from: new THREE.Vector3(9, 2.4, -9), to: new THREE.Vector3(8.4, 2.1, -7.6), look: () => _a.copy(boss.chest), fov: 56, fovTo: 50 },
       { t: 2.7, from: () => _b.set(-1.6, 2.0, -5.6), to: () => _b.set(-1.2, 1.7, -4.2), look: () => _a.copy(boss.head), fov: 52, fovTo: 46, enter: () => { ctx.ui.hud.show(false); ctx.ui.banner(s('iskra'), { sub: s('bossSub'), tone: 'lava', seconds: 2.4 }); } }],
-    () => { boss.pos.set(0, 0, 6); boss.yaw = Math.PI; boss.air = false; boss.roll = 0; this.begin(1); });
+    () => { boss.pos.set(0, 0, 6); boss.yaw = Math.PI; boss.air = false; boss.roll = 0; this.begin(this.bots.length ? clamp(Number(this.setup.from ?? 1), 1, 3) : 1); });
   }
   private *arrive(): Generator<void, void, void> {
     const b = this.boss; b.air = true; b.base('glide'); b.pos.set(-26, 25, 70); b.dir.set(0.3, -0.12, -1).normalize(); b.speed = 34; this.shadow.visible = true; let w = false;
@@ -95,7 +95,7 @@ export class Hunt implements Variant {
 
   /** Start a phase: from the beginning of the fight, after a phase was won, or again after a loss. */
   private begin(p: number, again = false): void {
-    const { ctx, boss, arena } = this; this.phase = p; this.state = 'fight'; this.cine.on = false; this.views(); boss.phase = p; boss.floor = LIMIT[p]; boss.hp = LIMIT[p - 1]; boss.chill = 0; boss.ridden = false; boss.roll = 0; this.ride = null; this.windOn = 0; this.marks.clear(); this.shots.clear(); this.spikes.reset(); this.sinkIn = 6; this.rainIn = 3; this.phaseAt = this.time; this.mood(p);
+    const { ctx, boss, arena } = this; this.phase = p; this.state = 'fight'; this.cine.on = false; this.views(); boss.phase = p; boss.floor = LIMIT[p]; boss.hp = again && this.diff <= 3 ? Math.min(LIMIT[p - 1], boss.hp + (LIMIT[p - 1] - boss.hp) * (this.diff === 1 ? 0.25 : this.diff === 2 ? 0.4 : 0.6)) : LIMIT[p - 1]; boss.chill = 0; boss.ridden = false; boss.roll = 0; this.ride = null; this.windOn = 0; this.marks.clear(); this.shots.clear(); this.spikes.reset(); this.sinkIn = 6; this.rainIn = 3; this.phaseAt = this.time; this.mood(p);
     arena.setPhase(p, again); arena.setShards(p === 2); this.hud?.set(boss.hp / 100, p - 1); ctx.audio.intensity(p === 1 ? 0.5 : 0.75);
     if (again) this.players.forEach((q, i) => { arena.refuge(this.n > 1 ? (i ? 2 : -2) : 0, -11, _a); q.revive(_a, q.max, 0); q.hero.character.anim.release(0); if (boss.air !== (p === 2) || p !== 2) { boss.pos.set(0, 0, 5); boss.yaw = Math.PI; } });
     else if (p > 1) for (const q of this.players) { if (q.mode === 'down') { arena.refuge(q.pos.x, q.pos.z, _a); q.revive(_a); } q.heal(2); }
@@ -166,7 +166,7 @@ export class Hunt implements Variant {
 
   // ---- On her back ----
   private mount(p: Climber): void {
-    const { ctx, boss } = this; this.rides++; boss.run(boss.carry(), 'carry'); this.ride = new BackRide(ctx, p, boss, this.spikes); this.ride.onPop = (n) => { boss.damage(3.2, boss.chest, null); void n; }; this.windOn = 0; if (p.crystal) { p.crystal = false; this.held(p, false); }
+    const { ctx, boss } = this; this.rides++; boss.run(boss.carry(), 'carry'); this.ride = new BackRide(ctx, p, boss, this.spikes); this.ride.onPop = (n) => { boss.damage(3, boss.chest, null); void n; }; this.windOn = 0; if (p.crystal) { p.crystal = false; this.held(p, false); }
     ctx.ui.banner(s('onBack'), { sub: s('onBackS'), tone: 'gold', seconds: 2.6 }); ctx.audio.sfx('crowd_cheer', { volume: 0.7 }); ctx.audio.intensity(1); ctx.engine.slowmo(0.4, 0.6); ctx.engine.post.pulse({ flash: 0.35, chroma: 0.5 }, 0.5);
   }
   private dismount(won: boolean): void {
@@ -181,7 +181,7 @@ export class Hunt implements Variant {
   /** Phase three: slabs go under one after another, stones fall from the sky. */
   private wakes(dt: number): void {
     if (this.phase !== 3) return; const { arena, rng, tune } = this;
-    if ((this.sinkIn -= dt) <= 0) { this.sinkIn = 9.5 - this.diff * 0.9; const inner = arena.tiles.filter((t) => t.ring === 1); if (inner.filter((t) => t.state !== 'up').length < (this.diff > 3 ? 2 : 1)) { const t = rng.pick(inner.filter((q) => q.state === 'up')); arena.sink(t, 2.3 - this.diff * 0.16, 6); this.ctx.audio.sfx('crumble', { at: _a.set(t.x, 0, t.z) }); } }
+    if ((this.sinkIn -= dt) <= 0) { this.sinkIn = 9.5 - this.diff * 0.9; const inner = arena.tiles.filter((t) => t.ring === 1); if (inner.filter((t) => t.state !== 'up').length < (this.diff > 3 ? 2 : 1)) { const t = rng.pick(inner.filter((q) => q.state === 'up')); arena.sink(t, 2.4 - this.diff * 0.12, 6); this.ctx.audio.sfx('crumble', { at: _a.set(t.x, 0, t.z) }); } }
     if ((this.rainIn -= dt) <= 0) { this.rainIn = 3.6 - this.diff * 0.42; const p = rng.pick(this.players); _b.set(p.pos.x + rng.range(-5, 5), 0, p.pos.z + rng.range(-5, 5)); const r = Math.hypot(_b.x, _b.z); if (r > 14) _b.multiplyScalar(14 / r); _b.y = arena.floorAt(_b.x, _b.z); _a.set(_b.x * 2.4, 34, _b.z * 2.4 + 14); this.shots.lob(_a, _b, 1.7 / tune.tempo, 2.3, 0.7, 2); }
   }
 
