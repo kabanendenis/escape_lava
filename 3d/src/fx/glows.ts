@@ -31,7 +31,7 @@ void main() {
   if (elDepthOn > 0.5) a *= clamp((elSceneZ() - vZ) * vSoft, 0.0, 1.0);
   float d = length(vTo); vec3 c = vC * a * mix(1.0, exp(-elFogP.x * elFogP.x * d * d), elFogP.z);
   #ifdef TONE_MAPPING
-  c = toneMapping(c);
+  c = toneMapping(c * 0.45); // blended on screen after the curve here, so it adds up faster
   #endif
   gl_FragColor = linearToOutputTexel(vec4(c, 1.0));
 }`;

@@ -183,10 +183,10 @@ void main() {
   vec4 c = texture2D(elCrust, vS * 0.11);
   float low = 1.0 - clamp(N.y, 0.0, 1.0); float stretch = smoothstep(0.45, 1.0, vAge);
   float crack = 1.0 - smoothstep(0.0, 0.08 + 0.16 * stretch, min(c.r, c.g * 1.2));
-  float t = 0.06 + 0.36 * low * low * low + crack * (0.40 + 0.25 * stretch) + 0.34 * stretch * stretch * stretch;
+  float t = 0.17 + 0.05 * c.a + 0.34 * low * low + crack * (0.40 + 0.25 * stretch) + 0.34 * stretch * stretch * stretch;
   float crust = clamp(1.0 - t * 1.4, 0.0, 1.0);
   vec3 col = elHeat(t) * uLook.z + vec3(0.05, 0.042, 0.04) * crust * (elSunColor * max(dot(N, elSunDir), 0.0) * 0.32 + elSkyColor * 0.6);
-  col += elSunColor * pow(max(dot(N, normalize(V + elSunDir)), 0.0), 50.0) * 0.25;
+  col += elSunColor * pow(max(dot(N, normalize(V + elSunDir)), 0.0), 16.0) * 0.035 * (0.4 + c.a);
   gl_FragColor = vec4(elFog(min(col, vec3(9.0)), rel), 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
