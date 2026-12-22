@@ -23,8 +23,11 @@ import { pickRule, RULE_IDS, type RuleId } from './rules';
 import { circle, glow, prism, stone } from './stone';
 import { line, s, type Key } from './strings';
 import { View } from './view';
+import { keyCap, type KeyFor } from '../../ui/keys';
 
 type Phase = 'board' | 'intro' | 'wheel' | 'count' | 'fight' | 'ko' | 'between' | 'end' | 'podium' | 'trophy' | 'done';
+const LESSON = [['attack', 3, 'tHit'], ['dash', 1, 'tDash'], ['block', 1, 'tBlock']] as const;
+let lastArena: ArenaId | null = null;
 const GOAL = 3, FLAG = 'arena_cup', _v = new THREE.Vector3();
 const level = (v: unknown, d: number): SkillLevel => clamp(Math.round(Number(v ?? d)) || d, 1, 5) as SkillLevel;
 const count = (v: unknown, d: number, a: number, b: number): number => { const n = Math.round(Number(v ?? d)); return clamp(Number.isFinite(n) ? n : d, a, b); };
@@ -70,8 +73,8 @@ class ArenaMode implements GameMode {
     if (this.cup) {
       const c = this.cup, lv = cupLevel(c), foe = TEAMS[rival(c)], own = TEAMS[0], mate = Math.max(1, lv - 1) as SkillLevel, make = (m: (typeof foe.members)[number], l: SkillLevel, a: number): Spec => ({ name: tr(m.name), skin: m.skin, level: l, style: m.style, armour: a, plates: RIVAL_PLATES[l], decorations: m.wears ? [...m.wears] : [], ...armsOf(m.style, l) });
       const we = [me(0), ...(players === 2 ? [me(1)] : []), ...own.members.filter((m) => m.skin !== e.skin).slice(0, c.allies).map((m) => make(m, mate, RIVAL_ARMOUR[mate]))].slice(0, 4);
-      // A big team is made of weaker fighters.
-      return [we, foe.members.slice(0, Math.min(4, we.length + 1)).map((m, i) => make(m, (foe.members.length > we.length && i > 0 ? Math.max(1, lv - 1) : lv) as SkillLevel, RIVAL_ARMOUR[lv])).map((x, i) => (c.stage === 2 && i === 0 ? { ...x, weapon: arenaWeapon(weaponFor(CUP_TROPHY[c.cup])), shield: undefined } : x))]; // the last captain holds what you came for
+      // A big team is made of weaker fighters. In the bronze cup nobody is outnumbered: it is the first trophy.
+      return [we, foe.members.slice(0, Math.min(4, we.length + (c.cup === 1 ? 0 : 1))).map((m, i) => make(m, (foe.members.length > we.length && i > 0 ? Math.max(1, lv - 1) : lv) as SkillLevel, RIVAL_ARMOUR[lv])).map((x, i) => (c.stage === 2 && i === 0 ? { ...x, weapon: arenaWeapon(weaponFor(CUP_TROPHY[c.cup])), shield: undefined } : x))]; // the last captain holds what you came for
     }
     const mates = count(o.allies, players === 2 || o.variant === 'duel' ? 0 : 1, 0, this.versus ? 3 : 4 - players), foes = count(o.enemies, this.versus ? 1 : 2, 1, 4), skins = [e.skin, 'hero_barbarian'], ours = bots(rng, mates, diff, lang, RIVAL_ARMOUR[diff], skins), theirs = bots(rng, this.versus ? foes - 1 : foes, diff, lang, RIVAL_ARMOUR[diff], [...skins, ...ours.map((x) => x.skin)]);
     const used = new Set(ours.map((x) => x.name)); for (const t of theirs) { for (let i = 0; i < 40 && used.has(t.name); i++) t.name = bots(rng, 1, diff, lang, 0, [])[0].name; used.add(t.name); }
@@ -98,7 +101,7 @@ class ArenaMode implements GameMode {
     this.ctx.audio.music(this.cup?.stage === 2 ? 'boss' : 'battle'); if (this.sim) { this.go('fight'); this.fight.running = true; return; }
     if (this.cup) { this.go('board'); this.ctx.input.enabled = false; void cupBoard(this.ctx.ui, this.cup, this.fight.setup.teams[1].length).then(() => { if (this.closed) return; this.ctx.input.enabled = true; this.ctx.input.flush(); this.present(); }); } else this.present();
   }
-  private present(): void { this.go('intro'); this.view.intro(); this.ctx.ui.banner(s(this.place).toUpperCase(), { sub: s(`${this.place}S` as Key), seconds: 2.4, tone: this.place === 'frost' ? 'ice' : 'lava' }); }
+  private present(): void { this.go('intro'); if (this.ctx.again && !this.cup && lastArena === this.place) this.t = 2; lastArena = this.place; this.view.intro(); this.ctx.ui.banner(s(this.place).toUpperCase(), { sub: s(`${this.place}S` as Key), seconds: this.t > 0 ? 0.7 : 2.4, tone: this.place === 'frost' ? 'ice' : 'lava' }); }
   private countIn(): void {
     this.go('count'); this.view.play(); this.view.snap(); this.ctx.input.flush(); const { score, round } = this.fight, last = score[0] === GOAL - 1 && score[1] === GOAL - 1; this.ctx.ui.banner(last ? s('final') : s('round', { n: round }), { seconds: 0.9, tone: 'gold' }); void this.ctx.ui.countdown(s('fight'));
   }
@@ -121,7 +124,20 @@ class ArenaMode implements GameMode {
   }
   private readonly steer = (m: Man, out: MoveIntent): void => { readIntent(this.ctx.input.player(m.spec.human!), m.hero.camera!.yaw, out); };
   private skip(): boolean { for (const m of this.humans) { const p = this.ctx.input.player(m.spec.human!); if (p.pressed('attack') || p.pressed('jump')) return true; } return false; }
-  private prompts(): void { for (const m of this.humans) { const two = m.spec.human === 1, held = this.fight.items.carried(m.f), near = !held && m.f.alive && this.fight.items.bombNear(m.f); this.ctx.ui.prompt(held ? s(two ? 'throw2' : 'throwIt') : near ? s(two ? 'use2' : 'use') : null, m.spec.human!); } }
+  private prompts(): void {
+    for (const m of this.humans) {
+      const v = m.spec.human!, p = this.ctx.input.player(v), held = this.fight.items.carried(m.f), near = !held && m.f.alive && this.fight.items.bombNear(m.f), key = (a: KeyFor): string => keyCap(p, v, this.humans.length === 2, a);
+      this.ctx.ui.prompt(held ? s('throwIt', { k: key('use') }) : near ? s('use', { k: key('use') }) : m.f.alive ? this.lesson(v, key) : null, v);
+    }
+  }
+  /** The first fight: hit, dash, block. Each line goes as soon as it has been done. */
+  private readonly learn: [step: number, score: number, down: boolean][] = [[0, 0, false], [0, 0, false]];
+  private lesson(v: 0 | 1, key: (a: KeyFor) => string): string | null {
+    const l = this.learn[v], p = this.ctx.input.player(v), flags = this.ctx.save.data.flags; if (flags.arenaTaught || l[0] > 2 || this.setup.auto) return null; l[1] += 1 / 60;
+    const [a, times, text] = LESSON[l[0]]; const down = p.held(a); if (down && !l[2]) l[1] += 100; l[2] = down; // a hundred per press, seconds in the rest
+    if (l[1] >= times * 100 || l[1] % 100 > 12) { l[0]++; l[1] = 0; l[2] = true; if (l[0] > 2 && v === 0) { flags.arenaTaught = true; this.ctx.save.commit(); } return null; }
+    return s(text, { k: key(a) });
+  }
 
   private afterRound(): void {
     const [a, b] = this.fight.score; if (this.sim) { this.reshuffle(); this.fight.startRound(this.forced() ?? 'none'); this.fight.running = true; this.go('fight'); return; }

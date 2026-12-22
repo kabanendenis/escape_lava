@@ -123,7 +123,7 @@ chunk('saws', 9, 1, 3, (b, E, X) => {
   for (let i = 0; i < 3; i++) b.coins(-1.5, 1.2, 9.5 + i * 3.9, 1.5, 1.2, 9.5 + i * 3.9, 2); b.coins(4.8, 5.2, 26, 8, 7.1, 30, 3, 1); b.crystal(6.6, 1.4, 13.4); const s = b.wood(6.6, 1.2, 13.4, 2, 2); b.link(s, F); b.bonus(1, 3.2, 21.6);
 });
 chunk('spikes', 8, 1, 2, (b, E, X) => {
-  const T = 2.9 - b.d * 0.6, F = b.slab(0.6, 1, 10.9, 4, 14), hz = [6.4, 10.4, 14.4].map((z, i) => b.spikes(0.6, 1, z, { size: 4, period: T, phase: -i * 0.36, up: 0.42 }));
+  const T = 2.9 - b.d * 0.6, F = b.slab(0.6, 1, 10.9, 4, 14), hz = [6.4, 10.4, 14.4].map((z, i) => b.spikes(0.6, 1, z, { size: 4, period: T, phase: wave(i * 4, T), up: 0.42 }));
   const c = b.slab(3.6, 3, 20.6, 4, 4), e = b.wood(0, 5.4, 24.4, 4, 2); b.link(E, F); b.link(F, c, { hazards: hz }); b.chain(c, e, X); b.link(E, F);
   b.coins(0.6, 1, 6, 0.6, 1, 16, 5); b.coins(0, 5.4, 25, 0, 8, 29.5, 3, 1.6); b.crystal(7.4, 2, 12.4); const s = b.wood(7.4, 2, 12.4, 2, 2); b.link(s, F); b.bonus(3.6, 3, 20.6);
 });

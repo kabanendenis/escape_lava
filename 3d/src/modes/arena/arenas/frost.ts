@@ -25,7 +25,7 @@ interface Geyser { i: number; t: number }
 export class Frost extends Arena {
   readonly id = 'frost' as const; readonly env = 'snow'; static override packs: PackId[] = ['heroes', 'skeletons', 'weapons', 'platformer', 'dungeon', 'nature', 'holiday'];
   private ice!: Slabs; private snow!: Slabs; private readonly geysers: Geyser[] = []; private nextGeyser = 6; private boulder!: Boulder; private nextBoulder = 11; private readonly ringOf: number[] = []; private readonly back: number[] = []; private vapour: { stop?(): void }[] = [];
-  constructor(d: ArenaDeps) { super(d, 17.2); this.radius = 15.4; }
+  constructor(d: ArenaDeps) { super(d, 17.2); this.radius = 15.4; this.air = 18.4; }
   build(): void {
     const { ctx, kit, rng } = this.d; this.base = -3.6; this.lava = ctx.fx.createLava({ size: 90, level: this.base, open: 0.5 } as never);
     const places: { x: number; y: number; z: number; r: number }[] = [], w = S * Math.sqrt(3);

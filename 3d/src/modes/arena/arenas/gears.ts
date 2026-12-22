@@ -17,7 +17,7 @@ interface Press { hz: Hazard; x: number; z: number; at: number; y: number; was: 
 export class Gears extends Arena {
   readonly id = 'gears' as const; readonly env = 'crater'; static override packs: PackId[] = ['heroes', 'skeletons', 'weapons', 'platformer', 'dungeon', 'nature', 'blocks'];
   private big!: Wheel; private readonly small: Wheel[] = []; private readonly presses: Press[] = []; private angle = 0; private readonly wall: { m: THREE.Object3D; s: number }[] = []; private readonly fires: { stop?(): void }[] = [];
-  constructor(d: ArenaDeps) { super(d, 18.6); this.radius = 17.5; this.view = 10.8; }
+  constructor(d: ArenaDeps) { super(d, 18.6); this.radius = 17.5; this.view = 10.8; this.air = 25; }
   build(): void {
     const { ctx, kit } = this.d; this.base = -5; this.lava = ctx.fx.createLava({ size: 220, level: this.base } as never);
     const bronze = stone('metal'), iron = stone('metal', { tint: '#a9b2c0' });

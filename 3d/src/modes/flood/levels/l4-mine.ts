@@ -40,7 +40,7 @@ class Mine extends Level {
   }
   override update(dt: number): void {
     const g = this.g; if (g.over) return; let up = 0; for (const m of g.miners) up = Math.max(up, m.motor.pos.y); while (this.floor < 4 && up > Y[this.floor + 1] - 0.5) { this.floor++; g.sfx('checkpoint', null, 0.7); }
-    if (this.talk > 0 && (this.talk -= dt) <= 0) g.say(g.text('nKuzma'), g.text('l4kuzma'), 'barbarian');
+    if (this.talk > 0 && (this.talk -= dt) <= 0) g.say(g.text('nKuzma'), g.text('l4kuzma'), 'engineer');
     const w = WAYS[this.floor]; g.goal(this.floor === 4 && up > 60 ? 'l4out' : 'l4up', mid(w.x1, Y[this.floor] + 5, w.z1), { n: g.gems });
     for (const m of g.miners) { const p = m.motor.pos; if (p.y > TOP - 3 && m.motor.grounded && g.world.heightAt(p.x, p.z) <= p.y + 0.6) { this.win(); return; } }
   }

@@ -74,8 +74,8 @@ class Slope implements GameMode {
   }
 
   start(): void {
-    this.phase = 'intro'; this.t = 0; const { audio, ui } = this.ctx; audio.music('race'); this.loops = { wind: audio.loop('wind_loop', { volume: 0 }), board: audio.loop('board_loop', { volume: 0 }), rumble: audio.loop('rumble_loop', { volume: 0 }) };
-    ui.banner(this.endless ? s('endless') : s(`t${this.n}` as Key), { sub: this.endless ? s('subE') : s(`sub${this.n}` as Key), tone: this.n === 2 && !this.endless ? 'ice' : this.n === 3 ? 'gold' : 'lava', seconds: INTRO - 0.7 }); audio.sfx('giant_roar', { volume: 0.5 });
+    this.phase = 'intro'; this.t = this.ctx.again ? INTRO - 0.8 : 0; const { audio, ui } = this.ctx; audio.music('race'); this.loops = { wind: audio.loop('wind_loop', { volume: 0 }), board: audio.loop('board_loop', { volume: 0 }), rumble: audio.loop('rumble_loop', { volume: 0 }) };
+    ui.banner(this.endless ? s('endless') : s(`t${this.n}` as Key), { sub: this.endless ? s('subE') : s(`sub${this.n}` as Key), tone: this.n === 2 && !this.endless ? 'ice' : this.n === 3 ? 'gold' : 'lava', seconds: this.ctx.again ? 0.6 : INTRO - 0.7 }); audio.sfx('giant_roar', { volume: 0.5 });
   }
 
   fixedUpdate(dt: number): void {
@@ -176,7 +176,7 @@ class Slope implements GameMode {
     const rows = sim.order.slice(0, 3).map((r, i) => ({ label: `${i + 1}. ${r.init.name}`, value: clock(r.done ? r.time * 1000 : (sim.t + (this.track.finish - r.prog) / 34) * 1000) })); if (p > 3) rows.push({ label: `${p}. ${best.init.name}`, value: clock(ms) });
     rows.push({ label: s('best'), value: s('leg', { n: k + 1, t: clock(cuts[k] * 1000) }) }, { label: s('tricks'), value: trick }, { label: s('speed'), value: kmh });
     const last = this.n === 3, tougher = Math.min(5, this.level + 1) as SkillLevel, next: ModeResult['next'] = !last ? { label: s('next', { name: s(`t${this.n + 1}` as Key) }), mode: 'slope', setup: { ...base, track: this.n + 1, level: this.n + 1, seed: undefined } } : this.level < 5 ? { label: s('again', { rank: rankName(tougher) }), mode: 'slope', setup: { ...base, track: 1, level: 1, difficulty: tougher, seed: undefined } } : undefined;
-    return { mode: 'slope', setup: base, won: p <= 3, title: p === 1 ? s('winT') : p <= 3 ? s('podT') : s('endT'), subtitle: two && p === 1 ? s('p2win', { name: best.init.name }) : `${p <= 3 ? s(`place${p}` as Key) : s('placeN', { n: p })} ${s(`t${this.n}` as Key)}`, coins: coins + prize, stars: p === 1 ? 3 : p <= 3 ? 2 : 1, rows, record: { board: `slope.t${this.n}`, value: ms, better: 'low', format: 'time' }, next };
+    return { mode: 'slope', setup: base, won: p <= 3, title: p === 1 ? s('winT') : p <= 3 ? s('podT') : s('endT'), subtitle: two && p === 1 ? s('p2win', { name: best.init.name }) : `${p <= 3 ? s(`place${p}` as Key) : s('placeN', { n: p })} · ${s(`t${this.n}` as Key)}`, coins: coins + prize, stars: p === 1 ? 3 : p <= 3 ? 2 : 1, rows, record: { board: `slope.t${this.n}`, value: ms, better: 'low', format: 'time' }, next };
   }
   debugState(): Record<string, unknown> {
     const { sim } = this, r = this.seats[0].me, f = (x: number): number => +x.toFixed(1);

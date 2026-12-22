@@ -10,6 +10,7 @@ import { weaponFor } from '../../game/loadout';
 import { VoxelWorld } from '../../voxel';
 import { Game } from './game';
 import { Miner } from './miner';
+import type { Folk } from './folk';
 import { ShoulderView } from './view';
 import { FloodHud } from './hud';
 import { Hands } from './hands';
@@ -51,7 +52,7 @@ class Flood implements GameMode {
       const x = spec.spawn[0] + (duo ? i * 2 - 1 : 0), z = spec.spawn[1], at = { x: x + 0.5, y: world.heightAt(x, z, spec.spawn[2]) + 0.02, z: z + 0.5 };
       const m = new Miner(g, makeBody(ctx, { skin: looks[i], decorations: i ? [] : deco }), at, i); m.motor.yaw = m.motor.prevYaw = spec.yaw; m.slots = spec.kit(); m.name = i ? '2' : ctx.save.data.name;
       const w = weaponFor(i ? 'none' : e.weapon); m.fighter = g.combat.add({ name: m.name, team: 1, motor: m.motor.asMotor, character: m.body, weapon: { ...w, model: null }, human: true }); m.motor.onEvent = (ev, p) => this.step(m, ev, p);
-      g.addMiner(m); const v = new ShoulderView(ctx.engine, world); v.snap(m.motor, spec.yaw); if (duo) v.auto = true; this.views.push(v); this.cams.push(v.camera);
+      g.addMiner(m); const v = new ShoulderView(ctx.engine, world); v.snap(m.motor, spec.yaw); if (duo) v.auto = true; if (setup.variant === 'free') v.pitch = 0.34; /* a block can be put down at once */ this.views.push(v); this.cams.push(v.camera);
     }
     this.level = g.level = spec.make(g); g.setEnv = (e) => this.sky(e); if (this.level instanceof Free) this.level.camera = this.cams[0]; await this.level.load(); this.level.begin(); world.cursor.prepare(spec.kit().map((k) => k.id).filter((k) => k < 256));
     ctx.engine.setViews(this.views.map((v) => v.camera)); this.hands = HEADLESS ? nothing<Hands>() : new Hands(ctx, g, this.views); this.hud = HEADLESS ? nothing<FloodHud>() : new FloodHud(ctx, g);
@@ -108,13 +109,21 @@ class Flood implements GameMode {
     ctx.finish({ mode: 'flood', setup, won: r.won, title: r.won ? s(stars === 3 ? 'perfect' : 'well') : s('loseT'), subtitle: r.won ? s(spec.name) : (r.note ?? s('loseSub')), coins, stars: r.won ? (stars as 1 | 2 | 3) : 0, rows: r.rows, record: r.won ? { board: `flood.l${spec.id}`, value: Math.round(g.overAt * 1000), better: 'low', format: 'time' } : undefined, next: r.won && spec.id < 8 ? { label: s('nextL'), mode: 'flood', setup: { ...setup, level: spec.id + 1 } } : undefined });
   }
 
+  /** A follower who stands right before the lens, in a cellar or a tunnel, is not drawn: a hat must never fill the picture. */
+  private blocks(cam: THREE.PerspectiveCamera, f: Folk): boolean {
+    if (this.views.length > 1 || this.endT > 0 || this.spy) return false; const p = f.motor.pos, c = cam.position, y = c.y - p.y, d = Math.hypot(p.x - c.x, p.z - c.z), more = f.body.root.visible ? 0 : 0.3;
+    if (y > -0.8 - more && y < 2.9 + more && d < 1.35 + more) return true;
+    const m = this.g.miners[0].motor.pos, hx = m.x - c.x, hz = m.z - c.z, l = Math.hypot(hx, hz); if (l > 4.4 || l < 0.4 || y > 3 || y < -1) return false; // the camera has come close: nobody between it and the hero
+    const t = ((p.x - c.x) * hx + (p.z - c.z) * hz) / l; return t > 0 && t < l - 0.3 && Math.abs((p.x - c.x) * hz - (p.z - c.z) * hx) / l < 0.75 + more;
+  }
+
   // ---- every picture -----------------------------------------------------------------------------------------------
   update(dt: number, alpha: number): void {
     const { g, ctx, world } = this; if (!this.ready) return;
     if (this.endT > 0) this.flight(); else for (const v of this.views) { const m = g.miners[this.views.indexOf(v)]; if (this.pilot && dt) v.follow(m.look, dt); v.update(dt, alpha, m, ctx.input.player(m.index as 0 | 1)); }
     const cam = this.views[0].camera; if (this.spy) { const q = this.spy; cam.position.set(q[0], q[1], q[2]); cam.lookAt(q[3], q[4], q[5]); this.hud.finale(true); }
     for (let i = 0; i < g.miners.length; i++) { const m = g.miners[i]; m.body.update(dt, alpha, m.motor.asMotor, cam.position); const inside = this.endT <= 0 && this.views[i].inside >= 0.6; m.body.root.visible = !this.level.gone(m) && (!inside || this.views.length > 1); if (this.views.length > 1 && inside !== this.within[i]) this.hideFromSelf(i, inside); m.body.ghost = m.invuln > 0 && m.invuln < 50 && Math.floor(g.time * 12) % 2 === 0; }
-    for (const f of g.folk) f.body.update(dt, alpha, f.motor.asMotor, cam.position);
+    for (const f of g.folk) { f.body.update(dt, alpha, f.motor.asMotor, cam.position); if (f.away <= 9) f.body.visible = !this.blocks(cam, f); }
     for (const r of g.rivals) if (r.away < 9) r.m.body.update(dt, alpha, r.m.motor.asMotor, cam.position); else r.m.body.visible = false;
     for (const r of g.raiders) if (r.active) r.body.update(dt, alpha, r.motor.asMotor, cam.position);
     this.level.draw(dt, alpha); this.hands.update(dt, alpha, !!this.spy);

@@ -41,7 +41,7 @@ class Village extends Level {
   override begin(): void {
     const g = this.g; this.focus.set(PAD.x, PAD.y + 5, PAD.z); this.view = 30; this.ship = new Airship(g.ctx, mid(PAD.x, PAD.y, PAD.z - 4));
     const home = (k: number): { x: number; y: number; z: number } => mid(PAD.x - 3 + k * 3, PAD.y, PAD.z + 2);
-    this.folk = [g.addFolk({ hero: 'engineer', name: 'nKuzma', at: mid(64, 13, 86), yaw: 0, home: home(0), hello: 'l1kuzma' }), g.addFolk({ hero: 'druid', name: 'nMira', at: mid(40, 9, 82), home: home(1), hello: 'l1mira' }), g.addFolk({ hero: 'mage', name: 'nTikhon', at: mid(94, 14, 72), yaw: facing(94, 72, 64, 72), home: home(2), hello: 'l1tikhon' })];
+    this.folk = [g.addFolk({ hero: 'engineer', name: 'nKuzma', at: mid(64, 13, 86), yaw: 0, home: home(0) }), g.addFolk({ hero: 'mage', name: 'nMira', at: mid(40, 9, 82), home: home(1), hello: 'l1mira', scale: 0.7 }), g.addFolk({ hero: 'ranger', name: 'nTikhon', at: mid(94, 14, 72), yaw: facing(94, 72, 64, 72), home: home(2), hello: 'l1tikhon' })];
     g.world.pour(51, 12, 89, 7); g.world.pour(51, 12, 90, 7);
     g.tide.plan({ wait: 140, to: 15.6, speed: 0.35 }, { wait: 60, to: 24.6, speed: 0.4 }, { wait: 45, to: 36.5, speed: 0.4 });
     g.goal('l1dig', mid(64, 14, 96)); g.onHome = (f) => { g.sfx('win', null, 0.5); f.board(this.ship!); };
@@ -50,12 +50,13 @@ class Village extends Level {
     const g = this.g, w = g.world; this.ship?.update(dt); if (g.over) return;
     const lead = g.miners[0].motor.pos, [kuzma] = this.folk;
     if (this.step === 0) { let open = false; for (let x = 60; x <= 68 && !open; x++) for (let y = 13; y < 16; y++) if (!w.isSolid(x, y, 95) && !w.isSolid(x, y + 1, 95) && !w.isSolid(x, y, 96) && !w.isSolid(x, y + 1, 96)) open = true; if (open || lead.z < 94) { this.step = 1; g.goal('l1place', mid(64, 12, 89.5)); kuzma.say('l1afraid', true); } }
-    if (this.step === 1) { let dry = false; for (let x = 58; x <= 70 && !dry; x++) if ((w.isSolid(x, 12, 89) || w.isSolid(x, 11, 89)) && (w.isSolid(x, 12, 90) || w.isSolid(x, 11, 90)) && !w.lavaAt(x, 12, 89) && !w.lavaAt(x, 12, 90)) dry = true; if (dry || (lead.z < 88 && kuzma.state !== 'wait' && kuzma.motor.pos.z < 87)) { this.step = 2; if (dry) { g.sfx('checkpoint', null, 0.8); g.ctx.ui.toast(this.g.text('l1stopped'), { icon: 'check', tone: 'good' }); } } }
+    if (this.step === 1) { let dry = false; for (let x = 58; x <= 70 && !dry; x++) if ((w.isSolid(x, 12, 89) || w.isSolid(x, 11, 89)) && (w.isSolid(x, 12, 90) || w.isSolid(x, 11, 90)) && !w.lavaAt(x, 12, 89) && !w.lavaAt(x, 12, 90)) dry = true; if (dry || (lead.z < 88 && kuzma.state !== 'wait' && kuzma.motor.pos.z < 87)) { this.step = 2; if (dry) { if (kuzma.state === 'wait') kuzma.o.hello = 'l1kuzma'; else kuzma.say('l1kuzma', true); g.sfx('checkpoint', null, 0.8); g.ctx.ui.toast(this.g.text('l1stopped'), { icon: 'check', tone: 'good' }); } } }
     // Whoever is close enough to talk to comes along.
-    for (const f of this.folk) if (f.state === 'wait') for (const m of g.miners) if (f.motor.pos.distanceTo(m.motor.pos) < 6.5 && (f !== kuzma || this.step >= 1)) { f.follow(m); if (this.step < 3 && f !== kuzma) this.step = 3; }
+    for (const f of this.folk) if (f.state === 'wait') for (const m of g.miners) if (f.motor.pos.distanceTo(m.motor.pos) < 6.5 && (f !== kuzma || this.step >= 2 || (this.step === 1 && lead.z < 88))) { f.follow(m); if (this.step < 3 && f !== kuzma) this.step = 3; }
     for (const f of this.folk) if (f.state === 'follow' && Math.hypot(f.motor.pos.x - PAD.x, f.motor.pos.z - PAD.z) < 9 && f.motor.pos.y > PAD.y - 2) f.goTo(f.home);
     const wait = this.folk.filter((f) => f.state === 'wait'), away = this.folk.filter((f) => f.state === 'follow' || f.state === 'go'), home = this.folk.filter((f) => f.saved), lost = this.folk.filter((f) => f.state === 'lost');
-    if (this.step >= 2 && this.told !== wait.length * 10 + away.length) { this.told = wait.length * 10 + away.length; const n = wait.sort((a, b) => a.motor.pos.distanceToSquared(lead) - b.motor.pos.distanceToSquared(lead))[0]; if (n) g.goal(n.o.name === 'nMira' ? 'l1pit' : n.o.name === 'nTikhon' ? 'l1bridge' : 'l1fetch', n.motor.pos); else g.goal('l1up', mid(PAD.x, PAD.y + 1, PAD.z)); }
+    const pit = this.folk[1], inPit = pit.state === 'follow' && pit.motor.pos.y < 12.5, told = wait.length * 10 + away.length + (inPit ? 100 : 0); // she has been found, and still needs her steps
+    if (this.step >= 2 && this.told !== told) { this.told = told; const n = inPit ? pit : wait.sort((a, b) => a.motor.pos.distanceToSquared(lead) - b.motor.pos.distanceToSquared(lead))[0]; if (n) g.goal(n.o.name === 'nMira' ? 'l1pit' : n.o.name === 'nTikhon' ? 'l1bridge' : 'l1fetch', n.motor.pos); else g.goal('l1up', mid(PAD.x, PAD.y + 1, PAD.z)); }
     if (lost.length === 3) this.lose(g.text('l1lost'));
     if (!wait.length && !away.length && home.length && g.miners.some((m) => m.motor.pos.distanceTo(mid(PAD.x, PAD.y, PAD.z)) < 12)) this.win();
     if (w.seaLevel > PAD.y + 0.8) { if (home.length) this.win(); else this.lose(); }

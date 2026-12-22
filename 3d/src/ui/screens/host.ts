@@ -30,6 +30,7 @@ export class ScreenHost {
     this.el.addEventListener('pointermove', (e) => { if (e.pointerType === 'touch' || (e.clientX === this.mx && e.clientY === this.my)) return; this.mx = e.clientX; this.my = e.clientY; const f = (e.target as Element).closest<HTMLElement>('[data-f]'); if (f && f !== document.activeElement && !typing() && this.top?.el.contains(f) && !(f as HTMLButtonElement).disabled) { this.hovering = true; f.focus({ preventScroll: true }); this.hovering = false; this.ui.sound('move'); } });
     window.addEventListener('gamepadconnected', () => this.setDevice('gamepad'));
     onLang(() => this.stack.forEach((s) => s.ctx.refresh()));
+    if (matchMedia('(pointer: coarse)').matches) queueMicrotask(() => this.setDevice('touch')); // a phone knows it has no keys before the first tap
   }
   get top(): Open | undefined { return this.stack.at(-1); }
   get open(): boolean { return this.stack.length > 0; }
@@ -59,7 +60,9 @@ export class ScreenHost {
 
   focus(k?: string): void { const t = this.top; if (!t) return; const l = focusables(t.el); focusOn((k ? l.find((e) => e.dataset.k === k) : undefined) ?? l.find((e) => e.hasAttribute('data-first')) ?? l[0]); }
   private dir(d: Dir): void { const t = this.top; if (!t) return; if (t.spec.any) { t.spec.any(t.ctx); return; } const a = document.activeElement; if (step(t.el, d) && a !== document.activeElement) this.ui.sound('move'); }
-  private ok(): void { const t = this.top; if (!t) return; if (t.spec.any) { t.spec.any(t.ctx); return; } const a = document.activeElement as HTMLElement | null; if (a && t.el.contains(a)) a.click(); else this.focus(); }
+  private ok(): void { const t = this.top; if (!t) return; if (t.spec.any) { t.spec.any(t.ctx); return; } const a = document.activeElement as HTMLElement | null; if (!a || !t.el.contains(a)) { this.focus(); return; }
+    if (typing()) { const go = a.dataset.enter; if (go) t.el.querySelector<HTMLElement>(`[data-k=${go}]`)?.click(); else this.dir('down'); return; } // a gamepad has no letters: the name stays as it is
+    a.click(); }
   back(): void { const t = this.top; if (!t) return; if (t.spec.any) { t.spec.any(t.ctx); return; } if (t.spec.back) { this.ui.sound('back'); t.spec.back(t.ctx); } }
   private tab(d: 1 | -1): void { const t = this.top; t?.spec.tab?.(d, t.ctx); }
   private key(e: KeyboardEvent): void {
@@ -68,7 +71,7 @@ export class ScreenHost {
     if (t.spec.any) { if (!e.repeat && !['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) { e.preventDefault(); t.spec.any(t.ctx); } return; }
     if (typing()) { const go = e.key === 'Enter' ? (document.activeElement as HTMLElement).dataset.enter : undefined; if (go) { e.preventDefault(); t.el.querySelector<HTMLElement>(`[data-k=${go}]`)?.click(); } else if (e.key === 'Enter' || e.key === 'ArrowDown' || e.key === 'Tab') { e.preventDefault(); this.dir('down'); } else if (e.key === 'ArrowUp') { e.preventDefault(); this.dir('up'); } else if (e.key === 'Escape') { e.preventDefault(); this.back(); } return; }
     const d = DIRS[e.code]; e.preventDefault();
-    if (d) this.dir(d); else if (e.repeat) return; else if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') this.ok(); else if (e.code === 'Escape' || e.code === 'Backspace') this.back(); else if (e.code === 'KeyQ') this.tab(-1); else if (e.code === 'KeyE') this.tab(1);
+    if (d) this.dir(d); else if (e.repeat) return; else if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') this.ok(); else if (e.code === 'Escape' || e.code === 'Backspace' || (e.code === 'KeyP' && t.spec.name === 'pause')) this.back(); else if (e.code === 'KeyQ') this.tab(-1); else if (e.code === 'KeyE') this.tab(1);
     else if (e.code === 'Tab') { const l = focusables(t.el), i = l.indexOf(document.activeElement as HTMLElement); focusOn(l[(i + (e.shiftKey ? -1 : 1) + l.length) % l.length]); this.ui.sound('move'); }
   }
 }

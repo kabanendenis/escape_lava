@@ -199,15 +199,17 @@ export class RingWidget extends Widget {
 
 /** Arrow on the edge of the screen for something you cannot see. Hides itself while the target is visible. */
 export class ArrowWidget implements Handle {
-  readonly el: HTMLElement; private a: HTMLElement; private on = false; private x = 0; private y = 0; private r = 999;
-  constructor(private hud: Hud, private view: ViewId, o: { icon?: IconName; portrait?: string; tone?: Tone; color?: string }) {
+  readonly el: HTMLElement; private a: HTMLElement; private on = false; private pinned = false; private pin: boolean; private x = 0; private y = 0; private r = 999;
+  constructor(private hud: Hud, private view: ViewId, o: { icon?: IconName; portrait?: string; tone?: Tone; color?: string; pin?: boolean }) {
+    this.pin = !!o.pin;
     this.a = div('w-arr-p'); this.el = div(`w-arr t-${o.tone ?? 'lava'}`, this.a, div('w-arr-i', o.portrait ? portrait(o.portrait) : icon(o.icon ?? 'skull'))); if (o.color) this.el.style.setProperty('--c', o.color); hud.free_(this.el, view); hud.keep_(this);
   }
   /** NDC position; `behind` = the point is behind the camera (projected z > 1). */
   at(x: number, y: number, behind = false): void {
     if (behind) { x = -x; y = -y; }
-    const show = behind || x < -0.96 || x > 0.96 || y < -0.94 || y > 0.94; if (show !== this.on) { this.on = show; this.el.classList.toggle('on', show); } if (!show) return;
-    const v = this.hud.size_(this.view), t = this.hud.touching, k = 1 / Math.max(Math.abs(x) / (t ? 0.54 : 0.86), Math.abs(y) / (t ? 0.6 : 0.72), 1e-4), px = Math.round((x * k * 0.5 + 0.5) * v.w), py = Math.round((-y * k * 0.5 + 0.5) * v.h), r = Math.round((Math.atan2(-y * v.h, x * v.w) * 180) / Math.PI);
+    const off = behind || x < -0.96 || x > 0.96 || y < -0.94 || y > 0.94, show = off || this.pin; if (show !== this.on) { this.on = show; this.el.classList.toggle('on', show); } if (!show) return;
+    if (off === this.pinned) { this.pinned = !off; this.el.classList.toggle('pin', !off); }
+    const v = this.hud.size_(this.view), t = this.hud.touching, k = !off ? 1 : 1 / Math.max(Math.abs(x) / (t ? 0.54 : 0.86), Math.abs(y) / (t ? 0.6 : 0.72), 1e-4), px = Math.round((x * k * 0.5 + 0.5) * v.w), py = Math.round(Math.max(-y * k * 0.5 + 0.5, off ? 0 : 0.27) * v.h), r = off ? Math.round((Math.atan2(-y * v.h, x * v.w) * 180) / Math.PI) : 90;
     if (px !== this.x || py !== this.y) { this.x = px; this.y = py; this.el.style.transform = `translate(${px}px,${py}px)`; }
     if (r !== this.r) { this.r = r; this.a.style.transform = `rotate(${r}deg)`; }
   }
@@ -218,8 +220,8 @@ export class ArrowWidget implements Handle {
 /** Name and small health bar over a head. */
 export class PlateWidget implements Handle {
   readonly el: HTMLElement; private f = h('i'); private x = -9999; private y = 0; private s = 0; private on = false; private q = -1;
-  constructor(private hud: Hud, private view: ViewId, o: { name: string; tone?: Tone; color?: string; hp?: boolean }) {
-    this.el = div(`w-plate t-${o.tone ?? 'bad'}`, span('w-plate-n', o.name), o.hp === false ? null : div('w-plate-b', this.f)); if (o.color) this.el.style.setProperty('--c', o.color); hud.free_(this.el, view); hud.keep_(this);
+  constructor(private hud: Hud, private view: ViewId, o: { name: string; tone?: Tone; color?: string; hp?: boolean; /** An arrow instead of a name: this one is you. */ me?: boolean }) {
+    this.el = div(`w-plate t-${o.tone ?? 'bad'}`, o.me ? span('w-me') : span('w-plate-n', o.name), o.hp === false ? null : div('w-plate-b', this.f)); if (o.color) this.el.style.setProperty('--c', o.color); hud.free_(this.el, view); hud.keep_(this);
   }
   /** NDC of a point above the head. scale: 1 close, smaller far away; visible=false hides (behind the camera, too far). */
   at(x: number, y: number, visible = true, scale = 1): void {
@@ -256,8 +258,8 @@ export class Hud {
   crosshair(o: At = {}): CrosshairWidget { return new CrosshairWidget(this, o); }
   /** Cooldown ring: dash by default. */
   ring(o: ConstructorParameters<typeof RingWidget>[1] = {}): RingWidget { return new RingWidget(this, o); }
-  arrow(o: { view?: ViewId; icon?: IconName; portrait?: string; tone?: Tone; color?: string } = {}): ArrowWidget { return new ArrowWidget(this, o.view ?? 0, o); }
-  plate(o: { view?: ViewId; name: string; tone?: Tone; color?: string; hp?: boolean }): PlateWidget { return new PlateWidget(this, o.view ?? 0, o); }
+  arrow(o: { view?: ViewId; icon?: IconName; portrait?: string; tone?: Tone; color?: string; /** Stays above the place while it is in the picture, too. */ pin?: boolean } = {}): ArrowWidget { return new ArrowWidget(this, o.view ?? 0, o); }
+  plate(o: { view?: ViewId; name: string; tone?: Tone; color?: string; hp?: boolean; me?: boolean }): PlateWidget { return new PlateWidget(this, o.view ?? 0, o); }
   /** Number that jumps out of a hit. NDC, like plates. Pooled: the oldest one is reused. */
   damage(x: number, y: number, value: number | string, kind: DamageKind = 'hit', view: ViewId = 0): void {
     if (x < -1.1 || x > 1.1 || y < -1.1 || y > 1.1 || this.hidden) return;

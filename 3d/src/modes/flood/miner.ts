@@ -62,6 +62,7 @@ export class Miner {
     if (this.assist) { this.assistAim(fx, fy, fz, still); return; }
     w.raycast(this.eye, l, 40, h); _v.set(h.px - m.pos.x, h.py - m.pos.y - 1.5, h.pz - m.pos.z);
     this.aiming = h.hit && _v.lengthSq() < REACH * REACH;
+    if (!still && this.intent.attackHeld && Math.abs(l.y) < 0.5 && (!this.aiming || Math.hypot(_v.x, _v.z) > 2.2)) this.shoulder(fx, fy, fz);
     if (!item || !isBlock(item.id)) return;
     const down = l.y < -0.62;
     // A tower under one's own feet: straight down, or jumping with the build button held.
@@ -70,6 +71,13 @@ export class Miner {
     if ((!this.aiming || (this.intent.block && l.y < -0.12)) && this.bridge(still ? l.x : this.intent.x, still ? l.z : this.intent.z)) return;
     if (!this.aiming) return;
     const thin = !SOLID[h.id]; p.x = h.x + (thin ? 0 : h.nx); p.y = h.y + (thin ? 0 : h.ny); p.z = h.z + (thin ? 0 : h.nz); p.nx = thin ? 0 : h.nx; p.ny = thin ? 1 : h.ny; p.nz = thin ? 0 : h.nz; p.on = true; p.ok = this.free(p.x, p.y, p.z);
+  }
+  /** Digging on the run while the crosshair looks through a hole that is too low to pass: the block that stops the body is meant. */
+  private shoulder(fx: number, fy: number, fz: number): void {
+    const { motor: m, hit: h, look: l, intent: i } = this, w = this.game.world, n = Math.hypot(i.x, i.z), ll = Math.hypot(l.x, l.z); if ((i.x * l.x + i.z * l.z) < 0.7 * n * ll) return;
+    const x = Math.floor(m.pos.x + i.x / n * 0.85), z = Math.floor(m.pos.z + i.z / n * 0.85); if (x === fx && z === fz) return;
+    const y = SOLID[w.get(x, fy + 1, z)] ? fy + 1 : SOLID[w.get(x, fy, z)] && SOLID[w.get(x, fy + 2, z)] ? fy : -1; if (y < 0) return;
+    h.hit = true; h.id = w.get(x, y, z); h.x = x; h.y = y; h.z = z; h.nx = h.nz = 0; h.ny = 1; h.px = x + 0.5; h.py = y + 0.5; h.pz = z + 0.5; this.aiming = true;
   }
   private pillar(fx: number, fz: number): void {
     const { motor: m, spot: p, game: g } = this; let y = Math.floor(m.pos.y + 0.02) - 1; if (m.grounded) y++;

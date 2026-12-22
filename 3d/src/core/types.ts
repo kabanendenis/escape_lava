@@ -96,6 +96,8 @@ export interface Ctx {
   save: Save;
   ui: Ui;
   quality: QualitySettings;
+  /** The same mode and level were on the screen just before: a retry. Fly-overs and speeches are cut to a glance. */
+  again: boolean;
   /** Open an app screen over the running world (the island uses it); resolves when it is closed. Controls are off meanwhile. */
   menu(kind: MenuKind, mode?: ModeId): Promise<void>;
   /** Leave this mode and start another one (fades through the loading screen). */

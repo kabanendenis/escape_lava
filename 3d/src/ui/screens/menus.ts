@@ -21,7 +21,7 @@ export function openPause(ui: Ui, o: { title?: string; save?: Save; onSettings?:
     o.restart === false ? null : btn(ui, t('again'), () => c.close('restart'), { icon: 'restart', k: 'again' }),
     o.save ? btn(ui, t('settings'), () => { openSettings(ui, { save: o.save!, onChange: o.onSettings }); }, { icon: 'gear', k: 'settings' }) : null,
     btn(ui, t('controls'), () => { openControls(ui); }, { icon: 'gamepad', k: 'controls' }),
-    btn(ui, t('island'), () => c.close('island'), { icon: 'island', k: 'island' })), hints('ok', 'back'))] });
+    o.restart === false ? null : btn(ui, t('island'), () => c.close('island'), { icon: 'island', k: 'island' })), hints('ok', 'back'))] });
 }
 
 export interface ResultProps { result: ModeResult; /** Coins before this run, for the count-up. */ coinsBefore: number; isRecord?: boolean }

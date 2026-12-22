@@ -6,7 +6,7 @@ import type { PlayerInput } from '../core/input';
 import type { CharacterMotor } from './motor';
 import { clamp, damp, dampAngle, wrapAngle } from '../core/math';
 
-const _t = new THREE.Vector3(), _d = new THREE.Vector3(), _o = new THREE.Vector3();
+const _t = new THREE.Vector3(), _d = new THREE.Vector3(), _o = new THREE.Vector3(), _s = new THREE.Vector3();
 
 export class FollowCamera {
   readonly camera: THREE.PerspectiveCamera;
@@ -20,7 +20,10 @@ export class FollowCamera {
   focus: THREE.Vector3 | null = null;
   /** Extra FOV from speed, set by the mode, 0..1. */
   rush = 0;
+  /** Radius of free air round the world's middle (0 = no limit). Where the scenery begins, the camera climbs over it instead of backing into it. */
+  air = 0;
   private readonly at = new THREE.Vector3();
+  private readonly slide = new THREE.Vector3();
   private dist = 9.5; private idle = 9; private groundY = 0; private rushNow = 0; private seed = Math.random() * 100;
 
   constructor(private readonly engine: Engine, private readonly physics: Physics | null, fov = 62) {
@@ -28,7 +31,7 @@ export class FollowCamera {
     this.camera = new THREE.PerspectiveCamera(fov, 1, 0.15, 900);
   }
   snap(motor: CharacterMotor, yaw = motor.yaw): void {
-    this.yaw = yaw; this.at.copy(motor.pos); this.groundY = motor.pos.y; this.dist = this.distance; this.idle = 9;
+    this.yaw = yaw; this.at.copy(motor.pos); this.groundY = motor.pos.y; this.dist = this.distance; this.idle = 9; this.slide.set(0, 0, 0);
   }
   update(dt: number, alpha: number, motor: CharacterMotor, input: PlayerInput | null): void {
     motor.at(alpha, _t);
@@ -57,20 +60,33 @@ export class FollowCamera {
     else { const lag = Math.min(3.2, this.dist * 0.32); if (_t.y > this.groundY + lag) this.groundY = damp(this.groundY, _t.y - lag, 9, dt); } // a near camera must not lose the hero over the top edge
     this.at.x = damp(this.at.x, _t.x, 20, dt); this.at.z = damp(this.at.z, _t.z, 20, dt); this.at.y = damp(this.at.y, this.groundY, 14, dt);
 
-    const heroY = _t.y, cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
+    const heroY = _t.y; let cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
+    if (this.air > 0) {
+      const ux = -Math.sin(this.yaw), uz = -Math.cos(this.yaw), b = this.at.x * ux + this.at.z * uz, c = this.at.x * this.at.x + this.at.z * this.at.z - this.air * this.air, room = c < 0 ? Math.sqrt(b * b - c) - b : 0;
+      if (this.distance * cp > room) { cp = Math.min(cp, Math.max(room / this.distance, 0.5)); sp = Math.sqrt(1 - cp * cp); }
+    }
     _d.set(-Math.sin(this.yaw) * cp, sp, -Math.cos(this.yaw) * cp);
     _t.copy(this.at); _t.y += this.height;
     let want = this.distance * (1 + Math.max(0, this.pitch - 0.5) * 0.25);
     if (this.physics) {
-      const h = this.physics.sweepBall(_t, _d, 0.35, want, G.WORLD);
+      let h = this.physics.sweepBall(_t, _d, 0.35, want, G.WORLD);
+      // Running close along a wall: the camera slides along it instead of jumping into the hero's neck.
+      _s.set(0, 0, 0);
+      if (h && h.dist < want * 0.75 && Math.abs(h.normal.y) < 0.4) {
+        const reach = want * 0.94, deep = (_t.x + _d.x * reach - h.point.x) * h.normal.x + (_t.z + _d.z * reach - h.point.z) * h.normal.z - 0.42;
+        if (deep < 0) { _s.set(_d.x * reach - h.normal.x * deep, _d.y * reach, _d.z * reach - h.normal.z * deep); if (_s.lengthSq() > h.dist * h.dist * 1.4) _s.normalize().sub(_d); else _s.set(0, 0, 0); }
+      }
+      this.slide.lerp(_s, 1 - Math.exp(-14 * dt));
+      if (this.slide.lengthSq() > 1e-5) { _d.add(this.slide).normalize(); h = this.physics.sweepBall(_t, _d, 0.35, want, G.WORLD); }
       if (h) want = Math.max(1.6, h.dist - 0.05);
     }
     this.dist = want < this.dist ? damp(this.dist, want, 30, dt) : damp(this.dist, want, 4, dt);
     this.camera.position.copy(_t).addScaledVector(_d, this.dist);
-    // Close to the hero the camera looks over the shoulder.
-    _o.copy(_t); _o.y += this.dist < 4 ? (4 - this.dist) * 0.15 : 0;
+    // Close to the hero the camera bows its head, or only a helmet would stay at the lower edge.
+    _o.copy(_t); _o.y -= this.dist < 3.4 ? (3.4 - this.dist) * 0.2 : 0;
     // Pushed close by a wall or a floor, it follows the hero with its eyes instead of losing them over the edge.
     _o.y += Math.max(0, heroY + 1.2 - _o.y) * clamp((7 - this.dist) / 3.5);
+    _o.y -= Math.max(0, _o.y - heroY - 2.8) * clamp((11 - this.dist) / 4);
     this.camera.lookAt(_o);
 
     const s = this.engine.shakeAmount;

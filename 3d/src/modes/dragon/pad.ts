@@ -20,5 +20,5 @@ export function key(ctx: Ctx, i: 0 | 1, a: 'attack' | 'jump' | 'use' | 'dash'): 
   const d = ctx.input.player(i).device; if (d === 'touch' || (i === 0 && d === 'keys' && FINGERS)) return s(({ attack: 'tAttack', jump: 'tJump', use: 'tUse', dash: 'tDash' } as const)[a]);
   if (d === 'pad') return { attack: 'X', jump: 'A', use: 'Y', dash: 'B' }[a];
   if (ctx.input.count === 2 && i === 1) return { attack: s('enter'), jump: 'M', use: 'O', dash: 'Shift' }[a];
-  return { attack: 'F', jump: s('jumpKey'), use: 'E', dash: 'Shift' }[a];
+  return { attack: ctx.input.count === 2 ? 'F' : s('mouse'), jump: s('jumpKey'), use: 'E', dash: 'Shift' }[a];
 }

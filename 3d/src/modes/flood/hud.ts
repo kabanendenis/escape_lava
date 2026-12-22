@@ -15,9 +15,9 @@ import { s, type Key } from './strings';
 
 const _p = new THREE.Vector3();
 class Pane {
-  readonly hearts: HeartsWidget; readonly cross: CrosshairWidget; readonly arrow: ArrowWidget; readonly bar = div('fl-bar'); private name = div('fl-name'); private slots: HTMLElement[] = []; private key = ''; private last = -1; private nameT = 0; private lift: boolean | null = null;
+  readonly hearts: HeartsWidget; readonly cross: CrosshairWidget; readonly arrow: ArrowWidget; readonly bar = div('fl-bar'); private name = div('fl-name'); private slots: HTMLElement[] = []; private key = ''; private last = -1; private nameT = 0; private lift = 1;
   constructor(private readonly hud: FloodHud, readonly view: ViewId, private readonly m: Miner) {
-    const u = hud.ctx.ui.hud; this.hearts = u.hearts({ view, max: m.maxHearts, ...(view ? { zone: 'tr' as const } : {}) }); this.cross = u.crosshair({ view }); this.arrow = u.arrow({ view, icon: 'flag', tone: 'gold' }); u.zone('bc', view).append(this.bar);
+    const u = hud.ctx.ui.hud; this.hearts = u.hearts({ view, max: m.maxHearts, ...(view ? { zone: 'tr' as const } : {}) }); this.cross = u.crosshair({ view }); this.arrow = u.arrow({ view, icon: 'flag', tone: 'gold', pin: true }); u.zone('bc', view).append(this.bar);
   }
   draw(cam: THREE.PerspectiveCamera, dt: number): void {
     const m = this.m, g = this.hud.g; this.hearts.set(m.hearts); this.cross.set(m.progress > 0 ? 0.3 : 0, m.aiming); this.cross.el.hidden = m.assist || m.frozen;
@@ -25,7 +25,7 @@ class Pane {
     if (this.last !== m.at) { this.slots[this.last]?.classList.remove('on'); this.slots[m.at]?.classList.add('on'); this.last = m.at; if (m.slot) { this.name.textContent = itemName(m.slot.id); this.name.classList.add('in'); this.nameT = 1.6; } }
     if (this.nameT > 0 && (this.nameT -= dt) <= 0) this.name.classList.remove('in');
     if (g.hudDirty) m.slots.forEach((q, i) => { const b = this.slots[i]?.querySelector('b'), t = Number.isFinite(q.n) ? String(q.n) : ''; if (b && b.textContent !== t) b.textContent = t; this.slots[i]?.classList.toggle('none', q.n <= 0); });
-    if (g.goalOn && !g.over) { _p.copy(g.goalAt).setY(g.goalAt.y + 1).project(cam); const back = _p.z > 1, up = back ? -_p.y : _p.y; this.arrow.at(_p.x, _p.y, back); if (this.lift !== (up > 0)) { this.lift = up > 0; this.arrow.el.style.marginTop = up > 0 ? '26px' : '-52px'; } } else this.arrow.hide();
+    if (g.goalOn && !g.over && g.goalAt.distanceToSquared(m.motor.pos) > 14) { _p.copy(g.goalAt).setY(g.goalAt.y + 1).project(cam); const back = _p.z > 1, up = !back && Math.abs(_p.x) < 0.96 && Math.abs(_p.y) < 0.94 ? 0 : back ? -_p.y : _p.y; this.arrow.at(_p.x, _p.y, back); const lift = up === 0 ? 0 : up > 0 ? 26 : -52; if (this.lift !== lift) { this.lift = lift; this.arrow.el.style.marginTop = `${lift}px`; } } else this.arrow.hide();
   }
   private build(): void {
     this.slots = this.m.slots.map((q, i) => { const e = div(`fl-slot${i === this.m.at ? ' on' : ''}`, this.hud.icons.element(q.id), span(''), h('b'), this.hud.g.miners.length === 1 ? h('i', null, String(i + 1)) : null); e.addEventListener('pointerdown', () => this.m.select(i)); return e; });

@@ -16,6 +16,7 @@ import { iskraCameo, loadDragon, loadMagnus, magnusCameo, type IskraCameo, type 
 import { makeBoard } from '../../game/boards';
 import { BOARDS } from '../../core/catalog';
 import type { EnvPreset } from '../../fx/sky';
+import type { ArrowWidget, CounterWidget } from '../../ui/hud';
 import { groundMaterial } from './ground';
 import { buildSea, buildTerrain, heightAt } from './terrain';
 import { decorate, lights } from './props';
@@ -41,6 +42,8 @@ class Hub implements GameMode {
   private cookies: { o: THREE.Object3D; i: number; got: boolean }[] = []; private balls: { l: Loose; home: THREE.Vector3; r: number }[] = []; private goals = 0; private goalWait = 0;
   private wind = { value: 0 }; private t = 0; private rng = new Rng(3); private current: Spot | null = null; private open = false; private portalWait = 1;
   private flight: { t: number; from: THREE.Vector3; to: THREE.Vector3; dur: number; peak: number } | null = null; private cannon!: THREE.Object3D; private wet = 0; private smoke = 0; private unLang: (() => void) | null = null; private live = false; private readonly eye = new THREE.Vector3();
+  /** The first visit: hands learn running, looking and jumping, and an arrow shows where to go: the present, then the tower. */
+  private purse: CounterWidget | null = null; private pointer: { w: ArrowWidget; to: THREE.Vector3 } | null = null; private lesson = 0; private lessonT = 0; private looked = 0; private jumps = 0; private held = false; private told: string | null = null; private gift!: Spot;
 
   /** 1 = the camera circles the island behind the title, 0 = it hangs behind the hero. */
   private far = 0; private farGoal = 0; private farT = 0.4; private readonly fp = new THREE.Vector3(); private readonly fq = new THREE.Quaternion(); private readonly fm = new THREE.Matrix4();
@@ -67,11 +70,11 @@ class Hub implements GameMode {
     const f = Math.atan2(-SHOP.x, -SHOP.z), g = Math.atan2(-RECORDS.x, -RECORDS.z);
     this.spot(SHOP.x + Math.sin(f) * 3.4, SHOP.z + Math.cos(f) * 3.4, 3, 'openShop', () => this.menu('shop'));
     this.spot(RECORDS.x + Math.sin(g) * 2.4, RECORDS.z + Math.cos(g) * 2.4, 3, 'openRecords', () => this.menu('records'));
-    this.spot(TREE.x, TREE.z - 3.6, 2.6, 'openGift', () => this.menu('gift'));
+    this.gift = this.spot(TREE.x, TREE.z - 3.6, 2.6, save.data.flags.gift ? 'readLetter' : 'openGift', () => void this.present());
     this.guests(); this.toys(); this.treasure(); kit.finish(); progress(0.9);
 
     const back = save.data.flags.portal as PortalId | undefined, from = PORTALS.find((p) => p.id === back);
-    const at = from ? { x: from.px + Math.sin(from.yaw) * 7, z: from.pz + Math.cos(from.yaw) * 7 } : START, yaw = from ? from.yaw : 0;
+    const out = back === 'dragon' ? 8 : 9.4, at = from ? { x: from.px + Math.sin(from.yaw) * out, z: from.pz + Math.cos(from.yaw) * out } : START, yaw = from ? from.yaw : 0;
     this.me = new Hero(ctx, { at: { x: at.x, y: heightAt(at.x, at.z) + 0.3, z: at.z }, yaw, skin: save.data.equipped.skin, decorations: this.worn(), armour: save.data.armour, view: 0 });
     this.me.fighter = this.combat.add({ name: save.data.name, team: 0, motor: this.me.motor, character: this.me.character, weapon: weaponFor(save.data.equipped.weapon), human: true });
     this.motors.push(this.me.motor);
@@ -79,14 +82,22 @@ class Hub implements GameMode {
     this.people(); progress(0.97);
     this.me.camera!.snap(this.me.motor, yaw); ctx.engine.setViews([this.me.camera!.camera]);
     if (setup.title) this.far = this.farGoal = 1;
+    this.purse = ctx.ui.hud.counter({ zone: 'tl' }); this.lesson = save.data.flags.walked ? 9 : 0; this.point();
     this.unLang = onLang(() => this.relabel());
+  }
+  /** Does the mirror of this gate hide the hero from the camera? */
+  private between(g: Gate): boolean {
+    const sn = Math.sin(g.yaw), cs = Math.cos(g.yaw), p = this.me.motor.pos, a = (this.eye.x - g.pos.x) * sn + (this.eye.z - g.pos.z) * cs, b = (p.x - g.pos.x) * sn + (p.z - g.pos.z) * cs;
+    if (Math.abs(b) > 14 || (a > 0.7) === (b > 0)) return false;
+    const k = clamp(a / (a - b)), x = this.eye.x + (p.x - this.eye.x) * k - g.pos.x, z = this.eye.z + (p.z - this.eye.z) * k - g.pos.z;
+    return Math.abs(x * cs - z * sn) < 4.5 && Math.abs(p.y - g.pos.y) < 8;
   }
   private worn(): string[] { const e = this.ctx.save.data.equipped; return [e.hat, e.garland, e.trail, e.aura].filter((x): x is string => !!x); }
   private label(title: Key, sub: Key | null, color: string, x: number, y: number, z: number, width: number): void {
     const sprite = sign(s(title), sub ? s(sub) : null, color, width); sprite.position.set(x, y, z); this.ctx.scene.add(sprite); this.signs.push({ sprite, title, sub, color, width, at: sprite.position.clone() });
   }
   private relabel(): void { for (const l of this.signs) { dropSign(l.sprite); l.sprite = sign(s(l.title), l.sub ? s(l.sub) : null, l.color, l.width); l.sprite.position.copy(l.at); this.ctx.scene.add(l.sprite); } }
-  private spot(x: number, z: number, r: number, prompt: Key, act: () => void): void { this.spots.push({ x, y: heightAt(x, z), z, r, prompt, act }); }
+  private spot(x: number, z: number, r: number, prompt: Key, act: () => void): Spot { const o = { x, y: heightAt(x, z), z, r, prompt, act }; this.spots.push(o); return o; }
   private gate(p: (typeof PORTALS)[number]): void {
     const disc = portalDisc(2.55, p.color, p.color2); disc.position.set(p.px, p.h + 2.95, p.pz); disc.rotation.y = p.yaw; this.ctx.scene.add(disc);
     this.gates.push({ id: p.id, pos: new THREE.Vector3(p.px, p.h, p.pz), yaw: p.yaw, disc, near: 0 });
@@ -156,7 +167,7 @@ class Hub implements GameMode {
     const f = Math.atan2(-SHOP.x, -SHOP.z), a = PORTALS.find((p) => p.id === 'arena')!, sl = PORTALS.find((p) => p.id === 'slope')!, fl = PORTALS.find((p) => p.id === 'flood')!;
     const by = (p: { px: number; pz: number; yaw: number }, side: number, out: number): [number, number] => [p.px + Math.sin(p.yaw) * out + Math.cos(p.yaw) * side, p.pz + Math.cos(p.yaw) * out - Math.sin(p.yaw) * side];
     add('hero_skeleton_minion', 'keeper', ['k1', 'k2', 'k3', 'k4'], SHOP.x - Math.sin(f) * 0.9, SHOP.z - Math.cos(f) * 0.9, { x: 0, z: 0 });
-    add('hero_druid', 'guide', [fl0.dragon ? 'g5' : 'g1', ...(fl0.magnus ? ['g6' as const] : []), 'g3', 'g4', ...(fl0.dragon ? [] : ['g2' as const])], -4.6, -7, START);
+    add('hero_druid', 'guide', [...(fl0.gift ? [] : ['g0' as const]), fl0.dragon ? 'g5' : 'g1', ...(fl0.magnus ? ['g6' as const] : []), 'g3', 'g4', ...(fl0.dragon ? [] : ['g2' as const])], -3.1, -8, START);
     add('hero_skeleton_warrior', 'ref', ['r1', 'r2'], ...by(a, 6.4, 3.2), { x: 0, z: 0 }, { weapon: 'axe_iron' });
     add('lava_surfer', 'rider', ['d1', 'd2'], ...by(sl, -5.6, 3.2), { x: 0, z: 0 });
     add('hero_engineer', 'digger', ['b1', 'b2'], ...by(fl, 4.6, 3.4), { x: 0, z: 0 });
@@ -174,16 +185,33 @@ class Hub implements GameMode {
     this.fp.set(Math.sin(a) * r, 34 + Math.sin(this.farT * 1.7) * 7, 24 + Math.cos(a) * r); this.fm.lookAt(this.fp, _w.set(0, 13, 26), camera.up); this.fq.setFromRotationMatrix(this.fm);
     camera.position.lerp(this.fp, e); camera.quaternion.slerp(this.fq, e); camera.updateMatrixWorld();
   }
-  private async menu(kind: 'shop' | 'records' | 'gift'): Promise<void> { if (this.open) return; this.open = true; this.ctx.ui.prompt(null); this.current = null; await this.ctx.menu(kind); this.open = false; }
+  private async menu(kind: 'shop' | 'records' | 'gift'): Promise<void> { if (this.open) return; this.open = true; this.ctx.ui.prompt(null); this.current = null; this.told = null; await this.ctx.menu(kind); this.open = false; }
+  private async present(): Promise<void> {
+    const first = !this.ctx.save.data.flags.gift; await this.menu('gift'); if (!first) return;
+    this.gift.prompt = 'readLetter'; this.point(); this.ctx.ui.say(s('guide'), s('gGo'), { seconds: 7, portrait: 'hero_druid' });
+    if (!this.ctx.save.data.flags.portal) { this.line(-3, 3, -18, 13.5, 6); this.line(-20.5, 15.5, -28, 23.5, 5); } // a trail of coins to the first adventure
+  }
+  /** Only until the first portal has been used. */
+  private point(): void {
+    const f = this.ctx.save.data.flags, p = PORTALS[1], to = !f.gift ? { x: TREE.x, y: 4, z: TREE.z, icon: 'gift' as const } : !f.portal ? { x: p.px, y: p.h + 4, z: p.pz, icon: 'flag' as const } : null;
+    this.pointer?.w.remove(); this.pointer = to && { w: this.ctx.ui.hud.arrow({ icon: to.icon, tone: 'gold', pin: true }), to: new THREE.Vector3(to.x, to.y, to.z) };
+  }
+  /** One short line at a time, gone as soon as it is done. */
+  private teach(dt: number): Key | null {
+    if (this.lesson > 2) return null; const m = this.me.motor, dev = this.ctx.ui.device, done = (): void => { this.lesson++; this.lessonT = 0; if (this.lesson > 2) { this.ctx.save.data.flags.walked = true; this.ctx.save.commit(); } };
+    this.lessonT += dt; const look = this.ctx.input.player(0).look; this.looked += Math.abs(look.x) + Math.abs(look.y); const down = this.ctx.input.player(0).held('jump'); if (down && !this.held) this.jumps++; this.held = down;
+    if (this.lesson === 0) { if (Math.hypot(m.pos.x - START.x, m.pos.z - START.z) > 5) done(); } else if (this.lesson === 1) { if (this.lessonT > 1.5 && this.looked > 0.6 || this.lessonT > 7) done(); } else if (this.jumps > 1 && this.lessonT > 1.5 || this.lessonT > 9) done();
+    return this.lesson > 2 ? null : (`${['move', 'look', 'jump'][this.lesson]}${dev === 'gamepad' ? 'Pad' : dev === 'touch' ? 'Touch' : ''}` as Key);
+  }
   private async enter(g: Gate): Promise<void> {
-    if (this.open) return; this.open = true; this.ctx.ui.prompt(null); this.current = null;
-    this.ctx.audio.sfx('portal', { at: g.pos }); this.ctx.engine.post.pulse({ flash: 0.35, chroma: 0.6 }, 0.5); this.ctx.save.data.flags.portal = g.id; this.ctx.save.commit();
+    if (this.open) return; this.open = true; this.ctx.ui.prompt(null); this.current = null; this.told = null;
+    this.ctx.audio.sfx('portal', { at: g.pos }); this.ctx.engine.post.pulse({ flash: 0.35, chroma: 0.6 }, 0.5); this.ctx.save.data.flags.portal = g.id; this.ctx.save.commit(); this.point();
     await this.ctx.menu('setup', g.id); this.open = false; this.portalWait = 1.2;
     if (this.me.motor.pos.distanceTo(g.pos) < 5) this.me.motor.knock(Math.sin(g.yaw) * 9, 7, Math.cos(g.yaw) * 9, 0.35); // changed your mind? the mirror spits you out
   }
   private launch(): void {
     const m = this.me.motor, y = heightAt(SUMMIT.x, SUMMIT.z);
-    this.flight = { t: -0.7, from: new THREE.Vector3(CANNON.x, heightAt(CANNON.x, CANNON.z) + 3.4, CANNON.z), to: new THREE.Vector3(SUMMIT.x, y + 0.4, SUMMIT.z), dur: 2.6, peak: 26 }; m.state = 'off'; this.ctx.ui.prompt(null); this.current = null; this.me.camera!.yaw = this.cannon.rotation.y;
+    this.flight = { t: -0.7, from: new THREE.Vector3(CANNON.x, heightAt(CANNON.x, CANNON.z) + 3.4, CANNON.z), to: new THREE.Vector3(SUMMIT.x, y + 0.4, SUMMIT.z), dur: 2.6, peak: 26 }; m.state = 'off'; this.ctx.ui.prompt(null); this.current = null; this.told = null; this.me.camera!.yaw = this.cannon.rotation.y;
   }
   private fly(dt: number): void {
     const f = this.flight!, m = this.me.motor; f.t += dt;
@@ -221,7 +249,8 @@ class Hub implements GameMode {
     if (this.live && !this.open && !this.flight && this.far <= 0) {
       for (const g of this.gates) if (this.portalWait <= 0 && Math.abs(m.pos.y - g.pos.y) < 4) { const dx = m.pos.x - g.pos.x, dz = m.pos.z - g.pos.z, along = dx * Math.sin(g.yaw) + dz * Math.cos(g.yaw), side = dx * Math.cos(g.yaw) - dz * Math.sin(g.yaw); if (Math.abs(along) < 0.75 && Math.abs(side) < 2.3) { void this.enter(g); break; } }
       let best: Spot | null = null, bd = 1e9; for (const p of this.spots) { const d = Math.hypot(m.pos.x - p.x, m.pos.z - p.z); if (d < p.r && d < bd && Math.abs(m.pos.y - p.y) < 3.5) { best = p; bd = d; } }
-      if (best !== this.current && !this.open) { this.current = best; this.ctx.ui.prompt(best ? `${this.ctx.ui.device === 'gamepad' ? 'Y' : 'E'} — ${s(best.prompt)}` : null); }
+      const hint = this.teach(dt), text = best?.prompt ?? hint; this.current = best;
+      if (text !== this.told && !this.open) { this.told = text; this.ctx.ui.prompt(best ? `${this.ctx.ui.device === 'gamepad' ? 'Y' : 'E'} — ${s(best.prompt)}` : hint && s(hint)); }
     }
   }
   private npc(n: Npc, dt: number): void {
@@ -259,7 +288,8 @@ class Hub implements GameMode {
     this.me.draw(dt, alpha, this.eye); for (const n of this.npcs) n.hero.draw(dt, alpha, this.eye);
     this.iskra.update(dt, cam.camera, this.me.motor.pos); this.magnus.update(dt, cam.camera, this.me.motor.pos);
     this.kit.update(dt); tickDiscs(now); fx.followShadow(this.me.character.root.position);
-    for (const g of this.gates) { g.near = damp(g.near, clamp(1 - (this.me.motor.pos.distanceTo(g.pos) - 3) / 9), 5, dt); g.disc.material.uniforms.power.value = g.near; const k = 1 + g.near * 0.05 + Math.sin(now * 2 + g.pos.x) * 0.012; g.disc.scale.set(k, k, 1); }
+    if (this.purse) { this.purse.set(this.ctx.save.data.coins); const v = this.far > 0 ? 'hidden' : ''; if (this.purse.el.style.visibility !== v) this.purse.el.style.visibility = v; } if (this.pointer) { _v.copy(this.pointer.to).project(cam.camera); if (this.far > 0 || this.open) this.pointer.w.hide(); else this.pointer.w.at(_v.x, _v.y, _v.z > 1); }
+    for (const g of this.gates) { g.near = damp(g.near, clamp(1 - (this.me.motor.pos.distanceTo(g.pos) - 3) / 9), 5, dt); const u = g.disc.material.uniforms; u.power.value = g.near; u.veil.value = damp(u.veil.value as number, this.between(g) ? 0.1 : 1, 9, dt); const k = 1 + g.near * 0.05 + Math.sin(now * 2 + g.pos.x) * 0.012; g.disc.scale.set(k, k, 1); }
     for (const l of this.signs) { const d = l.sprite.position.distanceTo(this.eye); l.sprite.position.y = l.at.y + Math.sin(now * 1.3 + l.at.x) * 0.18; l.sprite.scale.set(l.width, l.sprite.scale.y * (l.width / l.sprite.scale.x), 1).multiplyScalar(clamp(d / 34, 0.72, 1.7)); (l.sprite.material as THREE.SpriteMaterial).opacity = clamp((d - 4) / 5) * (1 - this.far); }
     for (let i = 0; i < this.boards.length; i++) { const b = this.boards[i]; b.position.y = (b.userData.y as number) + Math.sin(now * 1.7 + i) * 0.13; b.children[0].rotation.z = Math.sin(now * 0.9 + i * 1.3) * 0.12; }
     for (const c of this.cookies) if (!c.got) { c.o.rotation.y = now * 1.8 + c.i; c.o.children[0].position.y = Math.sin(now * 2.4 + c.i) * 0.14; }
