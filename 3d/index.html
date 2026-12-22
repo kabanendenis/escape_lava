@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Escape Lava</title>
+  <meta name="description" content="Приключение на вулканическом острове: башня, гонки, арена и дракон. Беги, лава уже рядом!">
+  <meta name="theme-color" content="#0d0909">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23231a18' d='M9 1h14l8 8v14l-8 8H9l-8-8V9z'/%3E%3Cpath fill='%23ff7a1a' d='M16 3c1 6 9 8 9 16 0 6-4 9-9 9s-9-3-9-9c0-4 2-6 3-9 2 1 2 3 2 5 3-3 4-7 4-12z'/%3E%3Cpath fill='%23ffd36a' d='M16 16c0 3 4 4 4 7 0 2-2 4-4 4s-4-1-4-4 4-4 4-7z'/%3E%3C/svg%3E">
+  <style>
+    /* Until the first script runs: the same dark, and a glow, instead of a white flash. */
+    html, body { margin: 0; height: 100%; background: #0d0808; overflow: hidden; }
+    #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: 0; touch-action: none; }
+    #boot { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 22px; padding: 24px; text-align: center; background: radial-gradient(120% 90% at 50% 110%, #5a1c08, #1b0f0c 55%, #0d0808); color: #f8eddf; font: 600 18px/1.4 system-ui, sans-serif; }
+    #boot i { width: min(320px, 60vw); height: 12px; background: #120a09; overflow: hidden; clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); }
+    #boot i::before { content: ''; display: block; width: 40%; height: 100%; background: linear-gradient(#ffd36a, #ff7a1a); animation: boot 1.1s ease-in-out infinite alternate; }
+    @keyframes boot { from { transform: translateX(-20%); } to { transform: translateX(170%); } }
+    @media (prefers-reduced-motion: reduce) { #boot i::before { animation: none; width: 100%; } }
+    #boot p { display: none; margin: 0; max-width: 30em; }
+    #boot.stuck p { display: block; } #boot.stuck i { display: none; }
+    .ui ~ #boot, #ui:not(:empty) ~ #boot { display: none; }
+  </style>
+</head>
+<body>
+  <canvas id="game" tabindex="-1"></canvas>
+  <div id="ui"></div>
+  <!-- Hides itself as soon as the Ui builds something in #ui. -->
+  <div id="boot"><i></i><p>Игра не запустилась. Обнови страницу или открой её в другом браузере.<br>The game did not start. Reload the page or try another browser.</p></div>
+  <noscript><style>#boot i { display: none } #boot p { display: block }</style></noscript>
+  <script>
+    (function () {
+      var b = document.getElementById('boot'), stuck = function () { b.className = 'stuck'; };
+      if (!document.createElement('canvas').getContext('webgl2')) stuck();
+      addEventListener('error', function (e) { if (e.target && e.target.tagName === 'SCRIPT') stuck(); }, true);
+    })();
+  </script>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
