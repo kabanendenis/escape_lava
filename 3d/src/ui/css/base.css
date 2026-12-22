@@ -5,6 +5,7 @@
 @font-face { font-family: 'Onest Variable'; font-display: swap; font-weight: 100 900; src: url('../../../node_modules/@fontsource-variable/onest/files/onest-latin-wght-normal.woff2') format('woff2-variations'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2190-2193, U+2212, U+2215; }
 
 :root { font-size: clamp(7.6px, min(.78125vw, 1.38889vh), 24px); }
+@media (max-aspect-ratio: 3/2) { :root { font-size: clamp(7.6px, .87vw, 24px); } }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0808; overscroll-behavior: none; }
 
 .ui {
@@ -59,6 +60,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0808; ove
 
 /* --- short messages ----------------------------------------------------------------------------------------------- */
 .toasts { position: absolute; top: calc(var(--st) + 17rem); left: var(--sl); display: grid; gap: 1.2rem; justify-items: start; z-index: 5; }
+.ui:has(.banner.in) .toasts { top: calc(24vh + 18rem); }
 .toast { display: flex; align-items: center; gap: 1.1rem; padding: 1rem 2.2rem 1rem 1.4rem; max-width: 60rem; font-weight: 700; font-size: 1.9rem; background: #1b1413; clip-path: polygon(1.2rem 0, 100% 0, calc(100% - 1.2rem) 100%, 0 100%); border-left: .8rem solid var(--ice); opacity: 0; transform: translateX(-6rem); transition: transform .4s var(--spring), opacity .18s; }
 .toast.in { opacity: 1; transform: none; } .toast .ico { color: var(--ice); }
 .toast.t-good { border-color: var(--leaf); } .toast.t-good .ico { color: var(--leaf); } .toast.t-bad { border-color: var(--rust); } .toast.t-bad .ico { color: var(--rust); }

@@ -38,7 +38,7 @@ export function openLoading(ui: Ui, o: { title?: string; tip?: string } = {}): L
 export function openName(ui: Ui, o: { name?: string; lang?: Lang } = {}): ScreenHandle<{ name: string; lang: Lang }> {
   let name = o.name || DEFAULT_NAME; if (o.lang) setLang(o.lang);
   return ui.screens.show<{ name: string; lang: Lang }>({ name: 'name', build: (c) => {
-    const input = h('input', { type: 'text', maxlength: 14, value: name, 'data-f': true, 'data-k': 'name', 'data-first': true, spellcheck: 'false', autocomplete: 'off', 'aria-label': t('whoAreYou'), oninput: () => { name = input.value; } });
+    const input = h('input', { type: 'text', maxlength: 14, value: name, 'data-f': true, 'data-k': 'name', 'data-first': true, 'data-enter': 'go', enterkeyhint: 'go', spellcheck: 'false', autocomplete: 'off', 'aria-label': t('whoAreYou'), oninput: () => { name = input.value; } });
     return [panel('fit center p-name', h('h1', null, t('hello')), h('label', { class: 'field' }, span('', t('whoAreYou')), input), h('p', { class: 'dim' }, t('nameHint')),
       picker<Lang>(ui, t('language'), [{ v: 'ru', label: 'Русский' }, { v: 'en', label: 'English' }], getLang(), (l) => setLang(l), { k: 'lang' }),
       btn(ui, t('letsGo'), () => c.close({ name: cleanName(name) || DEFAULT_NAME, lang: getLang() }), { primary: true, icon: 'play', k: 'go' }))];
