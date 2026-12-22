@@ -16,7 +16,7 @@ export interface Spec {
   armour: number; human?: 0 | 1; decorations?: string[];
 }
 export function arenaWeapon(w: WeaponStats): WeaponStats {
-  return { ...w, damage: 14 * Math.pow(w.damage / 14, 0.55), knock: 7.8 * Math.pow(w.knock / 7.8, 0.65), speed: Math.pow(w.speed, 0.8) };
+  return { ...w, damage: 7.4 * Math.pow(w.damage / 14, 0.5), knock: 7.8 * Math.pow(w.knock / 7.8, 0.65), speed: Math.pow(w.speed, 0.8) };
 }
 /** The save's armour grows without end. Here every next plate adds a little less. */
 export const arenaArmour = (points: number): number => Math.round(points <= 40 ? points : 40 + 90 * (1 - Math.exp(-(points - 40) / 220)));

@@ -76,7 +76,7 @@ export class Items {
         if (it.vel.y <= 0) { _v.copy(it.pos).setY(it.pos.y + 1); const h = this.ctx.physics.cast(_v, DOWN, 1.05 - it.vel.y * dt, G.WORLD); if (h) this.land(it, h.point.y); }
         if (it.owner && it.hot <= 0) this.bump(it);
       } else { const y = this.floor(it); if (y === null) { it.landed = false; it.vel.y = 0; } else { it.pos.y = y; if (it.kind === 'chicken') this.walk(it, dt); else if (this.taken(it)) continue; } }
-      if (it.fuse >= 0) { it.fuse -= dt; if (Math.floor(it.fuse * 12) !== Math.floor((it.fuse + dt) * 12)) this.fx.burst('spark', this.spark.copy(it.pos).setY(it.pos.y + 1.5), { count: 2 }); if (!it.carrier) this.arena.threats.push({ x: it.pos.x, z: it.pos.z, r: 3.6, soon: it.fuse }); if (it.fuse <= 0) { this.explode(it.pos, it.kind === 'egg' ? 2.7 : 4, it.kind === 'egg' ? 14 : 24, it.owner); this.drop(it); continue; } }
+      if (it.fuse >= 0) { it.fuse -= dt; if (Math.floor(it.fuse * 12) !== Math.floor((it.fuse + dt) * 12)) this.fx.burst('spark', this.spark.copy(it.pos).setY(it.pos.y + 1.5), { count: 2 }); if (!it.carrier) this.arena.threats.push({ x: it.pos.x, z: it.pos.z, r: 3.6, soon: it.fuse }); if (it.fuse <= 0) { this.explode(it.pos, it.kind === 'egg' ? 2.7 : 4, it.kind === 'egg' ? 16 : 28, it.owner); this.drop(it); continue; } }
       if (it.kind === 'bomb' && it.landed && it.fuse < 0 && it.age > 7) it.fuse = FUSE;
       if (it.pos.y < this.arena.level) { this.arena.lava.splash(it.pos, 0.5); this.ctx.audio.sfx('splash_lava', { at: it.pos, volume: 0.6 }); this.drop(it); continue; }
       if (it.age > (it.kind === 'chicken' ? 11 : 16) && it.kind !== 'bomb' && it.kind !== 'egg') { this.fx.burst('smoke_puff', it.pos); this.drop(it); continue; }
@@ -97,7 +97,7 @@ export class Items {
     if (it.kind === 'bomb' || it.kind === 'egg') return false;
     for (const f of this.combat.fighters) {
       if (!f.alive || f.mass > 2 || f.motor.pos.distanceToSquared(it.pos) > 2.2) continue;
-      if (it.kind === 'heart') { f.heal(35); this.fx.burst('heal', _v.copy(f.motor.pos).setY(f.motor.pos.y + 1)); } else if (it.kind === 'shield') { f.maxArmour = Math.max(f.maxArmour, 30); f.armour = Math.min(Math.max(f.maxArmour, f.armour), f.armour + 35); f.guard = 1; this.fx.burst('magic', _v.copy(f.motor.pos).setY(f.motor.pos.y + 1), { color: 0x9fd8ff }); }
+      if (it.kind === 'heart') { f.heal(50); this.fx.burst('heal', _v.copy(f.motor.pos).setY(f.motor.pos.y + 1)); } else if (it.kind === 'shield') { f.maxArmour = Math.max(f.maxArmour, 40); f.armour = Math.min(Math.max(f.maxArmour, f.armour), f.armour + 40); f.guard = 1; this.fx.burst('magic', _v.copy(f.motor.pos).setY(f.motor.pos.y + 1), { color: 0x9fd8ff }); }
       else { this.big.set(f, 9); this.fx.burst('magic', _v.copy(f.motor.pos).setY(f.motor.pos.y + 1), { color: 0x9be86a, count: 30 }); this.ctx.audio.sfx('giant_roar', { at: f.motor.pos, pitch: 1.4, volume: 0.6 }); }
       this.ctx.audio.sfx('item_pickup', { at: f.motor.pos }); this.onTake?.(f, it.kind as ItemKind); this.drop(it); return true;
     }

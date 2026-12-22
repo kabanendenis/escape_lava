@@ -39,14 +39,14 @@ export class Hazard {
 const _p = new THREE.Vector3(); const _hit: Hit = { by: null, damage: 0, knock: new THREE.Vector3(), at: new THREE.Vector3(), heavy: true, sweeping: true, lag: 0.09 };
 
 export abstract class Arena {
-  abstract readonly id: ArenaId; abstract readonly env: string; static packs: PackId[] = ['heroes', 'skeletons', 'weapons', 'platformer', 'nature', 'dungeon'];
+  abstract readonly id: ArenaId; abstract readonly env: string; /** Options of fx.environment. */ readonly sky: object = {}; static packs: PackId[] = ['heroes', 'skeletons', 'weapons', 'platformer', 'nature', 'dungeon'];
   readonly nav: Nav; readonly hazards: Hazard[] = []; readonly threats: Threat[] = []; readonly slabs: Slabs[] = [];
   /** Tags of the floor, for the rule "everything is ice". */ readonly floors: Tag[] = [];
   lava!: Lava; protected readonly group = new THREE.Group();
   /** Seconds since the round began. */ t = 0;
   /** Lava surface: base, now and where it goes. */ protected base = -5; level = -5;
   /** Beyond this radius the spring walls stand. */ radius = 14;
-  /** Camera distance that shows this place well. */ view = 11.5;
+  /** Camera distance that shows this place well. */ view = 10.4;
   protected time = 0;
   constructor(protected readonly d: ArenaDeps, half = 18) { this.nav = new Nav(d.ctx.physics, half); d.ctx.scene.add(this.group); }
   abstract build(): void;

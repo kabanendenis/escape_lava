@@ -28,7 +28,7 @@ class Ball implements Target {
 export class Ship extends Arena {
   readonly id = 'ship' as const; readonly env = 'volcano';
   private bow!: Half; private stern!: Half; private readonly balls: Ball[] = []; private islands!: THREE.InstancedMesh; private isles: { x: number; z: number; s: number; r: number }[] = []; private sail!: THREE.Mesh; private wake: { stop?(): void; position?: THREE.Vector3 }[] = []; private cracked = false; private sank = false; private roll = 0; private ballAt = 5;
-  constructor(d: ArenaDeps) { super(d, 18.5); this.radius = 15; this.view = 12; }
+  constructor(d: ArenaDeps) { super(d, 18.5); this.radius = 15; this.view = 10.8; }
 
   build(): void {
     const { ctx, rng, kit } = this.d; this.base = -4.2; this.lava = ctx.fx.createLava({ size: 320, level: this.base, flow: [0, -3] } as never);

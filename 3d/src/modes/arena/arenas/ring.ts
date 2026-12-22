@@ -32,7 +32,7 @@ export class Ring extends Arena {
     const disc = new THREE.Mesh(prism(circle(R0 - 0.04, 44), { height: H, bevel: 0.14, uv: 0.17 }), pave); this.add(disc);
     this.floors.push(ctx.physics.tagOf(ctx.physics.cylinder({ x: 0, y: -H / 2, z: 0 }, R0, H, { surface: 'stone' }))!);
     this.add(new THREE.Mesh(prism(circle(R0 * 0.93, 22), { top: -H + 0.05, height: 9, taper: 1.35, torn: 0.8, uv: 0.16 }), rough));
-    this.add(new THREE.Mesh(this.emblem(), stone('metal', { tint: '#ffd9a0' })), false); this.add(new THREE.Mesh(prism(wedge(R0 - 0.62, R0 - 0.36, 0, TAU - 0.001, 0), { top: 0.02, height: 0.04 }), glow('#ff7a22', 1.6)), false);
+    this.add(new THREE.Mesh(this.emblem(), stone('bone', { tint: '#f0ab45' })), false); this.add(new THREE.Mesh(prism(wedge(R0 - 0.62, R0 - 0.36, 0, TAU - 0.001, 0), { top: 0.02, height: 0.04 }), glow('#ff7a22', 1.6)), false);
     this.stands(); this.machine();
     // Order in which the stones go: opposite pairs, never the same twice.
     const a = Array.from({ length: NB / 2 }, (_, i) => i); rng.shuffle(a); for (const i of a) this.order.push(i, i + NB / 2);

@@ -12,14 +12,14 @@ export class Crowd {
   constructor(ctx: Ctx, seats: { x: number; y: number; z: number; yaw: number }[], rng: Rng) {
     this.target = new THREE.WebGLRenderTarget(FRAMES * CELL, KINDS.length * CELL, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
     this.photograph(ctx);
-    const mat = new THREE.MeshLambertMaterial({ map: this.target.texture, alphaTest: 0.5 }), u = this.u;
+    const mat = new THREE.MeshLambertMaterial({ map: this.target.texture, alphaTest: 0.5, emissive: 0xffffff, emissiveMap: this.target.texture, emissiveIntensity: 0.32 }), u = this.u;
     mat.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, u);
       s.vertexShader = `attribute vec2 aSeat; uniform float uT, uFun;\n${s.vertexShader}`
         .replace('#include <uv_vertex>', `#include <uv_vertex>
           float ph = aSeat.y * 6.2831; float wild = step(0.75 - uFun * 0.75, fract(aSeat.y * 7.31 + floor(uT * 0.35 + aSeat.y * 3.0) * 0.37));
           float fr = mix(6.0 + floor(mod(uT * 0.8 + ph, 2.0)), floor(mod(uT * (7.0 + uFun * 5.0) + ph * 3.0, 6.0)), wild);
-          vMapUv = vec2(((fract(aSeat.y * 13.7) > 0.5 ? uv.x : 1.0 - uv.x) + fr) / ${FRAMES}.0, (uv.y + aSeat.x) / ${KINDS.length}.0);`)
+          vMapUv = vec2(((fract(aSeat.y * 13.7) > 0.5 ? uv.x : 1.0 - uv.x) + fr) / ${FRAMES}.0, (uv.y + aSeat.x) / ${KINDS.length}.0); vEmissiveMapUv = vMapUv;`)
         .replace('#include <begin_vertex>', `#include <begin_vertex>\n transformed.y += wild * abs(sin(uT * (5.0 + uFun * 4.0) + ph)) * (0.12 + uFun * 0.5);`);
     };
     const geo = new THREE.PlaneGeometry(2.9, 2.9).translate(0, 1.32, 0); const n = geo.getAttribute('normal'); for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 0.55, 0.83);
@@ -30,7 +30,7 @@ export class Crowd {
   }
   private photograph(ctx: Ctx): void {
     const r = ctx.engine.renderer, scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1.45, 1.45, 2.77, -0.13, 0.1, 20), clips = ctx.assets.clips('medium');
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x8a7a6a, 2.6)); const key = new THREE.DirectionalLight(0xffffff, 1.4); key.position.set(2, 5, 5); scene.add(key); cam.position.set(0, 1.2, 8); cam.lookAt(0, 1.2, 0); cam.position.y = 0; cam.lookAt(0, 0, 0);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0xa89a88, 4.2)); const key = new THREE.DirectionalLight(0xffffff, 1.4); key.position.set(2, 5, 5); scene.add(key); cam.position.set(0, 1.2, 8); cam.lookAt(0, 1.2, 0); cam.position.y = 0; cam.lookAt(0, 0, 0);
     const old = r.getRenderTarget(), auto = r.autoClear, shadow = r.shadowMap.enabled, a = r.getClearAlpha(), col = r.getClearColor(new THREE.Color()); r.setRenderTarget(this.target); r.setClearColor(0x6a5a4a, 0); r.clear(); r.autoClear = false; r.shadowMap.enabled = false;
     KINDS.forEach((id, row) => {
       const hero = ctx.assets.hero(id); scene.add(hero); const mixer = new THREE.AnimationMixer(hero), cheer = clips.get('Cheering')!, idle = clips.get('Skeletons_Idle') ?? clips.get('Idle_B')!;

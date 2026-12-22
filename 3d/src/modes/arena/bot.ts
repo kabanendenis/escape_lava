@@ -17,7 +17,7 @@ interface Notice { id: number; at: number; done: boolean }
 const _e = { x: 0, z: 0 }, _d = { x: 0, z: 0 }, _n = { x: 0, y: 0, z: 0 };
 
 export class Bot {
-  readonly sk: Skill; plan: Plan = 'space'; target: Fighter | null = null; item: Item | null = null;
+  sk: Skill; plan: Plan = 'space'; target: Fighter | null = null; item: Item | null = null;
   /** For the checks: what it is doing and why it stands. */ note = '';
   private until = 0; private next = 0; private time = 0; private readonly seen: Notice[] = [];
   private gx = 0; private gz = 0; private field: Float32Array; private fieldAt = -9;
@@ -28,7 +28,7 @@ export class Bot {
   heavy = false;
   constructor(readonly f: Fighter, readonly spec: Spec, readonly w: Mind) { this.sk = SKILL[spec.level]; this.field = new Float32Array(w.arena.nav.y.length); this.reset(); }
   get level(): number { return this.spec.level; }
-  reset(): void { this.plan = 'space'; this.target = null; this.item = null; this.until = this.next = 0; this.time = 0; this.react = 'none'; this.leapUntil = -9; this.usedAir = false; this.chain = 0; this.rest = this.w.rng.range(0, 0.5); this.chargeT = 0; this.seen.length = 0; this.stillAt = 0; this.side = this.w.rng.sign(); this.silly = 0; this.landAt = -9; this.hold = 0; this.fieldAt = -9; }
+  reset(): void { this.sk = SKILL[this.spec.level]; this.plan = 'space'; this.target = null; this.item = null; this.until = this.next = 0; this.time = 0; this.react = 'none'; this.leapUntil = -9; this.usedAir = false; this.chain = 0; this.rest = this.w.rng.range(0, 0.5); this.chargeT = 0; this.seen.length = 0; this.stillAt = 0; this.side = this.w.rng.sign(); this.silly = 0; this.landAt = -9; this.hold = 0; this.fieldAt = -9; }
 
   think(dt: number, o: MoveIntent): void {
     const f = this.f, m = f.motor, nav = this.w.arena.nav; this.time += dt; this.hold = Math.max(0, this.hold - dt); this.rest = Math.max(0, this.rest - dt); this.pressed = Math.max(0, this.pressed - dt);
@@ -125,10 +125,10 @@ export class Bot {
     if (off && this.level >= 4 && d < 11 && (this.spec.style === 'thief' || rng.chance(sk.risk * 0.4))) { this.plan = 'ledge'; this.until = this.time + 0.6; return; }
     const open = t.helpless || (this.level >= 3 && (t.whiffed < 0.35 || (!!t.swing && t.t > (t.swing.wind + t.swing.active) / t.weapon.speed)));
     const busy = this.crowdOn(t), room = t.human ? (this.level >= 5 ? 3 : this.level >= 3 ? 2 : 1) : 3, style = this.spec.style;
-    let go = sk.aggression * (style === 'rusher' ? 0.62 : style === 'guard' ? 0.36 : style === 'trickster' ? 0.46 : 0.42) + (d < f.reach + 1.2 ? 0.14 : 0); if (open) go += 0.6; if (t.hp < 30) go += 0.15; if (f.hp < 25 && this.level >= 3) go -= 0.2; if (w.arena.t > 45) go += 0.15; if (this.rest > 0 && !open) go = 0;
+    let go = 0.85 * sk.aggression * (style === 'rusher' ? 0.62 : style === 'guard' ? 0.36 : style === 'trickster' ? 0.46 : 0.42) + (d < f.reach + 1.2 ? 0.14 : 0); if (open) go += 0.6; if (t.hp < t.maxHp * 0.3) go += 0.15; if (f.hp < f.maxHp * 0.25 && this.level >= 3) go -= 0.2; if (w.arena.t > 45) go += 0.15; if (this.rest > 0 && !open) go = 0;
     if (busy >= room && this.plan !== 'attack') go = 0;
     if (rng.chance(go)) { this.plan = 'attack'; this.until = this.time + rng.range(1.2, 2.4); this.chain = 1 + rng.int(0, Math.min(3, Math.round(sk.aggression * 3))); this.dashIn = rng.chance(open ? 0.85 : sk.aggression * (style === 'trickster' || style === 'thief' ? 0.6 : 0.4)); this.smash = this.level >= 2 && rng.chance(style === 'trickster' ? 0.24 : 0.12); this.bait = false; }
-    else if (this.plan !== 'space' || this.until < this.time) { this.plan = f.hp < 28 && this.level >= 3 && d < 5 && rng.chance(0.4) ? 'rest' : 'space'; this.until = this.time + rng.range(0.5, 1.2); if (rng.chance(0.4)) this.side = -this.side; this.bait = this.level >= 4 && rng.chance(0.5); }
+    else if (this.plan !== 'space' || this.until < this.time) { this.plan = f.hp < f.maxHp * 0.28 && this.level >= 3 && d < 5 && rng.chance(0.4) ? 'rest' : 'space'; this.until = this.time + rng.range(0.5, 1.2); if (rng.chance(0.4)) this.side = -this.side; this.bait = this.level >= 4 && rng.chance(0.5); }
   }
   private crowdOn(t: Fighter): number { let n = 0; for (const b of this.w.bots) if (b !== this && b.f.alive && b.f.team === this.f.team && b.target === t && b.plan === 'attack') n++; return n; }
   private pick(): Fighter | null {
@@ -138,7 +138,7 @@ export class Bot {
       if (e.team === 2) v -= 3;
       v += (1 - e.hp / e.maxHp) * 5 * sk.teamwork + (e.helpless ? 3 * sk.risk : 0) + clamp(3 - nav.room(e.motor.pos.x, e.motor.pos.z), 0, 3) * sk.risk; if (e === this.f.lastBy) v += 1.5;
       // A friend in trouble comes first.
-      if (sk.teamwork > 0.3) for (const a of this.w.combat.fighters) if (a !== this.f && a.alive && a.team === this.f.team && (a.hp < 45 || a.helpless) && Math.hypot(a.motor.pos.x - e.motor.pos.x, a.motor.pos.z - e.motor.pos.z) < 3.5) { v += 4 * sk.teamwork; if (e !== this.target && v > score) this.w.say(this, 'say_ally', 0.02); }
+      if (sk.teamwork > 0.3) for (const a of this.w.combat.fighters) if (a !== this.f && a.alive && a.team === this.f.team && (a.hp < a.maxHp * 0.45 || a.helpless) && Math.hypot(a.motor.pos.x - e.motor.pos.x, a.motor.pos.z - e.motor.pos.z) < 3.5) { v += 4 * sk.teamwork; if (e !== this.target && v > score) this.w.say(this, 'say_ally', 0.02); }
       v -= this.crowdOn(e) * 2.5 * (1 - sk.teamwork * 0.6); if (v > score) { score = v; best = e; }
     }
     return best;
@@ -152,7 +152,7 @@ export class Bot {
     const tm = t.motor, px = tm.pos.x + tm.vel.x * 0.14 * sk.predict, pz = tm.pos.z + tm.vel.z * 0.14 * sk.predict, dx = px - m.pos.x, dz = pz - m.pos.z, dist = Math.hypot(dx, dz) || 1, d = dist - t.radius, dy = tm.pos.y - m.pos.y;
     if (f.swing) { // Keep the chain going, and keep pressing toward the rival.
       const s = f.swing, over = f.t > (s.wind + s.active * 0.5) / f.weapon.speed; if (over && s.kind === 'light' && this.chain > 0 && !f.queued && d < f.reach + 1.4) { o.attack = true; this.chain--; }
-      if (s.ticks) this.toward(px, pz, o, 1); if (this.chain <= 0 || s.kind !== 'light') this.rest = Math.max(this.rest, lerp(1, 0.16, sk.aggression) * (this.spec.style === 'rusher' ? 0.7 : 1)); return;
+      if (s.ticks) this.toward(px, pz, o, 1); if (this.chain <= 0 || s.kind !== 'light') this.rest = Math.max(this.rest, lerp(1.1, 0.34, sk.aggression) * (this.spec.style === 'rusher' ? 0.7 : 1)); return;
     }
     if (this.plan === 'item') { const it = this.item; if (!it?.on || !it.landed || this.until < this.time || it.fuse >= 0) { this.plan = 'space'; return; } this.go(it.pos.x, it.pos.z, o); if (it.kind === 'bomb' && Math.hypot(it.pos.x - m.pos.x, it.pos.z - m.pos.z) < 1.8) { o.use = true; this.plan = 'throw'; } return; }
     if (this.plan === 'throw') { if (!w.items.carried(f)) { this.plan = 'space'; return; } if (dist > 3.5 && dist < 13 && this.pressed <= 0) { this.toward(px, pz, o, 0.4); if (Math.abs(wrapAngle(Math.atan2(dx, dz) - m.yaw)) < 0.5) { o.use = true; this.pressed = 0.5; } } else if (dist <= 3.5) this.toward(m.pos.x - dx, m.pos.z - dz, o, 1); else this.go(px, pz, o); return; }
