@@ -17,7 +17,7 @@ import { CUP_COINS, CUP_TROPHY, cupArena, cupLevel, newCup, parseCup, report, ri
 import { Fight, packsOf, type Man } from './fight';
 import { fxOf } from './glue';
 import { cupBoard, trophyScreen, wheel } from './panel';
-import { arenaArmour, arenaWeapon, armsOf, bots, RIVAL_ARMOUR, STYLES, type Spec } from './roster';
+import { arenaArmour, arenaWeapon, armsOf, bots, RIVAL_ARMOUR, RIVAL_PLATES, STYLES, type Spec } from './roster';
 import { pickRule, RULE_IDS, type RuleId } from './rules';
 import { circle, glow, prism, stone } from './stone';
 import { line, s, type Key } from './strings';
@@ -57,12 +57,12 @@ class ArenaMode implements GameMode {
     const { save } = this.ctx, o = this.setup, lang = getLang(), e = save.data.equipped, rng = this.rng.fork(9);
     if (this.sim) { const la = level(o.la, 3), lb = level(o.lb, 3); return [bots(rng, count(o.na, 1, 1, 4), la, lang, RIVAL_ARMOUR[la], []), bots(rng, count(o.nb, 1, 1, 4), lb, lang, RIVAL_ARMOUR[lb], [])]; }
     const weapon = arenaWeapon(weaponFor(e.weapon)), armour = arenaArmour(shieldFor(save)), deco = [e.hat, e.garland, e.trail, e.aura].filter((x): x is string => !!x);
-    const me = (i: 0 | 1): Spec => ({ name: i ? s('player2') : save.data.name, skin: i ? (e.skin === 'hero_barbarian' ? 'hero_knight' : 'hero_barbarian') : e.skin, level: 5, style: 'rusher', weapon, armour, human: i, decorations: i ? [] : deco });
+    const me = (i: 0 | 1): Spec => ({ name: i ? s('player2') : save.data.name, skin: i ? (e.skin === 'hero_barbarian' ? 'hero_knight' : 'hero_barbarian') : e.skin, level: 5, style: 'rusher', weapon, armour, plates: save.data.armour, human: i, decorations: i ? [] : deco });
     if (this.cup) {
-      const c = this.cup, lv = cupLevel(c), foe = TEAMS[rival(c)], own = TEAMS[0], mate = Math.max(1, lv - 1) as SkillLevel, make = (m: (typeof foe.members)[number], l: SkillLevel, a: number): Spec => ({ name: tr(m.name), skin: m.skin, level: l, style: m.style, armour: a, ...armsOf(m.style, l) });
+      const c = this.cup, lv = cupLevel(c), foe = TEAMS[rival(c)], own = TEAMS[0], mate = Math.max(1, lv - 1) as SkillLevel, make = (m: (typeof foe.members)[number], l: SkillLevel, a: number): Spec => ({ name: tr(m.name), skin: m.skin, level: l, style: m.style, armour: a, plates: RIVAL_PLATES[l], decorations: m.wears ? [...m.wears] : [], ...armsOf(m.style, l) });
       const we = [me(0), ...(players === 2 ? [me(1)] : []), ...own.members.filter((m) => m.skin !== e.skin).slice(0, c.allies).map((m) => make(m, mate, RIVAL_ARMOUR[mate]))].slice(0, 4);
       // A big team is made of weaker fighters.
-      return [we, foe.members.slice(0, Math.min(4, we.length + 1)).map((m, i) => make(m, (foe.members.length > we.length && i > 0 ? Math.max(1, lv - 1) : lv) as SkillLevel, RIVAL_ARMOUR[lv]))];
+      return [we, foe.members.slice(0, Math.min(4, we.length + 1)).map((m, i) => make(m, (foe.members.length > we.length && i > 0 ? Math.max(1, lv - 1) : lv) as SkillLevel, RIVAL_ARMOUR[lv])).map((x, i) => (c.stage === 2 && i === 0 ? { ...x, weapon: arenaWeapon(weaponFor(CUP_TROPHY[c.cup])), shield: undefined } : x))]; // the last captain holds what you came for
     }
     const mates = count(o.allies, players === 2 || o.variant === 'duel' ? 0 : 1, 0, this.versus ? 3 : 4 - players), foes = count(o.enemies, this.versus ? 1 : 2, 1, 4), skins = [e.skin, 'hero_barbarian'], ours = bots(rng, mates, diff, lang, RIVAL_ARMOUR[diff], skins), theirs = bots(rng, this.versus ? foes - 1 : foes, diff, lang, RIVAL_ARMOUR[diff], [...skins, ...ours.map((x) => x.skin)]);
     const used = new Set(ours.map((x) => x.name)); for (const t of theirs) if (used.has(t.name)) t.name = bots(rng, 1, diff, lang, 0, [])[0].name;

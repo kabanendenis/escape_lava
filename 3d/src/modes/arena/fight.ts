@@ -55,7 +55,7 @@ export class Fight {
     this.items.onTake = (f, kind) => { if (kind === 'potion') { const m = this.men.find((x) => x.f === f); if (m) m.size = 1.55; } };
   }
   private make(spec: Spec, team: number): Man {
-    const hero = new Hero(this.ctx, { at: { x: team * 4 - 2, y: 0.2, z: 0 }, skin: spec.skin, decorations: spec.decorations, view: spec.human });
+    const hero = new Hero(this.ctx, { at: { x: team * 4 - 2, y: 0.2, z: 0 }, skin: spec.skin, decorations: spec.decorations, armour: spec.plates, view: spec.human });
     const f = this.combat.add({ name: spec.name, team, motor: hero.motor, character: hero.character, weapon: spec.weapon, shield: spec.shield, maxHp: HEALTH, armour: spec.armour, human: spec.human !== undefined }); hero.fighter = f; this.motors.push(hero.motor);
     return { hero, f, spec, team, bot: null, intent: hero.intent, weapon: spec.weapon, gone: 0, size: 1, cause: null, bites: 0, bite: 0, down: false };
   }

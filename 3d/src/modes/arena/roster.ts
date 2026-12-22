@@ -13,7 +13,7 @@ export const STYLES: readonly Style[] = ['rusher', 'guard', 'trickster', 'thief'
 export interface Spec {
   name: string; skin: string; level: SkillLevel; style: Style; weapon: WeaponStats;
   /** Shield model for the left hand; undefined = blocks with the weapon. */ shield?: string;
-  armour: number; human?: 0 | 1; decorations?: string[];
+  armour: number; /** Armour level that is seen on the body. */ plates?: number; human?: 0 | 1; decorations?: string[];
 }
 export function arenaWeapon(w: WeaponStats): WeaponStats {
   return { ...w, damage: 7.4 * Math.pow(w.damage / 14, 0.5), knock: 7.8 * Math.pow(w.knock / 7.8, 0.65), speed: Math.pow(w.speed, 0.8) };
@@ -29,7 +29,10 @@ const ARMS: Record<Style, readonly [string, string, string, string, string]> = {
   trickster: ['axe_copper', 'axe_iron', 'axe_mithril', 'axe_mithril', 'axe_obsidian'],
   thief: ['none', 'spear_scout', 'spear_scout', 'trident_deep', 'trident_deep'],
 };
-const SHIELDS = ['shield_round', 'shield_square', 'shield_badge', 'shield_spikes', 'shield_spikes_color'];
+const SHIELDS = ['shield_oak', 'shield_oak', 'shield_iron', 'shield_frost', 'shield_champion'];
+/** What the rank looks like: bare, paper, copper, iron, obsidian. */
+export const RIVAL_PLATES: Record<SkillLevel, number> = { 1: 0, 2: 1, 3: 3, 4: 6, 5: 15 };
+const HATS = ['ember_beanie', 'frost_hat', 'pumpkin_hat', 'beach_hat'];
 export function armsOf(style: Style, level: SkillLevel): Pick<Spec, 'weapon' | 'shield'> {
   const w = arenaWeapon(weaponFor(ARMS[style][level - 1]));
   return { weapon: w, shield: style === 'guard' && !w.twoHanded ? SHIELDS[level - 1] : undefined };
@@ -38,5 +41,5 @@ export const HAMMER = (): WeaponStats => arenaWeapon(weaponFor('hammer_basalt'))
 
 export function bots(rng: Rng, n: number, level: SkillLevel, lang: 'ru' | 'en', armour: number, not: string[]): Spec[] {
   const styles = rng.shuffle([...STYLES]);
-  return botCast(rng, n, level, lang, not).map((c, i) => ({ ...c, level, style: styles[i % 4], armour, ...armsOf(styles[i % 4], level) }));
+  return botCast(rng, n, level, lang, not).map((c, i) => ({ ...c, level, style: styles[i % 4], armour, plates: armour ? RIVAL_PLATES[level] : 0, decorations: rng.chance(0.4) ? [rng.pick(HATS)] : [], ...armsOf(styles[i % 4], level) }));
 }

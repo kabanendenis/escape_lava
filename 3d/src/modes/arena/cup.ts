@@ -8,19 +8,19 @@ import type { ArenaId } from './arenas/base';
 import type { Style } from './roster';
 
 export type CupId = 1 | 2 | 3;
-export interface Member { name: Text2; skin: string; style: Style }
+export interface Member { name: Text2; skin: string; style: Style; wears?: readonly string[] }
 export interface Team { name: Text2; icon: IconName; color: string; /** 0 starts a bracket, 2 waits in the final. */ tier: 0 | 1 | 2; members: Member[] }
-const m = (ru: string, en: string, skin: string, style: Style): Member => ({ name: { ru, en }, skin, style });
+const m = (ru: string, en: string, skin: string, style: Style, ...wears: string[]): Member => ({ name: { ru, en }, skin, style, wears });
 /** Team 0 is always the player's. */
 export const TEAMS: readonly Team[] = [
-  { name: { ru: 'Лавобежцы', en: 'Lava Runners' }, icon: 'lava', color: '#ff7a1a', tier: 0, members: [m('Искорка', 'Sparky', 'hero_ranger', 'trickster'), m('Борода', 'Beardo', 'hero_barbarian', 'rusher'), m('Шурупчик', 'Boltie', 'hero_engineer', 'guard')] },
-  { name: { ru: 'Костяная дружина', en: 'The Bone Guard' }, icon: 'skull', color: '#d8ccb0', tier: 0, members: [m('Костян', 'Bones', 'hero_skeleton_minion', 'rusher'), m('Мосол', 'Shank', 'hero_skeleton_warrior', 'guard'), m('Рёбрышко', 'Ribs', 'hero_skeleton_minion', 'trickster'), m('Позвонок', 'Spiney', 'hero_skeleton_minion', 'thief')] },
-  { name: { ru: 'Горячие пирожки', en: 'The Hot Buns' }, icon: 'fire', color: '#e08a3a', tier: 0, members: [m('Пельмень', 'Dumpling', 'hero_barbarian', 'rusher'), m('Ватрушка', 'Muffin', 'hero_mage', 'trickster'), m('Сухарь', 'Crust', 'hero_engineer', 'guard')] },
+  { name: { ru: 'Лавобежцы', en: 'Lava Runners' }, icon: 'lava', color: '#ff7a1a', tier: 0, members: [m('Искорка', 'Sparky', 'hero_ranger', 'trickster', 'ember_beanie'), m('Борода', 'Beardo', 'hero_barbarian', 'rusher'), m('Шурупчик', 'Boltie', 'hero_engineer', 'guard')] },
+  { name: { ru: 'Костяная дружина', en: 'The Bone Guard' }, icon: 'skull', color: '#d8ccb0', tier: 0, members: [m('Костян', 'Bones', 'hero_skeleton_minion', 'rusher'), m('Мосол', 'Shank', 'hero_skeleton_warrior', 'guard'), m('Рёбрышко', 'Ribs', 'hero_skeleton_minion', 'trickster', 'pumpkin_hat'), m('Позвонок', 'Spiney', 'hero_skeleton_minion', 'thief')] },
+  { name: { ru: 'Горячие пирожки', en: 'The Hot Buns' }, icon: 'fire', color: '#e08a3a', tier: 0, members: [m('Пельмень', 'Dumpling', 'hero_barbarian', 'rusher'), m('Ватрушка', 'Muffin', 'hero_mage', 'trickster', 'ember_beanie'), m('Сухарь', 'Crust', 'hero_engineer', 'guard')] },
   { name: { ru: 'Тихие тапки', en: 'Quiet Slippers' }, icon: 'eye', color: '#5a9a86', tier: 1, members: [m('Тапок', 'Slipper', 'hero_rogue_hooded', 'thief'), m('Шорох', 'Rustle', 'hero_rogue', 'trickster'), m('Сквозняк', 'Breeze', 'ninja', 'thief')] },
-  { name: { ru: 'Ледяные клыки', en: 'Ice Fangs' }, icon: 'ice', color: '#6fd0ea', tier: 1, members: [m('Клык', 'Fang', 'abyss_champion', 'guard'), m('Буря', 'Storm', 'astro_cat', 'rusher')] },
-  { name: { ru: 'Базальтовые молоты', en: 'Basalt Hammers' }, icon: 'hammer', color: '#a08a76', tier: 1, members: [m('Гранит', 'Granite', 'basalt_guardian', 'guard'), m('Кирпич', 'Brick', 'hero_barbarian', 'guard')] },
-  { name: { ru: 'Громовые перья', en: 'Thunder Feathers' }, icon: 'bolt', color: '#f2c53a', tier: 2, members: [m('Комета', 'Comet', 'phoenix', 'trickster'), m('Гейзер', 'Geyser', 'lava_surfer', 'rusher'), m('Топтыжка', 'Stomper', 'crater_keeper', 'guard')] },
-  { name: { ru: 'Чёрная корона', en: 'The Black Crown' }, icon: 'crown', color: '#c94a3a', tier: 2, members: [m('Обсидиан', 'Obsidian', 'obsidian_monarch', 'rusher'), m('Тень короля', 'King’s Shade', 'crater_phoenix', 'thief')] },
+  { name: { ru: 'Ледяные клыки', en: 'Ice Fangs' }, icon: 'ice', color: '#6fd0ea', tier: 1, members: [m('Клык', 'Fang', 'abyss_champion', 'guard'), m('Буря', 'Storm', 'astro_cat', 'rusher', 'winter_aura')] },
+  { name: { ru: 'Базальтовые молоты', en: 'Basalt Hammers' }, icon: 'hammer', color: '#a08a76', tier: 1, members: [m('Гранит', 'Granite', 'basalt_guardian', 'guard'), m('Кирпич', 'Brick', 'hero_barbarian', 'guard', 'frost_hat')] },
+  { name: { ru: 'Громовые перья', en: 'Thunder Feathers' }, icon: 'bolt', color: '#f2c53a', tier: 2, members: [m('Комета', 'Comet', 'phoenix', 'trickster', 'solar_aura'), m('Гейзер', 'Geyser', 'lava_surfer', 'rusher'), m('Топтыжка', 'Stomper', 'crater_keeper', 'guard')] },
+  { name: { ru: 'Чёрная корона', en: 'The Black Crown' }, icon: 'crown', color: '#c94a3a', tier: 2, members: [m('Обсидиан', 'Obsidian', 'obsidian_monarch', 'rusher', 'phantom_aura'), m('Тень короля', 'King’s Shade', 'crater_phoenix', 'thief')] },
 ];
 /** Rank of the quarter-final, semi-final and final rivals. */
 export const CUP_LEVELS: Record<CupId, readonly [SkillLevel, SkillLevel, SkillLevel]> = { 1: [1, 2, 3], 2: [2, 3, 4], 3: [4, 5, 5] };

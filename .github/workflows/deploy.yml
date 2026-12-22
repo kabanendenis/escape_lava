@@ -25,6 +25,9 @@ jobs:
         with:
           node-version: 20
           cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            3d/package-lock.json
       - name: Install
         run: npm ci
       - name: Build
@@ -32,6 +35,13 @@ jobs:
         env:
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+      # Escape Lava 3D lives beside the old game, at /3d/. Same site, so it finds the old game's save.
+      - name: Install 3D
+        run: npm ci
+        working-directory: 3d
+      - name: Build 3D
+        run: npm run build -- --outDir ../dist/3d --emptyOutDir
+        working-directory: 3d
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:

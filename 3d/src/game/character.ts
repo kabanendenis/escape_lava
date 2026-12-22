@@ -24,7 +24,7 @@ function blobTexture(): THREE.Texture {
 }
 let blobGeo: THREE.BufferGeometry | null = null;
 
-export interface CharacterOptions { hero?: HeroId; skin?: string; decorations?: string[]; /** Show the landing shadow. Default true. */ marker?: boolean; scale?: number }
+export interface CharacterOptions { hero?: HeroId; skin?: string; decorations?: string[]; /** Armour level: plates over the skin. */ armour?: number; /** Show the landing shadow. Default true. */ marker?: boolean; scale?: number }
 
 export class Character {
   readonly root = new THREE.Group();
@@ -44,9 +44,9 @@ export class Character {
   private squash = 0; private squashV = 0; private lean = 0; private pitch = 0; private flip = 0; private tumble = 0; private lift = 0; private airborne = 0; private blink = 0;
   private lod = 0; private skipped = 0;
 
-  constructor(ctx: Pick<Ctx, 'assets' | 'physics' | 'scene'>, o: CharacterOptions = {}) {
+  constructor(ctx: Pick<Ctx, 'assets' | 'physics' | 'scene'> & Partial<Pick<Ctx, 'fx'>>, o: CharacterOptions = {}) {
     this.assets = ctx.assets; this.physics = ctx.physics; this.scene = ctx.scene;
-    this.outfit = dress(ctx.assets, { skin: o.skin, hero: o.hero, decorations: o.decorations });
+    this.outfit = dress(ctx.assets, { skin: o.skin, hero: o.hero, decorations: o.decorations, armour: o.armour, fx: ctx.fx });
     this.model = this.outfit.model;
     this.anim = new Animator(this.model, ctx.assets.clips(LARGE.has(this.outfit.hero) ? 'large' : 'medium'));
     this.body.add(this.model); this.root.add(this.body); this.root.scale.setScalar(o.scale ?? 1);

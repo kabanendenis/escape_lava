@@ -12,6 +12,7 @@ import type { Ctx, MoveIntent } from '../core/types';
 import { itemById, type WeaponClass } from '../core/catalog';
 import { G } from '../core/physics';
 import { clamp, dampAngle, wrapAngle } from '../core/math';
+import { shieldModel, weaponModel } from './armoury';
 import type { Character } from './character';
 import type { CharacterMotor } from './motor';
 
@@ -62,6 +63,9 @@ const DIAG = [0.04, 0.31, 0.35, 0.46, 0.7] as const, HORIZ = [0.02, 0.13, 0.155,
 const SLICE2 = [0.06, 0.3, 0.33, 0.45, 0.72] as const, CHOP2 = [0.08, 0.39, 0.44, 0.56, 0.74] as const, SPIN2 = [0.09, 0.26, 0.28, 0.6, 0.76] as const, STAB2 = [0.04, 0.19, 0.21, 0.32, 0.66] as const, WHIRL = [0, 0.02, 0.04, 0.98, 1] as const;
 const PUNCH = [0.18, 0.29, 0.32, 0.43, 0.62] as const, KICK = [0.06, 0.26, 0.34, 0.48, 0.78] as const, JUMPCHOP = [0.36, 0.47, 0.5, 0.62, 0.86] as const;
 
+const _box = new THREE.Box3();
+/** From the grip to the tip. Only while something is being put into the hand. */
+const reachOf = (o: THREE.Object3D): number => { const p = o.parent; o.removeFromParent(); o.position.set(0, 0, 0); _box.setFromObject(o); p?.add(o); return Math.max(0.35, _box.max.y / (o.scale.y || 1)); };
 const sw = (kind: SwingKind, clip: string, f: Swing['f'], t: [number, number, number], dmg: number, knock: number, up: number, arc: number, lunge: number, lag: number, more: Partial<Swing> = {}): Swing =>
   ({ kind, clip, f, wind: t[0], active: t[1], rest: t[2], dmg, knock, up, arc, lunge, lag, ...more });
 const A1 = 'Melee_1H_Attack_', A2 = 'Melee_2H_Attack_', A0 = 'Melee_Unarmed_Attack_';
@@ -219,15 +223,15 @@ export class Fighter implements Target {
     iceGeo ??= Object.assign(new THREE.IcosahedronGeometry(1.35, 1), { userData: { shared: true } });
     iceMat ??= Object.assign(new THREE.MeshStandardMaterial({ color: 0xa8ecff, transparent: true, opacity: 0.62, roughness: 0.08, metalness: 0.1, emissive: 0x2a8ab8, emissiveIntensity: 0.5, flatShading: true, depthWrite: false }), { userData: { shared: true } });
     this.ice = new THREE.Mesh(iceGeo, iceMat); this.ice.position.y = 1.2; this.ice.scale.set(0.95, 1.12, 0.95); this.ice.visible = false; o.character.root.add(this.ice);
-    this.equip(this.weapon); if (o.shield) o.character.hold('l', o.shield);
+    this.equip(this.weapon); if (o.shield) o.character.hold('l', shieldModel(this.combat.ctx.assets, o.shield));
   }
   equip(w: WeaponStats): void {
     this.weapon = w; const def = itemById(w.id);
     this.cls = w.cls ?? (def?.kind === 'weapon' ? def.class : w.model === null ? 'fists' : w.twoHanded ? 'hammer' : 'sword');
-    this.character.hold('r', w.model, { scale: w.scale });
+    const held = this.character.hold('r', w.model && weaponModel(this.combat.ctx.assets, w.id, w.model), { scale: w.scale });
     const two = this.cls === 'hammer' || this.cls === 'spear' || !!w.twoHanded;
     this.character.idle = two || (this.cls === 'axe' && !this.character.heldItem('l')) ? 'Melee_2H_Idle' : w.model ? 'Idle_A' : 'Melee_Unarmed_Idle';
-    this.tipY = w.model ? this.combat.ctx.assets.part(w.model).max.y * (w.scale ?? 1) : 0.35; this.combo = 0;
+    this.tipY = held ? reachOf(held) * (w.scale ?? 1) : 0.35; this.combo = 0;
   }
   center(out: THREE.Vector3): THREE.Vector3 { return out.copy(this.motor.pos).setY(this.motor.pos.y + 1.15 * Math.max(1, this.character.root.scale.y * 0.85)); }
   get busy(): boolean { return this.swing !== null; }
