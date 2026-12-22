@@ -4,6 +4,7 @@
 //   &clip=Running_A&speed=9&up=0              pose, and how it moves through the world (capes, wings)
 //   &cols=3&far=1&env=volcano&skin=cyber&hero=knight&zoom=1&beat=0.1&level=12
 //   ?rack=weapon | shield                    the things alone, large
+//   ?stage=weapon&skin=&with=&weapon=&level=  the shop's stage, `t` seconds after the thing was put on
 //   ?perf=8                                   that many fully dressed heroes, prints draw calls and triangles
 import * as THREE from 'three';
 import { Assets, rigOf, type HeroId } from '../../core/assets';
@@ -13,6 +14,7 @@ import { Fx, patchMaterial, type EnvPreset } from '../../fx/fx';
 import { Post } from '../../fx/post';
 import { SHIELDS, shieldModel, weaponModel } from '../armoury';
 import { dress, type Outfit } from '../cosmetics';
+import { Showroom, type Focus } from '../showroom';
 import { debugPaint } from './paint';
 
 const q = new URLSearchParams(location.search), win = window as unknown as Record<string, unknown>; win.__ready = false;
@@ -60,6 +62,13 @@ async function rack(kind: string): Promise<void> {
   const cy = (weapons ? 0.6 : 0) - ((rows - 1) * dy) / 2, tan = Math.tan((camera.fov * Math.PI) / 360), d = Math.max((rows * dy * 0.54) / tan, (cols * dx * 0.55) / (tan * camera.aspect)) / num('zoom', 1); camera.position.set(0, cy, d); camera.lookAt(0, cy, 0); fx.sun.position.set(-14, 24, 26); fx.sun.target.position.set(0, cy, 0);
 }
 
+let show: Showroom | null = null;
+async function stage(kind: Focus): Promise<void> {
+  await assets.load(['heroes', 'skeletons', 'weapons']); fx.environment((q.get('env') ?? 'sunset') as EnvPreset); show = new Showroom({ assets, engine: { renderer }, audio: { sfx() {} } } as unknown as ConstructorParameters<typeof Showroom>[0]);
+  views[0].camera = show.camera; show.camera.aspect = innerWidth / innerHeight; show.camera.updateProjectionMatrix(); show.focus(kind); show.show({ skin: 'hero_mage', decorations: [], weapon: 'none', armour: 0 }); for (let i = 0; i < 20; i++) show.update(1 / 60);
+  const t0 = performance.now(); show.show({ skin: q.get('skin') ?? 'hero_knight', decorations: list('with'), weapon: q.get('weapon') ?? 'none', armour: num('level', 0) }); for (let i = 0; i < num('t', 2) * 60; i++) show.update(1 / 60); win.__dress = Math.round(performance.now() - t0);
+}
+
 async function perf(n: number): Promise<void> {
   await assets.load(['heroes', 'skeletons', 'weapons']); fx.environment('volcano'); const named = SKINS.filter((s) => !s.plain), hats = ['frost_hat', 'pumpkin_hat', 'ember_beanie', 'beach_hat'], gar = ['new_year_garland', 'witch_garland', 'sun_garland'], aura = ['guardian_aura', 'winter_aura', 'phantom_aura', 'solar_aura'], t0 = performance.now();
   for (let i = 0; i < n; i++) { const o = dress(assets, { skin: named[i % 13].id, decorations: [hats[i % 4], gar[i % 3], aura[i % 4], 'ember_trail'], armour: 70, fx }); o.model.getObjectByName('handslotr')!.add(weaponModel(assets, 'sword_flame')!); stand(o, (i % 4) * 3 - 4.5, 0, -Math.floor(i / 4) * 3, 0, 'Running_A', i / n); }
@@ -79,10 +88,10 @@ async function cellsView(ids: HeroId[]): Promise<void> {
 const v = new THREE.Vector3(); let cpu = 0, frames = 0;
 function frame(): void {
   const dt = q.has('live') || q.has('perf') ? 1 / 60 : 0; const t0 = performance.now(); if (dt) for (const x of live) { x.m.update(dt); x.o.update(dt); } fx.update(1 / 60, camera); cpu += performance.now() - t0; frames++;
-  post.render(scene, views, 1 / 60); win.__info = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, programs: renderer.info.programs?.length, dress: win.__dress, outfitMs: +(cpu / frames).toFixed(3) };
+  if (show && dt) show.update(dt); post.render(show?.scene ?? scene, views, 1 / 60); win.__info = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, programs: renderer.info.programs?.length, dress: win.__dress, outfitMs: +(cpu / frames).toFixed(3) };
   for (const l of labels) { v.copy(l.at).project(camera); l.el.style.left = `${((v.x + 1) * innerWidth) / 2}px`; l.el.style.top = `${((1 - v.y) * innerHeight) / 2}px`; }
   requestAnimationFrame(frame);
 }
 size(); addEventListener('resize', size);
-const job = q.has('cells') ? cellsView(list('cells') as HeroId[]) : q.has('perf') ? perf(num('perf', 8)) : q.has('rack') ? rack(q.get('rack')!) : sheet(q.get('sheet') ?? 'skins');
+const job = q.has('stage') ? stage(q.get('stage') as Focus) : q.has('cells') ? cellsView(list('cells') as HeroId[]) : q.has('perf') ? perf(num('perf', 8)) : q.has('rack') ? rack(q.get('rack')!) : sheet(q.get('sheet') ?? 'skins');
 job.catch((e: unknown) => console.error(e)).finally(() => { frame(); let n = 0; const wait = () => { if (++n > 6) win.__ready = true; else requestAnimationFrame(wait); }; wait(); });

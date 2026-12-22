@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import type { DecorDef } from '../../core/catalog';
 import type { Emitter, Fx, Trail } from '../../fx/fx';
 import { around, band, bead, hotRock, type Kit } from './parts';
-import { circle, curve, shade, star, type Paint, type V3 } from './sculpt';
+import { circle, curve, shade, star, type Paint, type Sculpt, type V3 } from './sculpt';
 
 const wool = (c: string, d?: string): Paint => ({ c, d, rough: 0.95, crease: 48 });
 
@@ -128,6 +128,21 @@ export const AURAS: Record<string, (k: Kit, d: DecorDef) => void> = {
 function halo(k: Kit, c: string, r0: number, r1: number, beats: number): void {
   const { s } = k, n = 40, arc = (r: number, y: number): V3[] => Array.from({ length: n + 1 }, (_, i) => around((i / n) * 360, y, r)); s.on('root').at();
   s.sheet('ring', arc(r0 * 0.86, 0.07), arc(r0, 0.07), { c, d: c, power: 1.7, wide: beats * 0.91, rows: 2, edge: false }); s.sheet('ring', arc(r1 * 0.80, 0.06), arc(r1 * 0.86, 0.06), { c, d: c, power: 1.1, wide: beats * 1.82, phase: 0.5, rows: 2, edge: false }); s.sheet('ring', arc(r0 * 0.93, 0.02), arc(r0 * 0.99, 0.55), { c, d: c, power: 0.35, wide: beats * 0.91, phase: 0.2, rows: 3, edge: false });
+}
+
+/** The shop has no wind and no world to leave a trail in: this shows the same thing streaming back from a hero who runs on the spot. */
+export const TRAIL_SHOW: Record<string, (s: Sculpt) => void> = {
+  ember_trail(s) { stream(s, 'flame', '#ffb01a', '#ff2a04', 1.2, 0.72, 0.42, 2.6); specks(s, 'mote', 16, 0.40, ['#ffb03a', '#ff6a1a'], 0.035, 0.6, 0.5); },
+  snow_trail(s) { stream(s, 'mist', '#ffffff', '#5fbcff', 1.3, 0.85, 0.45, 2.6); specks(s, 'flake', 20, 0.45, ['#ffffff', '#bfe6ff'], 0.085, 0.5, -0.1); },
+  ghost_trail(s) { stream(s, 'mist', '#f2f5ff', '#8f9dff', 1.5, 1.7, 0.95, 3.0); specks(s, 'spark', 12, 0.9, ['#ffffff', '#c3ccff'], 0.13, 0.4, 0.2); },
+  solar_trail(s) { stream(s, 'flame', '#ffe27a', '#ff9a10', 1.15, 0.95, 0.62, 3.0); specks(s, 'spark', 18, 0.62, ['#ffe9a0', '#ffc23a'], 0.12, 0.5, 0.25); },
+};
+/** Crossed sheets blowing away behind the back. */
+function stream(s: Sculpt, kind: 'flame' | 'mist', c: string, d: string, power: number, w: number, y: number, len: number): void {
+  for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI + 0.35, x = Math.cos(a) * w * 0.5, h = Math.sin(a) * w * 0.5, k = 0.45; s.at().sheet(kind, [[-x, y - h, -0.22], [0, y, -0.22], [x, y + h, -0.22]], [[-x * k, y - h * k + 0.12, -len], [0, y + 0.12, -len - 0.2], [x * k, y + h * k + 0.12, -len]], { c, d, power: power * (kind === 'mist' ? 0.8 : 1), wide: kind === 'mist' ? 2 : 1.3, phase: i * 0.29, rows: 6 }); }
+}
+function specks(s: Sculpt, kind: 'mote' | 'flake' | 'spark', n: number, y: number, colours: readonly string[], size: number, speed: number, rise: number): void {
+  for (let i = 0; i < n; i++) s.mote(kind, [Math.sin(i * 2.4) * 0.28, y + Math.cos(i * 1.7) * 0.32, -0.25], [Math.sin(i * 1.3) * 0.5, rise + Math.cos(i * 2.9) * 0.3, -2.6 - (i % 3) * 0.4], size * (0.75 + (i % 4) * 0.18), colours[i % colours.length], speed + (i % 5) * 0.07, (i * 0.618) % 1);
 }
 
 // ------------------------------------------------------------------------------------------- what stays behind in the world
