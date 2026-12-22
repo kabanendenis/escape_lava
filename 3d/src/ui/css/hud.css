@@ -1,5 +1,5 @@
 /* HUD. Sits on the bright 3D picture, so every number has a dark edge and every bar a dark bed. Only transforms move. */
-.hud { position: absolute; inset: 0; transition: opacity .2s; } .hud.hide { opacity: 0; } .modal .hud { opacity: .25; } .quick { transition-duration: .13s !important; } .modal .countdown { opacity: 0; }
+.hud { position: absolute; inset: 0; transition: opacity .2s; } .hud.hide { opacity: 0; } .modal .hud { opacity: .25; } .quick { transition-duration: .13s !important; } .modal .countdown, .modal .banners { opacity: 0; }
 .hud-view { position: absolute; overflow: hidden; contain: strict; } .hud-view[hidden] { display: none; } .hud-view.shared { inset: 0; }
 .hud.split .hud-view.v1::before { content: ''; position: absolute; left: -.3rem; top: 0; bottom: 0; width: .6rem; background: #0d0909; box-shadow: 0 0 0 .1rem rgb(255 122 26 / .5); }
 .hud-free { position: absolute; inset: 0; contain: strict; }
