@@ -176,12 +176,12 @@ def hand_bones(P):
 
 
 def hand_core(q):
-    d = box(q, (0, 3.1, 0), (3.0, 3.2, 1.25), 1.0)
+    d = box(q, (0, 3.1, -0.1), (2.75, 3.1, 0.95), 0.8)
     d = smin(d, cone(q, (0, -2.5, 0), (0, 1.0, 0), 1.9, 1.9), 1.2)
     for i in range(3):
         x = FX[i]; l = x * 0.05
-        d = smin(d, cone(q, (x, FBY[i] - 0.4, 0), (x + l * (FL1[i] + FL2[i]), FBY[i] + FL1[i] + FL2[i] - 0.8, 0.15), 0.98, 0.72), 0.35)
-    d = smin(d, tube(q, TH, [1.05, 0.95, 0.7], 0.3), 0.5)
+        d = smin(d, cone(q, (x, FBY[i] - 0.4, 0), (x + l * (FL1[i] + FL2[i]), FBY[i] + FL1[i] + FL2[i] - 0.8, 0.05), 0.70, 0.45), 0.3)
+    d = smin(d, tube(q, TH, [0.85, 0.65, 0.42], 0.3), 0.4)
     return d
 
 
@@ -202,12 +202,15 @@ def hand_rocks(R, place, rot_, bid, P, scale, heat):
     rock(TH[1] + d1 * 1.45, (1.05, 1.42, 1.02), along_(d1), 'tb', out=(-1, 0, 0), chip=0.30, tris=130, taper=(1, 0.10))
     rock((-1.75, 3.1, -1.25), (1.75, 1.95, 0.85), rot(2, -6, 4), out=(0, 0, -1), tris=130)       # back of the hand
     rock((1.75, 3.0, -1.3), (1.70, 2.05, 0.85), rot(-2, 7, -3), out=(0, 0, -1), tris=130)
-    rock((1.9, 1.7, 1.15), (1.35, 1.6, 0.65), rot(0, 5, 0), out=(0, 0, 1), tris=90)               # palm pads
-    rock((-1.7, 1.5, 1.1), (1.45, 1.4, 0.65), rot(0, -5, 8), out=(0, 0, 1), tris=90)
-    rock((0.2, 4.7, 1.1), (2.6, 0.85, 0.6), rot(0, 0, 3), out=(0, 0, 1), tris=90)
+    rock((1.72, 1.75, 0.95), (1.62, 1.95, 0.75), rot(0, 6, 2), out=(0, 0, 1), tris=120)               # palm pads
+    rock((-1.75, 1.75, 0.95), (1.62, 1.9, 0.8), rot(0, -6, -4), out=(0, 0, 1), tris=120)
+    rock((-1.62, 4.75, 0.9), (1.55, 0.98, 0.7), rot(4, -3, 4), out=(0, 0, 1), tris=100)
+    rock((1.55, 4.7, 0.9), (1.60, 0.98, 0.7), rot(4, 3, -3), out=(0, 0, 1), tris=100)
+    for s_ in (-1, 1):                                                                           # sides of the palm
+        rock((3.05 * s_, 3.9 if s_ > 0 else 4.6, -0.1), (0.55, 1.6 if s_ > 0 else 0.9, 0.95), rot(0, 0, -3 * s_), out=(s_, 0, 0), tris=80)
     for i in range(6):                                                                         # cuff
         a = i * np.pi / 3 + 0.4
-        rock((np.sin(a) * 2.25, -1.15 + 0.25 * (i % 2), np.cos(a) * 2.0), (1.15, 1.15, 0.85), rot(0, np.degrees(a), 8 * (-1) ** i), out=(np.sin(a), 0, np.cos(a)), tris=100, chip=0.3)
+        rock((np.sin(a) * 2.2, -0.95 + 0.35 * (i % 2), np.cos(a) * 1.95), (1.25, 1.35, 0.95), rot(0, np.degrees(a), 8 * (-1) ** i), out=(np.sin(a), 0, np.cos(a)), tris=100, chip=0.3)
 
 
 # ================================================================ the giant

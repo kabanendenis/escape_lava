@@ -140,7 +140,7 @@ function size(w: number, h: number): void { if (w === W && h === H) return; W = 
 let cpu = 0, calls = 0, tris = 0, frames = 0;
 function draw(dt: number): void { renderer.info.reset(); composer.render(dt); calls = renderer.info.render.calls; tris = renderer.info.render.triangles; }
 
-interface ShotOpts { who?: string; state?: string; look?: number; mood?: string; view?: string; times?: number[]; cols?: number; hero?: boolean; ride?: boolean; angle?: number; w?: number; h?: number; rows?: ShotOpts[]; cam?: number[] }
+interface ShotOpts { who?: string; state?: string; look?: number; mood?: string; view?: string; times?: number[]; cols?: number; hero?: boolean; ride?: boolean; angle?: number; w?: number; h?: number; rows?: ShotOpts[]; cam?: number[]; cells?: string; at?: number }
 async function pick(w: string): Promise<void> { if (subject) scene.remove(subject.root); who = w; await makers[w].load(); subject = makers[w].make(); scene.add(subject.root); subject.look(look); subject.reset(); hero.position.set(subject.size * 0.42, 0, subject.size * 0.42); }
 let look = parseLook(q.get('look')), paused = false;
 
@@ -148,6 +148,10 @@ function sheet(o: ShotOpts): void {
   paused = true; sheetEl.style.display = 'block'; document.body.classList.add('bare');
   const times = o.times ?? [0, 0.2, 0.4, 0.6, 0.8, 1, 1.3, 1.6], cols = o.cols ?? 4, rows = Math.ceil(times.length / cols);
   sheetEl.width = innerWidth; sheetEl.height = innerHeight; const h = o.h ?? Math.floor(innerHeight / rows);
+  if (o.cells) {                                                   // 'roar:1.4 slam:0.95 …', one moment per cell
+    const c = o.cells.split(' '), n = o.cols ?? 3, ch = Math.floor(innerHeight / Math.ceil(c.length / n));
+    c.forEach((s, i) => { const [st, t] = s.split(':'); strip({ ...o, state: st, times: [Number(t)], at: i % n }, Math.floor(i / n), n, ch); }); return;
+  }
   if (o.rows) { sheetEl.width = innerWidth; o.rows.forEach((r, i) => strip({ ...o, ...r }, i, r.times!.length, w0(o))); return; }
   strip(o, 0, cols, h);
 }
@@ -160,7 +164,7 @@ function strip(o: ShotOpts, row: number, cols: number, h: number): void {
   times.forEach((to, i) => {
     while (t < to - 1e-4) { subject.update(1 / 60); t += 1 / 60; }
     const v = (o.view ?? view).split(','); frame(v[i % v.length], w / h); if (o.cam) { const k = o.cam; camera.up.set(0, 1, 0); camera.position.set(k[0], k[1], k[2]); camera.lookAt(k[3], k[4], k[5]); } draw(1 / 60);
-    const x = (i % cols) * w, y = (row + Math.floor(i / cols)) * h; g.drawImage(canvas, x, y, w, h); g.fillStyle = '#fff'; g.fillText(`${state} ${to.toFixed(2)}s`, x + 6, y + 16);
+    const x = ((o.at ?? 0) + (i % cols)) * w, y = (row + Math.floor(i / cols)) * h; g.drawImage(canvas, x, y, w, h); g.fillStyle = '#fff'; g.fillText(`${state} ${to.toFixed(2)}s`, x + 6, y + 16);
   });
 }
 

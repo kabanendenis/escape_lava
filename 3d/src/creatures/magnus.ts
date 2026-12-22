@@ -124,10 +124,7 @@ export class Magnus {
     mr.castShadow = mr.receiveShadow = o.shadows !== false;
     const dripMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 0.95, 0.12) });
     this.drips = new Drips(14, 0.62, dripMat); this.root.add(this.drips.mesh);
-    const bg = new THREE.IcosahedronGeometry(4.2, 2), bp = bg.attributes.position;
-    for (let i = 0; i < bp.count; i++) { const k = 0.86 + 0.16 * Math.sin(bp.getX(i) * 1.1 + bp.getY(i) * 0.7) + 0.08 * Math.sin(bp.getZ(i) * 2.1); bp.setXYZ(i, bp.getX(i) * k, bp.getY(i) * k, bp.getZ(i) * k); }
-    bg.computeVertexNormals();
-    this.boulder = new THREE.Mesh(bg, new THREE.MeshStandardMaterial({ color: 0x2c2628, roughness: 0.8, flatShading: true, emissive: new THREE.Color(1, 0.16, 0.02), emissiveIntensity: 0.35 }));
+    this.boulder = new THREE.Mesh(boulderGeometry(5.2), rock);
     this.boulder.visible = false; this.boulder.castShadow = true;
     this.bubble = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14).translate(0, 0, 0.9), new THREE.MeshStandardMaterial({ color: 0xff8a2a, emissive: 0xff5a10, emissiveIntensity: 0.9, roughness: 0.08, transparent: true, opacity: 0.55, depthWrite: false }));
     this.bubble.visible = false;
@@ -250,7 +247,7 @@ export class Magnus {
         const w = hump(t, 0, k * 0.75, k * 0.86, k + 0.05), out = snapIn(t, k - 0.08, k + 0.25) * (1 - ramp(t, 2.6, 3.3)), sh = out * Math.sin(T * 38) * 0.02;
         p[P.waistPitch] += 0.10 * w - 0.16 * out; p[P.chestPitch] += -0.12 * w + 0.22 * out + sh * 0.4; p[P.headPitch] += -0.30 * w + 0.16 * out + sh; p[P.headRoll] += 0.05 * out * Math.sin(T * 7); p[P.headYaw] += 0.10 * out * Math.sin(T * 3.1); p[P.y] += -3 * w + 2.5 * out;
         p[P.jaw] = lerp(p[P.jaw], 0.02 * w + out * (1 + 0.05 * Math.sin(T * 30)), Math.max(w, out)); p[P.browTilt] += 0.5 * (w + out); p[P.browL] -= 0.5 * (w + out); p[P.browR] -= 0.4 * (w + out); p[P.lidTL] += 0.45 * w; p[P.lidTR] += 0.45 * w; p[P.lidBL] += 0.35 * w; p[P.lidBR] += 0.35 * w; p[P.lidTilt] += 0.3 * out; p[P.pupil] -= 0.35 * out;
-        p[P.puff] += -0.25 * w + 1.15 * out + 8 * Math.abs(sh); p[P.furnace] += 1.2 * out; p[P.heat] += 0.8 * out; p[P.look] *= 1 - 0.4 * out;
+        p[P.puff] += -0.25 * w + 1.15 * out + 8 * Math.abs(sh); p[P.furnace] += 1.2 * out; p[P.heat] += 0.35 * out; p[P.look] *= 1 - 0.4 * out;
         for (let i = 0; i < 2; i++) { const h = HANDS[i], q = i ? -1 : 1; p[h] += q * (-4 * w + 6 * out); p[h + 1] += -1 * w + 17 * out + 30 * sh; p[h + 2] += -2 * w - 2 * out; p[h + 3] += 0.8 * out; p[h + 5] += q * 0.35 * out; p[h + 6] = lerp(p[h + 6], 0.55, w) * (1 - out) + 0.45 * out; p[h + 7] += out; }
         if (t > 0.05) this.once(1, 'inhaleStart', this.mouth); if (t > k) this.once(2, 'roar', this.mouth);
         break;
@@ -290,7 +287,7 @@ export class Magnus {
         p[P.lidTR] += (s < 0 ? 0.45 : 0) * w; p[P.lidTL] += (s > 0 ? 0.45 : 0) * w; p[P.browTilt] += 0.25 * w; p[P.jaw] += 0.10 * w + 0.35 * st; p[P.jawSide] = s * 0.05 * w; p[P.furnace] += 0.3 * st; p[P.drum] = 0; p[P.look] *= 1 - 0.4 * dip;
         // the other hand points at the target
         p[o] += -s * -6 * w; p[o + 1] += 14 * w; p[o + 2] += 10 * w; p[o + 3] += 0.15 * w; p[o + 6] = lerp(p[o + 6], 0.1, w);
-        if (t > 0.45) { this.once(1, 'scoop', this.palms[s > 0 ? 0 : 1]); if (!(this.fired & 2)) { this.boulder.visible = true; const q = this.palms[s > 0 ? 0 : 1]; if (this.boulder.parent !== q) q.add(this.boulder); this.boulder.position.set(0, -3.4, 0.5); } }
+        if (t > 0.45) { this.once(1, 'scoop', this.palms[s > 0 ? 0 : 1]); if (!(this.fired & 2)) { this.boulder.visible = true; const q = this.palms[s > 0 ? 0 : 1]; if (this.boulder.parent !== q) q.add(this.boulder); this.boulder.position.set(0, -4.6, 0.5); } }
         if (t > k) { this.boulder.visible = false; this.once(2, 'throw', this.boulder); }
         break;
       }
@@ -362,7 +359,7 @@ export class Magnus {
     }
     const k = clamp(p[P.look]); const ly = this.lookY.step(wy * k * 0.8, dt), lp = this.lookP.step(wp * k * 0.75, dt);
     turn(B.head, p[P.headPitch] + lp, p[P.headYaw] + ly + clamp(lag, -0.3, 0.3) * 0.6, p[P.headRoll] - ly * 0.12); B.head.position.copy(this.headRest); B.head.position.z += p[P.headZ];
-    turn(B.jaw, -clamp(p[P.jaw], -0.05, 1.15) * 0.50, p[P.jawSide], 0);
+    turn(B.jaw, -clamp(p[P.jaw], -0.05, 1.2) * 0.72, p[P.jawSide], 0);
     this.dartIn -= dt; if (this.dartIn < 0) { this.dartIn = 0.8 + this.rnd() * 2.6; this.dart = (this.rnd() - 0.5) * 0.22; }
     this.gazeX = damp(this.gazeX, clamp((wy * k - ly) * 1.0 + this.dart * k, -0.42, 0.42), 14, dt); this.gazeY = damp(this.gazeY, clamp((wp * k - lp) * 1.1, -0.32, 0.32), 14, dt);
     // pupils sit slightly inward: a touch cross-eyed is what makes him endearing
@@ -418,6 +415,22 @@ export class Magnus {
 
 const X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1);
 const tA = new THREE.Vector3(), tB = new THREE.Vector3(), tE = new THREE.Vector3(), tQ = new THREE.Quaternion(), tQ2 = new THREE.Quaternion(), tM = new THREE.Matrix4(), tO = new THREE.Object3D();
+
+/** A chunk of the same basalt, for the thrown boulder. Works with his rock material and with any plain one. */
+export function boulderGeometry(r: number): THREE.BufferGeometry {
+  const g = new THREE.IcosahedronGeometry(r, 2), p = g.attributes.position, n = p.count, uv = new Float32Array(n * 2), tone = new Uint8Array(n * 4), v = new THREE.Vector3();
+  // cut flat by a few planes: chiselled, like the rest of him
+  const cuts = [[1, 0.3, 0.2], [-0.8, 0.5, 0.4], [0.1, 1, -0.3], [0.2, -0.9, 0.5], [-0.4, -0.5, -1], [0.5, 0.4, -0.9], [0.1, 0.2, 1], [-1, -0.4, 0.1], [0.8, -0.7, -0.2], [-0.4, 0.9, 0.7]].map((c) => new THREE.Vector3(c[0], c[1], c[2]).normalize());
+  for (let i = 0; i < n; i++) { v.fromBufferAttribute(p, i); cuts.forEach((c, k) => { const over = v.dot(c) - r * (0.72 + (k % 3) * 0.07); if (over > 0) v.addScaledVector(c, -over); }); p.setXYZ(i, v.x, v.y, v.z); }
+  g.computeVertexNormals(); const nr = g.attributes.normal;
+  for (let i = 0; i < n; i++) {
+    const x = Math.abs(nr.getX(i)), y = Math.abs(nr.getY(i)), z = Math.abs(nr.getZ(i)), ax = x > y && x > z ? 0 : y > z ? 1 : 2;
+    uv[i * 2] = (ax === 0 ? p.getZ(i) : p.getX(i)) / 9; uv[i * 2 + 1] = (ax === 1 ? p.getZ(i) : p.getY(i)) / 9;
+    tone[i * 4] = 255; tone[i * 4 + 1] = 225; tone[i * 4 + 2] = 70;
+  }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('rockTone', new THREE.BufferAttribute(tone, 4, true)); g.setAttribute('drift', new THREE.BufferAttribute(new Float32Array(n * 4), 4));
+  return g;
+}
 
 export function createMagnus(o: MagnusOptions = {}): Magnus {
   if (!file || !tex) throw new Error('call loadMagnus() first');
@@ -506,7 +519,7 @@ export class MagnusHand {
       }
       case 'sweep': {
         const k = HAND_TIMING.sweep.hit, w0 = ramp(t, 0, k * 0.75), sw = ramp(t, k * 0.88, k + 0.45), back = ramp(t, k + 0.6, HAND_TIMING.sweep.total), wd = w0 * (1 - sw), st = sw * (1 - back);
-        p[H.y] = -1.5 * wd + 1.0 * st + h * 0.4 * (wd + st); p[H.roll] = 0.55 * wd - 0.85 * st; p[H.yaw] = -0.5 * wd + 0.6 * st; p[H.pitch] = 0.15 * (wd + st); p[H.handRoll] = 0.35 * wd - 0.45 * st; p[H.curlA] = 0.08 + 0.25 * st; p[H.curlB] = 0.12 + 0.2 * st; p[H.spread] = 0.7; p[H.puff] += 0.2 * st;
+        p[H.y] = -1.5 * wd + 1.0 * st + h * 0.4 * (wd + st); p[H.roll] = 0.42 * wd - 0.62 * st; p[H.yaw] = -0.5 * wd + 0.6 * st; p[H.pitch] = 0.15 * (wd + st); p[H.handRoll] = 0.35 * wd - 0.45 * st; p[H.curlA] = 0.08 + 0.25 * st; p[H.curlB] = 0.12 + 0.2 * st; p[H.spread] = 0.7; p[H.puff] += 0.2 * st;
         if (t > 0.1) this.once(1, 'windup'); if (t > k) this.once(2, 'sweep'); if (t > HAND_TIMING.sweep.total) { this.play('idle', { blend: 0.4 }); this.emit('end', this.palm); }
         break;
       }
@@ -535,7 +548,7 @@ export class MagnusHand {
   }
   private get fing(): THREE.Bone[] { return this.fingers ??= [0, 1, 2].flatMap((i) => [this.B[`f${i}a`], this.B[`f${i}b`]]); }
   private fingers?: THREE.Bone[];
-  private readonly dripFrom = (i: number, out: THREE.Vector3): void => { const f = this.fing[(i % 3) * 2 + 1]; out.set(0, i < 3 ? 2.2 : 0.2, 0.9).applyMatrix4(f.matrixWorld).applyMatrix4(tM); };
+  private readonly dripFrom = (i: number, out: THREE.Vector3): void => { const f = this.fing[(i % 3) * 2 + 1]; out.set(0, i < 3 ? 2.2 : 0.2, 0.3).applyMatrix4(f.matrixWorld).applyMatrix4(tM); };
 }
 
 export function createMagnusHand(side: 1 | -1 = 1, o: HandOptions = {}): MagnusHand {
