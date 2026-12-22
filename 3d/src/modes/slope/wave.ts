@@ -46,4 +46,4 @@ export class Wave {
   }
   dispose(): void { this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); this.rocks.mesh.dispose(); }
 }
-export const nearness = (gap: number): number => clamp(1 - (gap - 4) / 46);
+export const nearness = (gap: number): number => clamp(1 - (gap - 4) / 62);

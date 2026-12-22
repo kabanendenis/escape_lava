@@ -449,8 +449,8 @@ export class Sim {
     for (const r of this.riders) { if (r.done || r.mode === 'out') continue; if (r.human) near = Math.min(near, r.prog); if (r.mode === 'ride' && r.inv <= 0) last = Math.min(last, r.prog); first = Math.max(first, r.prog); }
     if (near === Infinity) near = first; if (near === -Infinity) near = last = this.track.finish;
     let want: number; const gap = near - this.ava;
-    if (this.endless) { want = 23.5 + Math.min(26, this.t * 0.085); if (gap > 95) want = Math.max(want, 26 + (gap - 95) * 0.4); if (gap < 30) want = Math.min(want, 23 + this.t * 0.06); }
-    else want = clamp(27 + (Math.max(near - 135, Math.min(near - 58, last - 26)) - this.ava) * 0.4, 18, 48);
+    if (this.endless) { want = 23.5 + Math.min(26, this.t * 0.085); if (gap > 62) want = Math.max(want, 27 + (gap - 62) * 0.6); if (gap < 30) want = Math.min(want, 23 + this.t * 0.06); }
+    else want = clamp(27 + (Math.max(near - 88, Math.min(near - 48, last - 22)) - this.ava) * 0.4, 18, 48);
     this.avaV = approach(this.avaV, this.t < 1.2 ? 12 : want, 14 * dt); this.ava = Math.min(this.ava + this.avaV * dt, this.endless ? 1e9 : this.track.finish - 24);
     for (const r of this.riders) {
       if (r.prog > this.ava + 1.5 || r.done || r.mode === 'lava' || r.mode === 'spat' || r.mode === 'out' || r.mode === 'ball') continue;

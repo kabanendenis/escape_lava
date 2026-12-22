@@ -18,11 +18,12 @@ function cell(color: string | number, glow: boolean): number {
   }
   return (i + 0.5) / CELLS;
 }
-let mat: THREE.MeshStandardMaterial | null = null;
+const mats: (THREE.MeshStandardMaterial | undefined)[] = [];
 /** The material of everything made with Paint. */
-export function paintMaterial(): THREE.MeshStandardMaterial {
-  if (!mat) { mat = patchMaterial(new THREE.MeshStandardMaterial({ map: albedoMap, emissiveMap: lightMap, emissive: 0xffffff, emissiveIntensity: 2.6, roughness: 0.52, metalness: 0.08 })) as THREE.MeshStandardMaterial; mat.name = 'paint'; mat.userData.shared = true; }
-  return mat;
+/** `snowy`: gets a cap of snow in a snowy world. For things that stand about, not for things in use. */
+export function paintMaterial(snowy = false): THREE.MeshStandardMaterial {
+  const i = snowy ? 1 : 0; if (!mats[i]) { const m = (mats[i] = patchMaterial(new THREE.MeshStandardMaterial({ map: albedoMap, emissiveMap: lightMap, emissive: 0xffffff, emissiveIntensity: 2.6, roughness: 0.52, metalness: 0.08 }), { snow: snowy })); m.name = snowy ? 'paint-snowy' : 'paint'; m.userData.shared = true; }
+  return mats[i]!;
 }
 
 export interface Put { x?: number; y?: number; z?: number; rx?: number; ry?: number; rz?: number; sx?: number; sy?: number; sz?: number; glow?: boolean; flat?: boolean }

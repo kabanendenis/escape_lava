@@ -35,8 +35,8 @@ export class Figure {
   private lean = 0; private sink = 0.3; private sinkV = 0; private pitch = 0; private up = 0; private tuck = 0; private size = 1; private t = Math.random() * 9; private flail = 0; private look = 0; private cheer = 0; private grab = 0; private wasAir = false; private boardYaw = 0; private flat = 1;
   /** Tail of the board, both corners, for ribbons and spray. */
   readonly tailL = V(); readonly tailR = V(); readonly top = V(); readonly at = V(); readonly fwd = V(0, 0, 1);
-  constructor(ctx: Ctx, readonly r: Rider, decorations: string[]) {
-    this.char = new Character(ctx, { skin: r.init.skin, decorations, marker: false }); this.char.pose = 'Idle_A'; this.board = makeBoard(r.init.board);
+  constructor(ctx: Ctx, readonly r: Rider, decorations: string[], armour = 0) {
+    this.char = new Character(ctx, { skin: r.init.skin, decorations, armour, marker: false }); this.char.pose = 'Idle_A'; this.board = makeBoard(r.init.board);
     this.inner.add(this.char.root, this.board); this.pivot.add(this.inner); this.rig.add(this.pivot); this.pivot.position.y = HIGH; this.inner.position.y = -HIGH; ctx.scene.add(this.rig);
     const g = (n: string): THREE.Object3D => this.char.model.getObjectByName(n) ?? this.char.model;
     this.hips = g('hips'); this.spine = g('spine'); this.chest = g('chest'); this.head = g('head'); this.hipY = this.hips.position.y;

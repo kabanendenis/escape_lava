@@ -53,7 +53,7 @@ export class Stage {
       p.at(s, q); if (o2.level) { VY.set(0, 1, 0); VX.set(-q.rx, 0, -q.rz).normalize(); VZ.crossVectors(VX, VY); } else { frame(q, 0, 0, ax); VX.copy(ax.x as THREE.Vector3); VY.copy(ax.y as THREE.Vector3); VZ.copy(ax.z as THREE.Vector3); }
       plane(q, x, 0, v); m4.makeBasis(VX, VY, VZ).setPosition(v.x, v.y + y, v.z); o.applyMatrix4(m4); o.rotateY(o2.yaw ?? 0); o.scale.setScalar(k); o.traverse((n) => { n.castShadow = n.receiveShadow = true; }); o.visible = false; this.group.add(o); this.pieces.push({ o, path: sh.path, s, far: o2.far ?? 420, turn: o2.turn }); return o;
     };
-    const mesh = (n: PropName): THREE.Mesh => new THREE.Mesh(prop(n), paintMaterial()), hill = (s: number, sd: number, dist: number): number => (groundAt(p, s, sd, dist, w) ? w.y : NaN);
+    const mesh = (n: PropName): THREE.Mesh => new THREE.Mesh(prop(n), paintMaterial(n !== 'checker')), hill = (s: number, sd: number, dist: number): number => (groundAt(p, s, sd, dist, w) ? w.y : NaN);
     const beside = (n: PropName, s: number, sd: number, dist: number, k: number, yaw = 0, far = 480): void => { if (!groundAt(p, s, sd, dist, w)) return; const at = { ...w }, o = mesh(n); p.at(s, q); o.position.set(at.x, at.y - 0.4 * k, at.z); o.rotation.y = Math.atan2(q.tx, q.tz) + yaw; o.scale.setScalar(k); o.castShadow = o.receiveShadow = true; o.visible = false; this.group.add(o); this.pieces.push({ o, path: sh.path, s, far }); };
     switch (sh.name) {
       case 'gate': { add(mesh('gate'), sh.s, 0, -0.2, 1, { level: true }); const t = plate(words.start, '#ffe9b8', 12); this.keep(t); add(t, sh.s, 0, 10.05, 1, { level: true }).translateZ(-0.62); break; }

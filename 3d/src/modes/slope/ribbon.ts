@@ -17,8 +17,8 @@ export const ZONES: { road: number; edge: number; rock: number; top: number; lam
   { road: 0xa9764c, edge: 0x6c7a34, rock: 0x6d5f50, top: 0x6f9a34, lamp: 0xffb648 },
   { road: 0xf0cd94, edge: 0xe0b878, rock: 0xa98c6c, top: 0xe6c68e, lamp: 0xffd27a },
   { road: 0xf1f6fd, edge: 0xcfe0f2, rock: 0x74808f, top: 0xf6faff, lamp: 0x58d8ff },
-  { road: 0xb4e2f5, edge: 0x7cc3e6, rock: 0x74b4d8, top: 0xdff4ff, lamp: 0x7af0ff },
-  { road: 0x8d7053, edge: 0x5f4a38, rock: 0x6a5646, top: 0x7a6350, lamp: 0xffc054 },
+  { road: 0x8cc4e6, edge: 0x4f97cc, rock: 0x4a86b8, top: 0xcfeaff, lamp: 0x7af0ff },
+  { road: 0xc08a52, edge: 0x8a5a34, rock: 0xa0633c, top: 0xc9924e, lamp: 0xffc054 },
   { road: 0xdba561, edge: 0xb9783e, rock: 0xc27a47, top: 0xdfa865, lamp: 0xffd05a },
 ];
 const COL = ZONES.map((z) => ({ road: new THREE.Color(z.road), edge: new THREE.Color(z.edge), rock: new THREE.Color(z.rock), top: new THREE.Color(z.top) }));
@@ -105,7 +105,8 @@ export class Ribbon {
       for (let k = 0; k < KC; k++) {
         const i = ((r + 1) * KC + k) * 3, first = k === 0 || k === SC || k === SC * 2, last = k === SC - 1 || k === SC * 2 - 1 || k === KC - 1, a = first ? i : i - 3, b = last ? i : i + 3, d = i - KC * 3, e = i + KC * 3;
         const ax = W[b] - W[a], ay = W[b + 1] - W[a + 1], az = W[b + 2] - W[a + 2], bx = W[e] - W[d], by = W[e + 1] - W[d + 1], bz = W[e + 2] - W[d + 2];
-        let nx = by * az - bz * ay, ny = bz * ax - bx * az, nz = bx * ay - by * ax; const l = Math.hypot(nx, ny, nz) || 1, sg = k < SC ? 1 / l : -1 / l; nx *= sg; ny *= sg; nz *= sg;
+        let nx = by * az - bz * ay, ny = bz * ax - bx * az, nz = bx * ay - by * ax; const l = Math.hypot(nx, ny, nz), sg = k < SC ? 1 / l : -1 / l;
+        if (l > 1e-4) { nx *= sg; ny *= sg; nz *= sg; } else if (k > 0 && !first) { nx = N2[o - 3]; ny = N2[o - 2]; nz = N2[o - 1]; } else { p.at(Math.min(p.len, from + r * STEP), q); nx = -q.tx * 0.8; ny = 0.6; nz = -q.tz * 0.8; } // folded away: the face over a cave mouth looks at whoever comes
         P2[o] = W[i]; P2[o + 1] = W[i + 1]; P2[o + 2] = W[i + 2]; N2[o] = nx; N2[o + 1] = ny; N2[o + 2] = nz;
         const n = noise3(W[i] * 0.11, W[i + 1] * 0.11, W[i + 2] * 0.11), t = smooth((ny - 0.62 + (n - 0.5) * 0.3) / 0.2), m = 0.72 + n * 0.45;
         C2[o] = lerp(col.r, col2.r, t) * m; C2[o + 1] = lerp(col.g, col2.g, t) * m; C2[o + 2] = lerp(col.b, col2.b, t) * m; o += 3;
@@ -116,7 +117,7 @@ export class Ribbon {
 
   /** One cross-section of the rock: left side from the lip outwards, right side likewise, then the hill over a cave. */
   private profile(p: Path, s: number, W: Float32Array, w: number): void {
-    p.at(s, q); const i = q.i, l = Math.hypot(q.rx, q.rz) || 1, hx = q.rx / l, hz = q.rz / l, sink = q.flag & (HOLE | BRIDGE) ? -30 : 0;
+    p.at(s, q); const i = q.i, l = Math.hypot(q.rx, q.rz) || 1, hx = q.rx / l, hz = q.rz / l, sink = q.flag & (HOLE | BRIDGE) ? -30 : 0, mouth = p.around[Math.max(0, i - STEP)] === AROUND.cave || p.around[Math.min(p.n - 1, i + STEP)] === AROUND.cave;
     const put = (): void => { W[w++] = v.x; W[w++] = v.y; W[w++] = v.z; };
     for (const side of [-1, 1]) {
       const near = side > 0 ? p.nearR[i] : p.nearL[i], far = side > 0 ? p.farR[i] : p.farL[i], ext = side > 0 ? p.extR[i] : p.extL[i], lip = side > 0 ? lipR(q) : -lipL(q);
@@ -130,13 +131,13 @@ export class Ribbon {
           const D = DECK[k]; plane(q, side * (X * D[0] + D[1]), (k < 4 ? Y : Math.min(Y, 1.4)) + D[2], v); put(); continue;
         }
         const last = k === SC - 1, d0 = OUT[Math.min(k, SC - 2)], d = ext < 62 ? Math.min(d0, ext * Math.pow(d0 / 62, 0.6)) : d0;
-        plane(q, side * X, Y, v); v.x += hx * side * d; v.z += hz * side * d; v.y += sink + (k === 0 ? -0.05 : sink ? rise(sink ? 24 : near, 27, d, v.x, v.z) : rise(near, far, d, v.x, v.z)); if (last) { v.x += hx * side * 3; v.z += hz * side * 3; v.y -= 95; } put();
+        plane(q, side * X, Y, v); v.x += hx * side * d; v.z += hz * side * d; v.y += sink + (k === 0 ? -0.05 : sink ? rise(sink ? 24 : near, 27, d, v.x, v.z) : rise(near, far, d, v.x, v.z)); if (last && !mouth) { v.x += hx * side * 3; v.z += hz * side * 3; v.y -= 95; } put();
       }
     }
-    const cave = q.around === AROUND.cave;
+    const cave = q.around === AROUND.cave, brink = p.around[Math.max(0, i - STEP)] !== AROUND.cave || p.around[Math.min(p.n - 1, i + STEP)] !== AROUND.cave;
     for (let k = 0; k < SHELL; k++) {
-      if (!cave) { plane(q, 0, q.around === AROUND.land ? 12 : 0, v); put(); continue; }
-      const t = (k / (SHELL - 1)) * 2 - 1, ext = t > 0 ? p.extR[i] : p.extL[i], d = Math.min(ext + 10, Math.abs(t) * 62); plane(q, 0, 0, v); v.x += hx * Math.sign(t) * d; v.z += hz * Math.sign(t) * d; v.y += 15 + 11 * (1 - t * t) + crag(v.x * 0.05, 3, v.z * 0.05) * 5 - (Math.abs(t) > 0.99 ? 70 : 0); put();
+      if (!cave) { plane(q, 0, q.around === AROUND.land ? 10.2 : 0, v); put(); continue; }
+      const t = (k / (SHELL - 1)) * 2 - 1, ext = t > 0 ? p.extR[i] : p.extL[i], d = Math.min(ext + 10, Math.abs(t) * 62); plane(q, 0, 0, v); v.x += hx * Math.sign(t) * d; v.z += hz * Math.sign(t) * d; v.y += 15 + 11 * (1 - t * t) + crag(v.x * 0.05, 3, v.z * 0.05) * 5 - (Math.abs(t) > 0.99 && !brink ? 70 : 0); put();
     }
   }
   dispose(): void { for (const p of this.pieces) { p.road.geometry.dispose(); p.rock.geometry.dispose(); } }

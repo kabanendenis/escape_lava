@@ -30,10 +30,16 @@ export function moltenMaterial(kind: 'flow' | 'river' | 'jet' | 'water'): THREE.
       void main(){
         float t=elTime; vec3 c; float al=1.;
       #ifdef K_FLOW
-        vec2 p=vec2(vU.x*.34, vU.y*.34); p+=vec2(mn(p*.7+t*.5),mn(p*.7+9.-t*.4))*1.5;
-        float a=mn(p+vec2(0.,-t*1.6)), b=mn(p*2.7+vec2(3.,-t*2.4)), e=mn(p*7.+vec2(0.,-t*3.));
-        float crust=smoothstep(.46,.72,a*.62+b*.3+e*.12); float seam=1.-abs(a*2.-1.);
-        float h=mix(.52+seam*.3+e*.1, .12+e*.12, crust*(1.-vH*.85)); h+=vH*.32*(.6+.5*b); c=elHeat(clamp(h,.05,.98)); c+=vec3(.05,.035,.03)*crust*(1.-vH);
+        // plates of crust carried by the flow, torn apart where it rolls over: dark lumps, bright cracks, a hot foot
+        vec2 q=vec2(vU.x*.3, vU.y*.3); q+=(vec2(mn(q*.8+t*.45),mn(q*.8+9.-t*.35))-.5)*1.5; q.y-=t*1.1;
+        vec2 cell=floor(q), f=fract(q); float d1=9., d2=9.; vec2 id=vec2(0.);
+        for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 g=vec2(x,y); float r=mh(cell+g); vec2 o=g+vec2(r,mh(cell+g+7.3))*.82+.09-f; float d=dot(o,o); if(d<d1){ d2=d1; d1=d; id=cell+g; } else if(d<d2) d2=d; }
+        float gap=sqrt(d2)-sqrt(d1), e=mn(q*5.), k=mh(id), wide=mix(.13,.42,vH)+(e-.5)*.14;
+        float crust=smoothstep(wide*.45,wide+.14,gap)*(1.-smoothstep(.62,.95,vH+k*.25));
+        vec3 n=normalize(cross(dFdx(vW),dFdy(vW))); if(dot(n,cameraPosition-vW)<0.) n=-n; float lit=.45+.55*clamp(n.y*.8+.35,0.,1.);
+        vec3 hot=elHeat(clamp(.46+vH*.2+(1.-smoothstep(0.,wide,gap))*.2+(e-.5)*.22,.1,.86));
+        vec3 plate=mix(vec3(.05,.03,.032),vec3(.17,.085,.065),k*.6+e*.4)*lit*1.5+elHeat(.2+.12*e)*(.35+vH*.8)*(1.-smoothstep(.1,.55,gap));
+        c=mix(hot*(.62+.38*lit),plate,crust);
       #endif
       #ifdef K_RIVER
         vec2 p=vW.xz*.16; p+=vec2(mn(p*.8+t*.12),mn(p*.8+7.-t*.1))*1.4; float a=mn(p+vec2(t*.22,0.)), b=mn(p*3.+vec2(t*.4,3.)), e=mn(p*8.);

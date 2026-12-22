@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import type { Ctx, GameMode, ModeResult, ModeSetup, SkillLevel } from '../../core/types';
 import { clamp, damp, Rng, smooth } from '../../core/math';
 import { clock, getLang, num } from '../../core/i18n';
-import { BOARDS, boardById } from '../../core/catalog';
+import { BOARDS, DECORATIONS, boardById } from '../../core/catalog';
 import { botCast, rankName } from '../../game/bots';
 import type { Emitter, Lava, Trail } from '../../fx/fx';
 import type { LoopHandle } from '../../core/audio';
@@ -51,9 +51,10 @@ class Slope implements GameMode {
     const row = [...crew.filter((c) => !c.human).slice(0, 3), ...crew.filter((c) => c.human), ...crew.filter((c) => !c.human).slice(3)];
     this.sim = new Sim({ track, riders: row, seed, endless: this.endless }); const e = save.equipped, worn = [e.hat, e.garland, e.trail, e.aura].filter((x): x is string => !!x);
     for (const r of this.sim.riders) {
-      this.figures.push(new Figure(ctx, r, r.init.view === 0 ? worn : [])); const glow = boardById(r.init.board).glow;
+      this.figures.push(r.human ? new Figure(ctx, r, r.init.view === 0 ? worn : [], save.armour) : new Figure(ctx, r, rng.chance(0.55 + this.level * 0.07) ? [rng.pick(DECORATIONS.filter((d) => d.slot === 'hat')).id] : [], Math.max(0, this.level - 2))); const glow = boardById(r.init.board).glow;
       this.tails.push({ trail: ctx.fx.trail({ color: glow, glow: 1.6, life: 0.42 }), jet: ctx.fx.emitter('board_jet', { color: glow, rate: 0.8 }), spray: 0 }); this.tails[r.id].jet.active = false;
     }
+    const from = Number(setup.from ?? 0); if (from) { this.sim.ava += from; for (const r of this.sim.riders) r.s += from; } // for checks: start further down
     if (setup.auto) for (const r of this.sim.riders) r.auto = true; // for checks: a bot of the chosen rank takes the seat
     progress(0.92); await tick();
     const humans = this.sim.riders.filter((r) => r.human), two = humans.length > 1; ctx.input.wantLock = false;
@@ -149,7 +150,7 @@ class Slope implements GameMode {
     this.scatter.update(this.eyes); this.stage.update(dt, sim, this.eyes, this.figures); this.wave.update(dt, sim.ava, clamp(nearness(gap) * 1.2 + (this.phase === 'intro' ? 0.5 : 0)), this.phase !== 'wait');
     const lead = this.seats[0], me = lead.me, m = this.track.main, i = Math.min(m.n - 1, Math.max(0, Math.round(me.prog))), zone = m.zone[i], floor = this.track.floorAt(me.prog), cp = lead.chase.camera.position;
     if (this.ocean) { const wet = this.sea !== null && zone > 0.6; this.ocean.setLevel(floor, 0); this.ocean.mesh.visible = !wet; if (this.sea) { this.sea.visible = wet; this.sea.position.set(cp.x, this.seaLevel, cp.z); } } if (this.clouds) this.clouds.position.set(cp.x, floor - 8, cp.z);
-    const pa = this.track.paths[me.path], cave = pa.around[me.q.i] === AROUND.cave || pa.ar[me.q.i] > 1.9; this.lamp.intensity = damp(this.lamp.intensity, cave ? 260 : 0, 3, dt); this.lamp.color.setHex(ZONES[Math.round(pa.zone[me.q.i])].lamp); pa.at(me.s + 5, q); this.lamp.position.set(q.px + q.ux * 5.5, q.py + q.uy * 5.5, q.pz + q.uz * 5.5);
+    const pa = this.track.paths[me.path], cave = pa.around[me.q.i] === AROUND.cave || pa.ar[me.q.i] > 1.9; this.lamp.intensity = damp(this.lamp.intensity, cave ? (zone > 2.6 && zone < 4.4 ? 90 : 260) : 0, 3, dt); this.lamp.color.setHex(ZONES[Math.round(pa.zone[me.q.i])].lamp); pa.at(me.s + 5, q); this.lamp.position.set(q.px + q.ux * 5.5, q.py + q.uy * 5.5, q.pz + q.uz * 5.5);
     fx.followShadow(w.copy(this.figures[me.id].at).addScaledVector(this.figures[me.id].fwd, 20), this.seats.length > 1 ? 60 : 44);
     this.tailsOut(dt); for (const x of this.seats) x.dash.update(dt, x.chase.camera, this.figures);
     if (this.fireworks > 0 && (this.fwT -= dt) < 0) { this.fwT = 0.35; this.fireworks -= 0.35; const x = this.seats[0], f = this.figures[x.me.id]; w.copy(f.at).addScaledVector(f.fwd, 26 + Math.random() * 20); w.x += (Math.random() - 0.5) * 40; w.z += (Math.random() - 0.5) * 40; w.y += 14 + Math.random() * 10; fx.burst('firework', w, { color: COLORS[Math.floor(Math.random() * 6)] }); ctx.audio.sfx('explosion', { volume: 0.25, pitch: 1.6 }); }
