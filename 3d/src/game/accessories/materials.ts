@@ -39,7 +39,7 @@ export function bodyMaterial(m: THREE.MeshStandardMaterial, u: LookUniforms): vo
   m.customProgramCacheKey = () => `${key}|wardrobe`;
 }
 
-/** Vertex-coloured gear. aMat = roughness, metalness, glow, beat. */
+/** Vertex-coloured gear. aMat = roughness, metalness, glow, beat. Weapons (`skinned` false) leave the ghost out: `discard` costs speed. */
 export function gearMaterial(u: LookUniforms, skinned = true): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1 });
   m.name = 'gear';
@@ -50,7 +50,7 @@ export function gearMaterial(u: LookUniforms, skinned = true): THREE.MeshStandar
   vMat = vec4(aMat.xyz, elkBeat(aMat.w, uT));
   if (aMat.w >= 3.0 && aMat.w < 4.0) transformed += normal * 0.035 * max(0.0, vMat.w - 0.35) * step(0.01, aMat.z);
   if (aMat.w >= 4.0 && aMat.w < 5.0) { float lk = aMat.w - 4.0; lk *= lk * 0.10; transformed += vec3(sin(uT * 6.3 + position.y * 5.0 + position.x * 3.0), 0.5 * sin(uT * 8.1 + position.x * 6.0), cos(uT * 5.2 + position.y * 4.0 + position.z * 3.0)) * lk; }`);
-    s.fragmentShader = s.fragmentShader.replace('void main() {', `varying vec4 vMat; uniform float uGhost, uGlow;\nvoid main() {${GHOST}`)
+    s.fragmentShader = s.fragmentShader.replace('void main() {', `varying vec4 vMat; uniform float uGhost, uGlow;\nvoid main() {${skinned ? GHOST : ''}`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = vMat.x;')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n  metalnessFactor = vMat.y;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += vColor.rgb * vMat.z * vMat.w * uGlow; diffuseColor.rgb *= 1.0 - 0.5 * min(vMat.z, 1.0);');
@@ -97,8 +97,8 @@ void main() {
     c = c * 1.5 + core * (c * 1.3 + vec3(0.16, 0.12, 0.03)); c *= vF.z * uGlow; add = 0.45 + 0.35 * v; a *= 0.94;
   } else if (k < 1.5) { // glass
     vec3 n = normalize(vN), e = normalize(vV); if (!gl_FrontFacing) n = -n; float fr = pow(1.0 - clamp(dot(n, e), 0.0, 1.0), 2.4);
-    vec3 r = reflect(-e, n); float w = smoothstep(0.10, 0.0, abs(length(r.xy - vec2(-0.55, 0.62)) - 0.20)) * step(0.0, r.y) + smoothstep(0.93, 0.98, dot(r, normalize(vec3(0.55, 0.65, 0.5))));
-    c = c * (0.35 + fr * 1.5) + vec3(1.0) * w * 0.9; a = clamp(0.07 + fr * 0.55 + w * 0.5, 0.0, 1.0) * vF.z; add = 0.35;
+    float w = gl_FrontFacing ? smoothstep(0.045, 0.02, abs(length(n.xy - vec2(0.02, 0.02)) - 0.74)) * smoothstep(0.35, 0.75, dot(normalize(n.xy + 1e-4), normalize(vec2(-0.7, 0.72)))) * step(0.0, n.z) : 0.0; w += gl_FrontFacing ? 0.8 * smoothstep(0.075, 0.05, length(n.xy - vec2(-0.30, 0.66))) : 0.0;
+    c = c * (0.35 + fr * 1.5) + vec3(1.0) * w * 0.9; a = clamp(0.05 + fr * 0.42 + w * 0.6, 0.0, 1.0) * vF.z; add = 0.35;
   } else if (k < 2.5) { // cold breath, mist
     float t = fract(uT * 0.32 + vF.y), v = vU.y; float n = ns(vec2(vU.x * 1.6 + vF.y * 9.0, v * 2.4 - uT * 1.1)) * 0.6 + ns(vec2(vU.x * 3.5, v * 5.0 - uT * 2.0)) * 0.4;
     float puff = vF.w > 1.5 ? 1.0 : smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(0.35, 0.75, t)) * smoothstep(t * 2.6, t * 2.6 - 0.5, v);

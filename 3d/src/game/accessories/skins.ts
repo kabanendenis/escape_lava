@@ -58,6 +58,9 @@ export const SKIN_ART: Record<string, SkinArt> = {
       'head/1,0': g('#2b2342', '#0f0b1c', 0.6), 'head/2,0': lit('#ff4f86', 2.4), 'head/3,0': g('#ff2a6d', '#a01040'), 'body/0,1': g('#352a55', '#130e24', 0.75), 'arm/0,1': g('#352a55', '#130e24', 0.75), 'body/1,1': g('#5b3f96', '#241742', 0.75), 'arm/1,1': g('#c77dff', '#7a35c8', 0.6, 0, 0.9),
       'arm/5,0': g('#1f1833', '#0c0916', 0.55), 'arm/7,2': g('#241c3b', '#0f0b1c', 0.55), 'arm/3,0': g('#a7b0c8', '#4d5674', 0.3, 0.8), 'body/5,0': g('#ff2a6d', '#a0123f', 0.8), 'body/6,0': g('#241c3b', '#0f0b1c'), 'body/3,0': g('#a7b0c8', '#4d5674', 0.3, 0.8), 'body/7,1': g('#1b142d', '#0b0814'), 'leg/7,1': g('#2c2247', '#130e24'), 'leg/3,2': g('#1f1833', '#0a0712', 0.6), 'arm/0,0': g('#241c3b', '#0f0b1c'),
     }, beat: 'breathe',
+    shape(part, cell, p) { // long hair would hide the swords: cut it short
+      if (part !== 'head' || cell !== '1,0') return; if (p.y < 1.58) { p.y = 1.58 - (1.58 - p.y) * 0.22; if (p.z < 0) p.z *= 0.86; p.x *= 0.95; }
+    },
     extra({ s }) {
       const cl: Paint = { c: '#2d2348', d: '#120d22', rough: 0.85, crease: 45 };
       s.on('head').at().shell((u, v) => { const q = u * 2 - 1; return around(q * 100, 1.14 + v * (0.425 - 0.05 * q * q) + 0.035 * Math.exp(-q * q * 30) * v, 0.475 + 0.03 * Math.sin(v * 3), 0.50 + 0.045 * Math.sin(v * 3.1) + 0.05 * Math.exp(-q * q * 26) * v, 0.0); }, 18, 4, 0.05, cl);

@@ -71,7 +71,7 @@ export const ACCESSORIES: Record<AccessoryId, (k: Kit) => void> = {
     s.shell(pane(0.075, 0.9, 1.42, 86), 14, 1, 0.10, dark); s.shell(pane(0.075, -1.36, -0.86, 86), 14, 1, 0.10, dark);
     s.both(() => { s.at(0.545, 1.70, 0.07, 0, 0.1, 0).box(0.10, 0.24, 0.20, dark, 0.03); s.at(0.60, 1.70, 0.08, 0, 0.1, 0).box(0.03, 0.12, 0.09, { c, glow: 1.8, beat }, 0.012); });
     if (bass) for (let i = 0; i < 9; i++) { const q = (i - 4) / 4, y = 0.35 + 0.5 * Math.abs(Math.sin(i * 1.9)); s.at().shell((u, v) => around(q * 62 + (u - 0.5) * 9, 1.645 + Math.abs(q) ** 1.6 * 0.04 + (-0.8 + v * (0.8 + y)) * h(q), 0.575, 0.58, z), 1, 1, 0.012, { c: '#f8f0ff', d: '#ff4fd8', glow: 1.6, beat: 'bass', phase: i / 9 }); }
-    else s.sheet('ring', Array.from({ length: 13 }, (_, i) => pane(0.055, -1, 1)(i / 12, 0)), Array.from({ length: 13 }, (_, i) => pane(0.055, -1, 1)(i / 12, 1)), { c: '#ffffff', d: '#ffffff', power: 0.8, wide: 0.5, rows: 1, edge: false });
+    else s.at().sheet('ring', Array.from({ length: 13 }, (_, i) => pane(0.055, -1, 1)(i / 12, 0)), Array.from({ length: 13 }, (_, i) => pane(0.055, -1, 1)(i / 12, 1)), { c: '#ffffff', d: '#ffffff', power: 0.8, wide: 0.5, rows: 1, edge: false });
   },
   scarf(k) {
     const { s, look } = k, surf = k.skin === 'lava_surfer', c = surf ? '#ff6a2a' : look.primary, d = surf ? '#c22a10' : '#0a7f8c', glow = surf ? 0 : 0.55;
@@ -79,7 +79,7 @@ export const ACCESSORIES: Record<AccessoryId, (k: Kit) => void> = {
     const wrap = (y: number, r: number, t: number, ph: number) => s.at(0, y, 0.01, 0.10, 0, 0.03 * ph).loft(circle(r, 16, 0, r * 0.95), (q) => [t * (0.92 + 0.14 * Math.sin(q * 25 + ph)), t * 0.92], { c, d, glow, glowTo: glow * 0.4, rough: 0.85, crease: 50 }, { sides: 7, closed: true });
     wrap(1.27, 0.36, 0.105, 1); wrap(1.19, 0.395, 0.095, 2.4);
     s.on('chest').at(-0.20, 1.20, -0.36, 0.2, 0, 0.4).box(0.20, 0.17, 0.15, { c, d, glow, rough: 0.85 }, 0.05);
-    const trim: Paint = { c: surf ? '#ffe2a0' : '#d8fff8', d: surf ? '#ffc04a' : look.primary, glow: surf ? 0 : 1.8, rough: 0.8 };
+    const trim: Paint = { c: surf ? '#ffe2a0' : '#7dfff0', d: surf ? '#ffc04a' : look.primary, glow: surf ? 0 : 1.1, rough: 0.8 };
     cloth(k, { name: 'scarfa', at: [-0.14, 1.20, -0.42], len: 1.12, w0: 0.19, w1: 0.30, joints: 4, nu: 2, nv: 9, thick: 0.035, paint: { c, d, glow, glowTo: glow * 1.6 }, trim, trimW: 0.12, lift: 1.25, flutter: 1.1, rest: 0.12, spread: -0.10 });
     cloth(k, { name: 'scarfb', at: [-0.24, 1.19, -0.40], len: 0.84, w0: 0.17, w1: 0.26, joints: 3, nu: 2, nv: 7, thick: 0.035, paint: { c: shade(c, -0.12), d, glow, glowTo: glow }, trim, trimW: 0.10, lift: 1.1, flutter: 1.2, rest: 0.2, spread: -0.32, phase: 1.7 });
   },

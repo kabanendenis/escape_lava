@@ -30,12 +30,19 @@ function pixels(t: THREE.Texture): ImageData {
   if (!d) { const im = t.image as ImageBitmap, c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d', { willReadFrequently: true })!; g.drawImage(im, 0, 0); palettes.set(t, (d = g.getImageData(0, 0, im.width, im.height))); }
   return d;
 }
+/** KayKit's own colour at a point of the palette, and what it is made of. For rigid extras (a skeleton's helmet) that join the gear. */
+export function paletteAt(t: THREE.Texture, u: number, v: number, paint: BodyPaint, part: string, out: THREE.Color): Partial<{ rough: number; metal: number; glow: number }> {
+  u -= Math.floor(u); v -= Math.floor(v); const cell = `${Math.floor(u * 8)},${Math.floor(v * 4)}`, s = paint[`${part}/${cell}`] ?? paint[`${part}/`] ?? KEEP, f = v * 4 - Math.floor(v * 4), glow = (s.glow ?? 0) + ((s.glowTo ?? s.glow ?? 0) - (s.glow ?? 0)) * f;
+  if (s.c) { out.set(s.c).lerp(_end.set(s.d ?? shade(s.c, -0.45)), f); return { rough: s.rough ?? 0.75, metal: s.metal ?? 0, glow }; }
+  const d = pixels(t), p = (Math.floor(v * d.height) * d.width + Math.floor(u * d.width)) * 4, [rough, metal] = finishOf(d.data[p], d.data[p + 1], d.data[p + 2]); out.setRGB(d.data[p] / 255, d.data[p + 1] / 255, d.data[p + 2] / 255, THREE.SRGBColorSpace); return { rough: s.rough ?? rough, metal: s.metal ?? metal, glow };
+}
+const _end = new THREE.Color();
 const texture = (data: Uint8ClampedArray, srgb: boolean): THREE.Texture => {
   const t = new THREE.DataTexture(new Uint8Array(data.buffer), W, H); t.magFilter = t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.flipY = false;
   t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.userData.shared = true; t.needsUpdate = true; return t;
 };
 
-function build(hero: THREE.Object3D, paint: BodyPaint): Repaint {
+function build(hero: THREE.Object3D, paint: BodyPaint, shape?: Shape): Repaint {
   const { mesh, texture: palette, parts } = heroData(hero), g = mesh.geometry, uv = g.getAttribute('uv'), ids = g.getAttribute('partId'), P = g.getAttribute('position'), src = pixels(palette);
   const map = new Uint8ClampedArray(W * H * 4), light = new Uint8ClampedArray(W * H * 4), finish = new Uint8ClampedArray(W * H * 4), out = new Float32Array(uv.count * 2), slots = new Map<string, number>();
   const c0 = new THREE.Color(), c1 = new THREE.Color(), c = new THREE.Color(); let glows = false, moved: Float32Array | null = null;
@@ -61,19 +68,22 @@ function build(hero: THREE.Object3D, paint: BodyPaint): Repaint {
     const u = uv.getX(i), v = uv.getY(i), cx = Math.min(7, Math.floor((u - Math.floor(u)) * 8)), cy = Math.min(3, Math.floor((v - Math.floor(v)) * 4)), part = parts[ids.getX(i)].replace(/\.[lr]$/, ''), cell = `${cx},${cy}`;
     const exact = paint[`${part}/${cell}`], whole = paint[`${part}/`], any = paint[cell], s = exact ?? whole ?? any ?? KEEP;
     if (s.drop) { moved ??= new Float32Array(P.array as Float32Array); moved.set([0, 1, 0], i * 3); }
+    else if (shape) { moved ??= new Float32Array(P.array as Float32Array); _p.fromArray(moved, i * 3); shape(part, cell, _p); _p.toArray(moved, i * 3); }
     const key = exact ? `${part}/${cell}` : whole ? `${part}/` : cell, n = slotOf(s.c && !exact && whole ? `${part}/` : key + (whole && !exact ? cell : ''), s, cx, cy);
     const f = v * 4 - Math.floor(v * 4);
     out[i * 2] = ((n % COLS) + 0.5) / COLS; out[i * 2 + 1] = (((n / COLS) | 0) + Math.min(0.97, Math.max(0.03, f))) / ROWS;
   }
   return { uv: new THREE.BufferAttribute(out, 2), position: moved ? new THREE.BufferAttribute(moved, 3) : null, map: texture(map, true), light: texture(light, true), finish: texture(finish, false), glows };
 }
+export type Shape = (part: string, cell: string, p: THREE.Vector3) => void;
+const _p = new THREE.Vector3();
 const KEEP: Swatch = {};
 export const GLOW_MAX = 4;
 
 /** Paints this hero. The result is cached under `key` and shared by every hero that wears it. Returns true when something glows. */
-export function repaint(hero: THREE.Object3D, key: string, paint: BodyPaint): boolean {
+export function repaint(hero: THREE.Object3D, key: string, paint: BodyPaint, shape?: Shape): boolean {
   const d = heroData(hero); let r = cache.get(key);
-  if (!r) cache.set(key, (r = build(hero, paint)));
+  if (!r) cache.set(key, (r = build(hero, paint, shape)));
   d.mesh.geometry.setAttribute('uv', r.uv); if (r.position) d.mesh.geometry.setAttribute('position', r.position);
   setHeroTexture(hero, r.map); const m = d.material;
   m.emissiveMap = r.light; m.emissive.setRGB(1, 1, 1); m.emissiveIntensity = r.glows ? GLOW_MAX : 0; m.roughnessMap = m.metalnessMap = r.finish; m.roughness = m.metalness = 1;
