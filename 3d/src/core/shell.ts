@@ -56,7 +56,7 @@ export function createShell(app: App): Shell & { begin(): Promise<void> } {
     if (mode === 'arena') return arenaSetup({ initial });
     if (mode === 'flood') return { mode, title: s('flood'), tagline: s('floodS'), initial, variants: [
       { id: 'levels', name: s('f1'), icon: 'flag', levels: levels('flood', 8, 'l'), layout: 'map', options: ['players'] },
-      { id: 'endless', name: s('f2'), icon: 'shield', hint: s('f2h'), best: best('flood.endless') ?? '', options: ['players'] },
+      { id: 'endless', name: s('f2'), icon: 'shield', hint: s('f2h'), best: best('flood.endless') ?? '', options: ['difficulty', 'players'] },
       { id: 'free', name: s('f3'), icon: 'block', hint: s('f3h'), options: ['players'] }] };
     return { mode: 'dragon', title: s('dragon'), tagline: s('dragonS'), initial, variants: [
       { id: 'hunt', name: s('d1'), icon: 'arena', hint: s('d1h'), best: best('dragon.hunt') ?? '', options: ['difficulty', 'players'] },

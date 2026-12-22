@@ -21,14 +21,13 @@ export function boxBlocked(g: Grid, x: number, y: number, z: number, hx: number,
   return false;
 }
 
-const p = [0, 0, 0], h = [0, 0, 0];
+const p = [0, 0, 0], h = [0, 0, 0], c = [0, 0, 0];
 /** Move along one axis up to the first solid block; returns the distance actually moved. Works for any speed. */
 function sweep(g: Grid, axis: 0 | 1 | 2, d: number): number {
   if (d === 0) return 0;
   const a = (axis + 1) % 3, b = (axis + 2) % 3, s = d > 0 ? 1 : -1;
   const a0 = Math.floor(p[a] - h[a] + EPS), a1 = Math.floor(p[a] + h[a] - EPS), b0 = Math.floor(p[b] - h[b] + EPS), b1 = Math.floor(p[b] + h[b] - EPS);
   const edge = p[axis] + s * h[axis], first = s > 0 ? Math.floor(edge - EPS) + 1 : Math.ceil(edge + EPS) - 2, last = Math.floor(edge + d + (s > 0 ? -EPS : EPS));
-  const c = [0, 0, 0];
   for (let k = first; s > 0 ? k <= last : k >= last; k += s) {
     c[axis] = k;
     for (let i = a0; i <= a1; i++) for (let j = b0; j <= b1; j++) {
@@ -51,12 +50,12 @@ export function moveBox(g: Grid, pos: Vec, half: Vec, delta: Vec, step = 0, out:
   const y0 = p[1], x0 = p[0], z0 = p[2];
   // The longer way first: it slides better along corners.
   const order: (0 | 2)[] = Math.abs(delta.x) >= Math.abs(delta.z) ? XZ : ZX;
-  for (const ax of order) { const want = ax === 0 ? delta.x : delta.z; d = sweep(g, ax, want); p[ax] += d; if (d !== want) { if (ax === 0) out.hitX = true; else out.hitZ = true; } }
+  for (let o = 0; o < 2; o++) { const ax = order[o], want = ax === 0 ? delta.x : delta.z; d = sweep(g, ax, want); p[ax] += d; if (d !== want) { if (ax === 0) out.hitX = true; else out.hitZ = true; } }
   if (step > 0 && (out.hitX || out.hitZ) && (was || (out.hitY && delta.y < 0))) {
     const nx = p[0], nz = p[2], ny = p[1], hx = out.hitX, hz = out.hitZ;
     p[0] = x0; p[2] = z0; p[1] = y0;
     const up = sweep(g, 1, step); p[1] += up; let bx = false, bz = false;
-    for (const ax of order) { const want = ax === 0 ? delta.x : delta.z; d = sweep(g, ax, want); p[ax] += d; if (d !== want) { if (ax === 0) bx = true; else bz = true; } }
+    for (let o = 0; o < 2; o++) { const ax = order[o], want = ax === 0 ? delta.x : delta.z; d = sweep(g, ax, want); p[ax] += d; if (d !== want) { if (ax === 0) bx = true; else bz = true; } }
     const down = sweep(g, 1, -up); p[1] += down;
     const gain = Math.abs(p[0] - x0) + Math.abs(p[2] - z0) - Math.abs(nx - x0) - Math.abs(nz - z0);
     if (gain > 1e-5 && p[1] - y0 > 1e-3) { out.hitX = bx; out.hitZ = bz; out.stepped = p[1] - y0; out.hitY = true; }

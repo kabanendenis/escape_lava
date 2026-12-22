@@ -20,6 +20,10 @@ export interface VoxelOptions {
   terrain?: TerrainOptions;
   /** Ready blocks instead of generated terrain. */
   blocks?: Uint8Array;
+  /** Lava that is there from the start, with `blocks`: 1..240 per block. */
+  lava?: Uint8Array;
+  /** 1 = a player built it (it can melt), with `blocks`. */
+  placed?: Uint8Array;
   /** 'lava': the world stands in a lava sea at seaLevel. */
   sea?: 'lava' | 'none'; seaLevel?: number;
   /** Texture size in pixels: 64 or 128. */
@@ -73,6 +77,10 @@ export class VoxelWorld {
   readonly cursor: BlockCursor;
   readonly cubes: Cubes;
   readonly on: VoxelCallbacks = {};
+  /** 1 = built by a player. Kept for saving and for counting what is left of a house. */
+  readonly made: Uint8Array;
+  /** Put a set here to learn which blocks have changed since it was last emptied. */
+  touched: Set<number> | null = null;
   grid!: Grid;
   /** Lava per block: 0 none, 1..240 level, 255 the tide. */
   lava!: Uint8Array;
@@ -106,7 +114,7 @@ export class VoxelWorld {
     const n = o.workers ?? Math.max(2, Math.min(4, (navigator.hardwareConcurrency || 4) - 3));
     for (let i = 0; i < n; i++) { const wk = new Worker(new URL('./mesh.worker.ts', import.meta.url), { type: 'module' }), slot = { w: wk, busy: 0 }; wk.onmessage = (e: MessageEvent<MeshReply>) => { slot.busy--; const f = this.jobs.get(e.data.id); if (e.data.kind !== 'lava') this.jobs.delete(e.data.id); f?.(e.data); }; this.pool.push(slot); }
     this.sim = new Worker(new URL('./sim.worker.ts', import.meta.url), { type: 'module' }); this.lightW = new Worker(new URL('./light.worker.ts', import.meta.url), { type: 'module' });
-    this.grid = new Grid(this.dims); this.lava = new Uint8Array(this.grid.blocks.length);
+    this.grid = new Grid(this.dims); this.lava = new Uint8Array(this.grid.blocks.length); this.made = new Uint8Array(this.grid.blocks.length); if (o.placed) this.made.set(o.placed);
     this.cubes = new Cubes(this.grid, this.materials, {
       land: (id, x, y, z) => this.landed(id, x, y, z), tnt: (x, y, z, p) => { this.explode(x, y, z, p); }, picked: (id, x, y, z) => this.on.onPickup?.(id, x, y, z),
       lavaAt: (x, y, z) => this.lavaDepth(x, y, z), sizzle: (x, y, z) => this.on.onLava?.('burnout', x, y, z),
@@ -130,7 +138,7 @@ export class VoxelWorld {
     const noise = this.ask<Extract<MeshReply, { kind: 'noise' }>>({ kind: 'noise', id: ++this.jobId, size: 256 });
     const world = await new Promise<Extract<SimReply, { kind: 'world' }>>((ok) => {
       this.sim.onmessage = (e: MessageEvent<SimReply>) => { if (e.data.kind === 'world') ok(e.data); };
-      const m: SimJob = o.blocks ? { kind: 'load', dims, blocks: o.blocks, lava: new Uint8Array(o.blocks.length), sea, seaLevel } : { kind: 'generate', dims, options: o.terrain ?? {}, sea, seaLevel }; this.sim.postMessage(m);
+      const m: SimJob = o.blocks ? { kind: 'load', dims, blocks: o.blocks, lava: o.lava ?? new Uint8Array(o.blocks.length), placed: o.placed, sea, seaLevel } : { kind: 'generate', dims, options: o.terrain ?? {}, sea, seaLevel }; this.sim.postMessage(m);
     });
     this.sim.onmessage = (e: MessageEvent<SimReply>) => { this.simInbox.push(e.data); this.simBusy = false; };
     this.stats.genMs = world.ms; tick(0.25); this.grid.blocks.set(world.blocks); this.lava.set(world.lava); this.spots = world.spots; this.pool.forEach((p, i) => { const m: MeshJob = { kind: 'world', dims, blocks: world.blocks, lava: world.lava, me: i, of: this.pool.length, fancy: o.fancyLeaves ?? true }; p.w.postMessage(m); });
@@ -200,10 +208,10 @@ export class VoxelWorld {
   /** Change one block. placed: built by a player, so lava may melt it (natural rock and soil only bake). */
   set(x: number, y: number, z: number, id: number, placed = false): boolean {
     if (!this.grid.inside(x, y, z)) return false; const i = this.grid.index(x, y, z), was = this.grid.blocks[i]; if (was === id) return false;
-    this.write(i, x, y, z, id, true); const e = this.simEdits; e.idx.push(i); e.id.push(id); e.placed.push(+placed); this.settle(x, y, z); return true;
+    this.write(i, x, y, z, id, true); this.made[i] = +(placed && id > 0); const e = this.simEdits; e.idx.push(i); e.id.push(id); e.placed.push(+placed); this.settle(x, y, z); return true;
   }
   private write(i: number, x: number, y: number, z: number, id: number, urgent: boolean): void {
-    const was = this.grid.blocks[i]; this.grid.blocks[i] = id; if (this.lava[i] && !FLOODABLE[id]) { this.lava[i] = 0; this.meshLava.push(i, 0); this.touchLava(i); }
+    const was = this.grid.blocks[i]; this.grid.blocks[i] = id; this.touched?.add(i); if (this.lava[i] && !FLOODABLE[id]) { this.lava[i] = 0; this.meshLava.push(i, 0); this.touchLava(i); }
     this.touchSection(x, y, z, urgent, OPAQUE[was] !== OPAQUE[id]); this.lightEdits.push(i, id); this.meshEdits.push(i, id);
     if (isTorch(id) || id === B.charred) this.flame(i, id); else if (isTorch(was) || was === B.charred) this.flames.remove(i);
   }
@@ -330,7 +338,7 @@ export class VoxelWorld {
     if (m.kind !== 'step') return; const { lava, grid } = this, { w, d } = this.dims, sy = w * d; let last = -1;
     this.stats.simMs += (m.ms - this.stats.simMs) * 0.1; this.stats.simWorst = Math.max(this.stats.simWorst, m.ms); this.stats.activeLava = m.active;
     for (let k = 0; k < m.blockIdx.length; k++) {
-      const i = m.blockIdx[k]; if (grid.blocks[i] !== m.blockOld[k]) continue; const x = i % w, z = ((i / w) | 0) % d, y = (i / sy) | 0; this.write(i, x, y, z, m.blockNew[k], false); this.settle(x, y, z);
+      const i = m.blockIdx[k]; if (grid.blocks[i] !== m.blockOld[k]) continue; const x = i % w, z = ((i / w) | 0) % d, y = (i / sy) | 0; this.write(i, x, y, z, m.blockNew[k], false); this.made[i] = 0; this.settle(x, y, z);
     }
     for (let k = 0; k < m.lavaIdx.length; k++) {
       const i = m.lavaIdx[k], v = m.lavaVal[k]; if (v && !FLOODABLE[grid.blocks[i]]) continue; lava[i] = v; this.meshLava.push(i, v); this.lightLava.push(i, v);
@@ -340,16 +348,16 @@ export class VoxelWorld {
   }
   private near(s: Section): number { return tmpV.set(s.x + 16, s.y + 16, s.z + 16).distanceToSquared(this.focus); }
   private dispatch(): void {
-    let soft: Section | null = null, best = Infinity, batch: Batch | null = null, load = 0; for (const p of this.pool) load += p.busy;
-    for (const s of this.sections) {
-      if (s.dirty === 2 && s.flying < 3) { batch ??= { left: 1, apply: [], at: this.now }; this.meshSolid(s, batch); load++; }
+    let soft: Section | null = null, best = Infinity, batch: Batch | null = null, load = 0; const list = this.sections; for (let i = 0; i < this.pool.length; i++) load += this.pool[i].busy;
+    for (let i = 0; i < list.length; i++) {
+      const s = list[i]; if (s.dirty === 2 && s.flying < 3) { batch ??= { left: 1, apply: [], at: this.now }; this.meshSolid(s, batch); load++; }
       else if (s.dirty === 1 && s.flying === 0) { const q = this.near(s) / (1 + s.wait * s.wait * 0.02); s.wait++; if (q < best) { best = q; soft = s; } }
     }
     if (batch) { if (--batch.left === 0) this.inbox.push(...batch.apply); }
     if (soft && load < this.pool.length * 2) { soft.wait = 0; this.meshSolid(soft, null); load++; }
     if (load >= this.pool.length * 3) return;
     // Lava: a handful of the nearest changed sections together, so their shared edges glide as one.
-    const pick = this.lavaPick; pick.length = 0; for (const s of this.sections) if (s.lavaDirty && !s.lavaFlying) pick.push(s);
+    const pick = this.lavaPick; pick.length = 0; for (let i = 0; i < list.length; i++) if (list[i].lavaDirty && !list[i].lavaFlying) pick.push(list[i]);
     if (!pick.length || this.now - this.lavaAtMs < 60) return; this.lavaAtMs = this.now; if (pick.length > 8) { for (const s of pick) s.rank = this.near(s) / (1 + s.lavaWait * s.lavaWait); pick.sort((a, b) => a.rank - b.rank); for (let k = 8; k < pick.length; k++) pick[k].lavaWait++; }
     if (pick.length > 8) pick.length = 8; for (const s of pick) s.lavaWait = 0; this.meshLavaSections(pick);
   }

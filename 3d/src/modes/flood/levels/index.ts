@@ -1,0 +1,11 @@
+import type { Spec } from './level';
+import { L1 } from './l1-village';
+import { L2 } from './l2-dam';
+import { L3 } from './l3-ice';
+import { L4 } from './l4-mine';
+import { L5 } from './l5-blast';
+import { L6 } from './l6-siege';
+import { L7 } from './l7-stairs';
+import { L8 } from './l8-magnus';
+export const LEVELS: readonly Spec[] = [L1, L2, L3, L4, L5, L6, L7, L8];
+export const levelSpec = (n: number): Spec => LEVELS.find((l) => l.id === n) ?? LEVELS[0];
