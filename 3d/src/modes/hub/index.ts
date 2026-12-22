@@ -166,7 +166,7 @@ class Hub implements GameMode {
   private fly(dt: number): void {
     const f = this.flight!, m = this.me.motor; f.t += dt;
     if (f.t < 0) { _v.copy(f.from).setY(f.from.y - 1.4 - Math.sin(f.t * 40) * 0.05); m.teleport(_v, this.cannon.rotation.y); m.state = 'off'; this.me.character.visible = f.t < -0.5; this.cannon.scale.setScalar(1.15 + (f.t + 0.7) * 0.25); return; }
-    if (f.t - dt < 0) { this.me.character.visible = true; this.cannon.scale.setScalar(1.15); this.ctx.audio.sfx('cannon', { at: f.from }); this.ctx.fx.burst('explosion', f.from); this.ctx.engine.shake(0.7); this.ctx.ui.banner(s('cannon'), { tone: 'gold', seconds: 1.4 }); }
+    if (f.t - dt < 0) { this.me.character.visible = true; this.cannon.scale.setScalar(1.15); this.ctx.audio.sfx('explosion', { at: f.from }); this.ctx.fx.burst('explosion', f.from); this.ctx.engine.shake(0.7); this.ctx.ui.banner(s('cannon'), { tone: 'gold', seconds: 1.4 }); }
     const k = Math.min(1, f.t / f.dur); _v.lerpVectors(f.from, f.to, k); _v.y += Math.sin(k * Math.PI) * f.peak; m.prev.copy(m.pos); m.pos.copy(_v); m.vel.set(0, k < 0.5 ? 9 : -9, 0); m.body.setNextKinematicTranslation({ x: _v.x, y: _v.y + 1.1, z: _v.z });
     if (k >= 1) { m.teleport(f.to, Math.PI + m.yaw); this.flight = null; this.ctx.audio.sfx('land', { at: f.to }); this.ctx.fx.burst('dust', f.to); this.ctx.ui.toast(s('summit'), { icon: 'crown', tone: 'good' }); }
   }
@@ -182,7 +182,7 @@ class Hub implements GameMode {
       this.combat.control(me.fighter!, w, dt); if (wade) m.speedMult *= 0.6;
       m.step(dt, w); m.push.set(0, 0, 0);
       const out = Math.hypot(m.pos.x, m.pos.z - 22); if (out > 92) m.push.set((-m.pos.x / out) * (out - 92) * 3, 0, (-(m.pos.z - 22) / out) * (out - 92) * 3);
-      if (wade && this.wet <= 0 && m.vel.y < -4) { this.ctx.fx.burst('snow_puff', _v.copy(m.pos).setY(0.1), { color: 0xc8f4ff, scale: 1.4 }); this.ctx.audio.sfx('splash_water', { at: m.pos }); this.wet = 0.6; } this.wet -= dt;
+      if (wade && this.wet <= 0 && m.vel.y < -4) { this.ctx.fx.burst('snow_puff', _v.copy(m.pos).setY(0.1), { color: 0xc8f4ff, scale: 1.4 }); this.ctx.audio.sfx('lava_bubble', { at: m.pos, pitch: 1.6, volume: 1.2 }); this.wet = 0.6; } this.wet -= dt;
       const dc = Math.hypot(m.pos.x - VOLCANO.x, m.pos.z - VOLCANO.z);
       if (dc < VOLCANO.crater + 3 && m.pos.y < VOLCANO.floor + 0.3) { this.ctx.fx.burst('lava_splash', m.pos); this.ctx.audio.sfx('splash_lava', { at: m.pos }); m.knock(0, 0, 0, 0.2); m.bounce(36); m.vel.x = -6; m.vel.z = -26; }
       if (m.pos.y < -8) m.teleport({ x: START.x, y: 5, z: START.z });
@@ -193,7 +193,7 @@ class Hub implements GameMode {
     for (const c of this.cookies) if (!c.got && c.o.position.distanceToSquared(_v.copy(m.pos).setY(m.pos.y + 1.1)) < 3.2) {
       c.got = true; c.o.visible = false; const bits = Number(save.data.flags.cookies ?? 0) | (1 << c.i); save.data.flags.cookies = bits; let n = 0; for (let b = bits; b; b &= b - 1) n++;
       save.addCoins(50); this.ctx.audio.sfx('crystal', { at: c.o.position }); this.ctx.fx.burst('coin', c.o.position, { count: 20 }); this.ctx.ui.toast(s('cookie', { n, all: COOKIES.length }), { icon: 'gift', tone: 'good' });
-      if (n === COOKIES.length) { save.addCoins(1500); this.ctx.ui.banner(s('cookies', { n: 1500 }), { tone: 'gold', seconds: 4 }); this.ctx.audio.sfx('fanfare'); } save.commit();
+      if (n === COOKIES.length) { save.addCoins(1500); this.ctx.ui.banner(s('cookies', { n: 1500 }), { tone: 'gold', seconds: 4 }); this.ctx.audio.sfx('win'); } save.commit();
     }
     this.portalWait -= dt;
     if (this.live && !this.open && !this.flight && this.far <= 0) {
@@ -223,10 +223,10 @@ class Hub implements GameMode {
       for (const m of this.motors) {
         _v.copy(b.l.pos).sub(m.pos); const flat = Math.hypot(_v.x, _v.z); if (flat > b.r + 0.75 || _v.y > 2.6 || _v.y < -0.6) continue;
         const v = b.l.body.linvel(), sp = Math.max(4, Math.hypot(m.vel.x, m.vel.z) * 1.55), inv = 1 / (flat || 1); if ((v.x * _v.x + v.z * _v.z) * inv > sp * 0.8) continue;
-        b.l.body.setLinvel({ x: _v.x * inv * sp + m.vel.x * 0.3, y: Math.max(v.y, 2.5 + sp * 0.28), z: _v.z * inv * sp + m.vel.z * 0.3 }, true); b.l.body.setAngvel({ x: _v.z * 6, y: 0, z: -_v.x * 6 }, true); this.ctx.audio.sfx('kick', { at: b.l.pos, jitter: 0.1 });
+        b.l.body.setLinvel({ x: _v.x * inv * sp + m.vel.x * 0.3, y: Math.max(v.y, 2.5 + sp * 0.28), z: _v.z * inv * sp + m.vel.z * 0.3 }, true); b.l.body.setAngvel({ x: _v.z * 6, y: 0, z: -_v.x * 6 }, true); this.ctx.audio.sfx('hit', { at: b.l.pos, volume: 0.6, pitch: 0.75, jitter: 0.1 });
       }
       const p = b.l.pos, dx = Math.abs(p.x - FIELD.x);
-      if (this.goalWait <= 0 && dx > 9.7 && dx < 11.4 && Math.abs(p.z - FIELD.z) < 2.6 && p.y < heightAt(FIELD.x, FIELD.z) + 3.4) { this.goals++; this.goalWait = 2.2; this.ctx.ui.banner(s('goal'), { sub: s('goals', { n: this.goals }), tone: 'gold', seconds: 1.8 }); this.ctx.audio.sfx('fanfare'); this.ctx.fx.burst('confetti', p); if (this.goals <= 10) this.ctx.save.addCoins(5); }
+      if (this.goalWait <= 0 && dx > 9.7 && dx < 11.4 && Math.abs(p.z - FIELD.z) < 2.6 && p.y < heightAt(FIELD.x, FIELD.z) + 3.4) { this.goals++; this.goalWait = 2.2; this.ctx.ui.banner(s('goal'), { sub: s('goals', { n: this.goals }), tone: 'gold', seconds: 1.8 }); this.ctx.audio.sfx('win'); this.ctx.fx.burst('confetti', p); if (this.goals <= 10) this.ctx.save.addCoins(5); }
       if (this.goalWait > 0 && this.goalWait - dt <= 0 && b === this.balls[0] || p.y < -0.6 || Math.hypot(p.x - b.home.x, p.z - b.home.z) > 40) { b.l.body.setTranslation(b.home, true); b.l.body.setLinvel({ x: 0, y: 0, z: 0 }, true); b.l.pos.copy(b.home); b.l.prevPos.copy(b.home); }
     }
   }

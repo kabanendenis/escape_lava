@@ -305,28 +305,36 @@ export class Assets {
   private prepareHero(id: HeroId): HeroSource {
     const s = HERO_IDS.includes(id) ? this.find(id) : null;
     if (!s) throw new Error(`Assets.hero: no hero "${id}". Heroes: ${HERO_IDS.join(', ')}`);
-    const meshes: { mesh: THREE.SkinnedMesh; part: string }[] = [];
+    // rigid = a piece that hangs on one bone instead of being skinned: the skeletons' helmet, hood and hat.
+    const meshes: { mesh: THREE.SkinnedMesh; part: string; rigid?: { bone: string; matrix: THREE.Matrix4 } }[] = [];
     let rootBone: THREE.Object3D | null = null;
     s.node.traverse((o) => {
       const m = o as THREE.SkinnedMesh;
       if (m.isSkinnedMesh) meshes.push({ mesh: m, part: partName(m.name || m.parent!.name, m.parent!.name) });
       else if (o.name === 'root' && !rootBone) rootBone = o;
+      else if (m.isMesh) {
+        const matrix = new THREE.Matrix4(); let b: THREE.Object3D = m;
+        while (!(b as THREE.Bone).isBone && b.parent) { b.updateMatrix(); matrix.premultiply(b.matrix); b = b.parent; }
+        meshes.push({ mesh: m, part: partName(m.name || m.parent!.name, m.parent!.name), rigid: { bone: b.name, matrix } });
+      }
     });
     if (!rootBone || !meshes.length) throw new Error(`Assets.hero: "${id}" has no skeleton`);
+    rootBone = (rootBone as THREE.Object3D).clone(true);
+    for (const o of [...descendants(rootBone)]) if (!(o as THREE.Bone).isBone) o.removeFromParent();
     // Keep the parts in a fixed order, one index range each.
     const parts = [...new Set(meshes.map((m) => m.part))];
     meshes.sort((a, b) => parts.indexOf(a.part) - parts.indexOf(b.part));
     // KayKit gives every mesh the same bones; map through names in case the order differs.
     const bones: string[] = [], inverses: THREE.Matrix4[] = [];
-    for (const { mesh } of meshes) mesh.skeleton.bones.forEach((b, i) => { if (!bones.includes(b.name)) { bones.push(b.name); inverses.push(mesh.skeleton.boneInverses[i]); } });
+    for (const { mesh, rigid } of meshes) if (!rigid) mesh.skeleton.bones.forEach((b, i) => { if (!bones.includes(b.name)) { bones.push(b.name); inverses.push(mesh.skeleton.boneInverses[i]); } });
     let nv = 0, ni = 0;
     for (const { mesh } of meshes) { nv += mesh.geometry.getAttribute('position').count; ni += mesh.geometry.index!.count; }
     const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), joints = new Uint8Array(nv * 4), weights = new Float32Array(nv * 4), partId = new Uint8Array(nv);
     const index = new Uint16Array(ni), ranges = new Map<string, [number, number]>();
     let v = 0, k = 0;
-    for (const { mesh, part } of meshes) {
-      const g = mesh.geometry, P = g.getAttribute('position'), N = g.getAttribute('normal'), U = g.getAttribute('uv'), J = g.getAttribute('skinIndex'), W = g.getAttribute('skinWeight');
-      const map = mesh.skeleton.bones.map((b) => bones.indexOf(b.name)), at = k;
+    for (const { mesh, part, rigid } of meshes) {
+      const g = rigid ? stiff(mesh.geometry, rigid.matrix.premultiply(inverses[bones.indexOf(rigid.bone)].clone().invert())) : mesh.geometry, P = g.getAttribute('position'), N = g.getAttribute('normal'), U = g.getAttribute('uv'), J = g.getAttribute('skinIndex'), W = g.getAttribute('skinWeight');
+      const map = rigid ? [bones.indexOf(rigid.bone)] : mesh.skeleton.bones.map((b) => bones.indexOf(b.name)), at = k;
       for (let i = 0; i < g.index!.count; i++) index[k++] = g.index!.getX(i) + v;
       for (let i = 0; i < P.count; i++, v++) {
         pos.set([P.getX(i), P.getY(i), P.getZ(i)], v * 3); nor.set([N.getX(i), N.getY(i), N.getZ(i)], v * 3); uv.set([U.getX(i), U.getY(i)], v * 2);
@@ -410,6 +418,12 @@ const PART_NAMES: Record<string, string> = {
   skull: 'head', bearhat: 'hat', cloak: 'cape', helmetvisor: 'visor', bearpelt: 'pelt',
 };
 /** 'Knight_ArmLeft' -> 'arm.l'. */
+function descendants(o: THREE.Object3D): THREE.Object3D[] { const out: THREE.Object3D[] = []; o.traverse((c) => { if (c !== o) out.push(c); }); return out; }
+/** A rigid piece as skinned geometry: moved into the bind pose and tied to one bone. */
+function stiff(geo: THREE.BufferGeometry, toBind: THREE.Matrix4): THREE.BufferGeometry {
+  const g = geo.clone().applyMatrix4(toBind), n = g.getAttribute('position').count, w = new Float32Array(n * 4); for (let i = 0; i < n; i++) w[i * 4] = 1;
+  g.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint8Array(n * 4), 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(w, 4)); return g;
+}
 function partName(name: string, parent: string): string {
   const n = (/_\d+$/.test(name) ? parent : name).split('_').pop()!.toLowerCase();
   return PART_NAMES[n] ?? n;

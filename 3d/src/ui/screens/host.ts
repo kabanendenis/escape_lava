@@ -49,7 +49,8 @@ export class ScreenHost {
       },
     };
     const me: Open = { el, spec: spec as ScreenSpec<unknown>, ctx: ctx as ScreenCtx<unknown>, memory: null };
-    build(); this.el.append(el); this.stack.push(me); this.pad.start(); if (document.pointerLockElement) document.exitPointerLock();
+    if (spec.any) el.addEventListener('click', () => spec.any!(ctx));
+    build(); this.ui.hush_(); this.el.append(el); this.stack.push(me); this.pad.start(); if (document.pointerLockElement) document.exitPointerLock();
     void el.offsetWidth; el.classList.add('in'); this.focus(); this.ui.modalChanged_(); spec.opened?.(ctx);
     return { el, result, close: ctx.close, refresh: ctx.refresh };
   }
@@ -65,7 +66,7 @@ export class ScreenHost {
     if (!this.open) return; e.stopImmediatePropagation(); if (e.ctrlKey || e.metaKey || e.altKey || /^F\d+$/.test(e.key)) return;
     this.setDevice('keyboard'); const t = this.top!;
     if (t.spec.any) { if (!e.repeat && !['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) { e.preventDefault(); t.spec.any(t.ctx); } return; }
-    if (typing()) { if (e.key === 'Enter' || e.key === 'ArrowDown' || e.key === 'Tab') { e.preventDefault(); this.dir('down'); } else if (e.key === 'ArrowUp') { e.preventDefault(); this.dir('up'); } else if (e.key === 'Escape') { e.preventDefault(); this.back(); } return; }
+    if (typing()) { const go = e.key === 'Enter' ? (document.activeElement as HTMLElement).dataset.enter : undefined; if (go) { e.preventDefault(); t.el.querySelector<HTMLElement>(`[data-k=${go}]`)?.click(); } else if (e.key === 'Enter' || e.key === 'ArrowDown' || e.key === 'Tab') { e.preventDefault(); this.dir('down'); } else if (e.key === 'ArrowUp') { e.preventDefault(); this.dir('up'); } else if (e.key === 'Escape') { e.preventDefault(); this.back(); } return; }
     const d = DIRS[e.code]; e.preventDefault();
     if (d) this.dir(d); else if (e.repeat) return; else if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') this.ok(); else if (e.code === 'Escape' || e.code === 'Backspace') this.back(); else if (e.code === 'KeyQ') this.tab(-1); else if (e.code === 'KeyE') this.tab(1);
     else if (e.code === 'Tab') { const l = focusables(t.el), i = l.indexOf(document.activeElement as HTMLElement); focusOn(l[(i + (e.shiftKey ? -1 : 1) + l.length) % l.length]); this.ui.sound('move'); }

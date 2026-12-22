@@ -83,6 +83,7 @@ export class App {
   }
 
   async boot(): Promise<void> {
+    void this.audio.preload();
     await initPhysics();
     this.engine.run({
       poll: (dt) => { this.input.poll(dt); if (this.input.player(0).pressed('pause') || this.input.player(1).pressed('pause')) this.pause(); this.shell.update?.(dt); },
@@ -142,7 +143,7 @@ export class App {
       this.session = null; engine.scene = null; engine.views = []; this.wipe(scene, physics, fx);
       window.__failed = String((e as Error)?.message ?? e); await load.done(); this.shell.failed(id, e); return;
     }
-    this.input.enabled = true; this.input.flush(); engine.paused = false;
+    this.input.enabled = true; this.input.flush(); engine.paused = false; this.audio.setPaused(false);
     engine.resetClock(); engine.perfReset();
     this.session.started = true;
     window.__ready = true;
@@ -174,7 +175,7 @@ export class App {
   pause(): void {
     const s = this.session;
     if (!s?.started || s.finished || this.engine.paused || this.busy || this.menuOpen) return;
-    this.engine.paused = true; this.input.releasePointer(); this.input.enabled = false; this.audio.duck(0.6, 0.4);
+    this.engine.paused = true; this.input.releasePointer(); this.input.enabled = false; this.audio.setPaused(true);
     this.shell.pause(s.mode.id, s.setup);
   }
   private menuOpen = false;
@@ -183,7 +184,7 @@ export class App {
     this.menuOpen = true; this.input.releasePointer(); this.input.enabled = false; this.input.flush();
     try { await this.shell.menu(kind, mode); } finally { this.menuOpen = false; if (!this.busy && !this.engine.paused) { this.input.enabled = true; this.input.flush(); } }
   }
-  resume(): void { this.engine.paused = false; this.input.enabled = true; this.input.flush(); }
+  resume(): void { this.engine.paused = false; this.audio.setPaused(false); this.input.enabled = true; this.input.flush(); }
 
   private finish(r: ModeResult): void {
     const s = this.session; if (!s || s.finished) return;
