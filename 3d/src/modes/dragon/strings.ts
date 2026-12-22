@@ -2,7 +2,7 @@ import { defineStrings } from '../../core/i18n';
 export const s = defineStrings({
   ru: {
     iskra: 'Искра', magnus: 'Магнус', bossSub: 'Хранительница вершины', skip: 'F — пропустить',
-    jumpKey: 'Пробел', enter: 'Ввод', tap: 'Кнопка',
+    jumpKey: 'Пробел', enter: 'Ввод', tAttack: 'Кнопка с мечом', tJump: 'Кнопка прыжка', tUse: 'Кнопка с рукой', tDash: 'Кнопка рывка',
     p1: 'БОЙ НА ВЕРШИНЕ', p1s: 'Замани её на колонну или на край арены', p2: 'ОНА ВЗЛЕТЕЛА', p2s: 'Заморозь ей крылья: кристаллы и самострелы', p3: 'КРАТЕР ПРОСНУЛСЯ', p3s: 'Плиты тонут. Не стой на горячих',
     hitNow: 'БЕЙ!', dodge: 'Бегом в сторону!', behind: 'Прячься за колонну!', overTail: 'Прыгай через хвост!',
     throwIt: '{k} — бросить кристалл', shoot: '{k} — выстрелить', wind: 'Прыгай в тёплый ветер, прямо ей на спину!', windShort: 'ЛЕТИ К НЕЙ НА СПИНУ!',
@@ -16,12 +16,12 @@ export const s = defineStrings({
     m1: 'МАГНУС ПРОСНУЛСЯ', m1s: 'Стреляй по светящимся трещинам', m2: 'ВВЕРХ ПО ВЕЛИКАНУ', m2s: 'По ладоням и камням к самой макушке', m3: 'ОСТУДИ ЕГО', m3s: 'Набирай воду над морем и лей в кратер',
     magA: 'Кто шумит у меня на крыше?!', magB: 'Дракон? На ДРАКОНЕ?! Ну, держись!', magC: 'Ай! Щекотно же!', magD: 'Ап… ап… АПЧХИ!', magE: 'Куда?! Слезь с головы!', magF: 'Ха-ха-ха! Ой, не могу! Ха-ха!', magG: 'Мимо! Мимо! А… не мимо.', magH: 'Хлоп! Попались? …Где они?', magI: 'Б-р-р-р! Х-х-холодно!', magJ: 'Ух ты. А внутри-то больше не жжёт.', magK: 'Я ведь только спать хотел. А тут шумят и шумят…', magL: 'Спой мне что-нибудь тихое, а?', magM: 'Хр-р-р… с Новым годом… хр-р-р…', magO: 'Обиделся я на вас. Вот.',
     magP: 'Ой-ой. Кажется, я закипаю…', magQ: 'Зачем тебе вода? Не надо воды!', magR: 'Ладно, залезай. Рассмотрю тебя поближе.', chain: 'Осталось трещин: {n}', waterFull: 'ВОДА НАБРАНА!', toCrater: 'Теперь к кратеру, над самой макушкой', caught: 'Искра подхватила!', noteGood: 'Ля-ля!', rCracks: 'Потушено трещин', rGames: 'Ещё полетать',
-    clapGo: 'ЛЕТИ МЕЖДУ ЛАДОНЕЙ!', dodgeRock: 'Камень! Уворачивайся!', spout: 'Фонтан лавы!', sneezeHold: 'Сейчас чихнёт!', cracks: 'Трещины', coreHit: '{k} — бей по ядру!', coreRun: 'Беги к макушке!', grabbed: 'Ладонь! Прыгай!', jumpOff: 'Держись, Искра подхватит!', water: 'Вода', fillWater: 'Спустись к самой воде и набери её', pourWater: '{k} — лей в кратер!', frozen: 'ЗАМОРОЖЕН!', sing: '{k} — пой, когда нота в круге', song: 'Колыбельная', slept: 'ТИХО… ОН СПИТ',
+    clapGo: 'ЛЕТИ МЕЖДУ ЛАДОНЕЙ!', dodgeRock: 'Камень! Уворачивайся!', spout: 'Фонтан лавы!', sneezeHold: 'Сейчас чихнёт!', cracks: 'Трещины', coreHit: '{k} — бей по ядру!', coreRun: 'Беги к макушке!', grabbed: 'Ладонь! Прыгай!', jumpOff: 'Держись, Искра подхватит!', fillWater: 'Спустись к самой воде и набери её', pourWater: '{k} — лей в кратер!', frozen: 'ЗАМОРОЖЕН!', sing: '{k} — пой, когда нота в круге', song: 'Колыбельная', slept: 'ТИХО… ОН СПИТ',
     magTitle: 'ОСТРОВ СПАСЁН!', magSub: 'Магнус просто хотел тишины', rFire: 'Попаданий', credits1: 'Для Эрика', credits2: 'Который первым придумал дракона на пятисотом метре', credits3: 'С Новым годом! Загляни под ёлку на острове', credits4: 'Папа',
   },
   en: {
     iskra: 'Spark', magnus: 'Magnus', bossSub: 'Keeper of the Summit', skip: 'F — skip',
-    jumpKey: 'Space', enter: 'Enter', tap: 'Button',
+    jumpKey: 'Space', enter: 'Enter', tAttack: 'Sword button', tJump: 'Jump button', tUse: 'Hand button', tDash: 'Dash button',
     p1: 'BATTLE ON THE SUMMIT', p1s: 'Trick her into a pillar or the edge of the arena', p2: 'SHE IS IN THE AIR', p2s: 'Freeze her wings: crystals and crossbows', p3: 'THE CRATER WAKES', p3s: 'The slabs are sinking. Stay off the hot ones',
     hitNow: 'HIT HER!', dodge: 'Run to the side!', behind: 'Hide behind a pillar!', overTail: 'Jump over the tail!',
     throwIt: '{k} — throw the crystal', shoot: '{k} — shoot', wind: 'Jump into the warm wind, right onto her back!', windShort: 'FLY TO HER BACK!',
@@ -35,7 +35,7 @@ export const s = defineStrings({
     m1: 'MAGNUS IS AWAKE', m1s: 'Shoot the glowing cracks', m2: 'UP THE GIANT', m2s: 'Over palms and stones to the very top', m3: 'COOL HIM DOWN', m3s: 'Scoop water from the sea and pour it into the crater',
     magA: 'Who is making noise on my roof?!', magB: 'A dragon? ON a dragon?! Now hold on!', magC: 'Ow! That tickles!', magD: 'Ah… ah… ACHOO!', magE: 'Where are you going?! Off my head!', magF: 'Ha-ha-ha! Oh, stop it! Ha-ha!', magG: 'Missed! Missed! Oh… not missed.', magH: 'Clap! Got you? …Where are they?', magI: 'B-r-r-r! C-c-cold!', magJ: 'Oh my. It does not burn inside any more.', magK: 'I only wanted to sleep. And it is noise, noise, noise…', magL: 'Sing me something quiet, will you?', magM: 'Zzz… happy New Year… zzz…', magO: 'I am offended now. So there.',
     magP: 'Uh-oh. I think I am boiling over…', magQ: 'Why the water? No water, please!', magR: 'All right, climb up. Let me have a look at you.', chain: 'Cracks left: {n}', waterFull: 'WATER ON BOARD!', toCrater: 'Now to the crater, right over the top of his head', caught: 'Spark caught you!', noteGood: 'La-la!', rCracks: 'Cracks put out', rGames: 'Fly some more',
-    clapGo: 'FLY BETWEEN HIS HANDS!', dodgeRock: 'A boulder! Dodge!', spout: 'Lava fountain!', sneezeHold: 'He is going to sneeze!', cracks: 'Cracks', coreHit: '{k} — hit the core!', coreRun: 'Run to the top!', grabbed: 'The palm! Jump!', jumpOff: 'Hold on, Spark will catch you!', water: 'Water', fillWater: 'Go right down to the sea and scoop it up', pourWater: '{k} — pour it into the crater!', frozen: 'FROZEN!', sing: '{k} — sing when the note is in the circle', song: 'Lullaby', slept: 'SHHH… HE IS ASLEEP',
+    clapGo: 'FLY BETWEEN HIS HANDS!', dodgeRock: 'A boulder! Dodge!', spout: 'Lava fountain!', sneezeHold: 'He is going to sneeze!', cracks: 'Cracks', coreHit: '{k} — hit the core!', coreRun: 'Run to the top!', grabbed: 'The palm! Jump!', jumpOff: 'Hold on, Spark will catch you!', fillWater: 'Go right down to the sea and scoop it up', pourWater: '{k} — pour it into the crater!', frozen: 'FROZEN!', sing: '{k} — sing when the note is in the circle', song: 'Lullaby', slept: 'SHHH… HE IS ASLEEP',
     magTitle: 'THE ISLAND IS SAFE!', magSub: 'Magnus only wanted some quiet', rFire: 'Hits', credits1: 'For Erik', credits2: 'Who was the first to think of a dragon at 500 metres', credits3: 'Happy New Year! Look under the tree on the island', credits4: 'Dad',
   },
 });

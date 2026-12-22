@@ -13,9 +13,11 @@ export function toIntent(p: Pad, yaw: number, out: MoveIntent): MoveIntent {
   if (p.world) { out.x = p.x; out.z = p.y; } else { const sn = Math.sin(yaw), c = Math.cos(yaw); out.x = p.y * sn - p.x * c; out.z = p.y * c + p.x * sn; }
   out.jump = p.jump; out.jumpHeld = p.jumpHeld; out.attack = p.attack; out.attackHeld = p.attackHeld; out.use = p.use; out.dash = p.dash; out.block = false; return out;
 }
+/** A phone or a tablet, until a key is pressed there. */
+const FINGERS = matchMedia('(pointer: coarse)').matches;
 /** The name of a button on whatever this player holds. */
 export function key(ctx: Ctx, i: 0 | 1, a: 'attack' | 'jump' | 'use' | 'dash'): string {
-  const d = ctx.input.player(i).device; if (d === 'touch') return s('tap');
+  const d = ctx.input.player(i).device; if (d === 'touch' || (i === 0 && d === 'keys' && FINGERS)) return s(({ attack: 'tAttack', jump: 'tJump', use: 'tUse', dash: 'tDash' } as const)[a]);
   if (d === 'pad') return { attack: 'X', jump: 'A', use: 'Y', dash: 'B' }[a];
   if (ctx.input.count === 2 && i === 1) return { attack: s('enter'), jump: 'M', use: 'O', dash: 'Shift' }[a];
   return { attack: 'F', jump: s('jumpKey'), use: 'E', dash: 'Shift' }[a];
