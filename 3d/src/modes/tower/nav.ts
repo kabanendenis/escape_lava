@@ -33,8 +33,10 @@ export interface NavNode {
   /** Turning floors carry you round: stay near the middle. */
   spin: number;
   links: NavLink[];
-  /** Seconds left to the goal from here. */
+  /** Seconds left to the goal from here along the ways that are for everybody. */
   left: number;
+  /** The same for each rank 1..5, which dares more or less. */
+  by?: number[];
 }
 
 export function topOf(n: NavNode, t: number, out: THREE.Vector3): THREE.Vector3 { return n.at ? n.at(t, out) : out.copy(n.p); }

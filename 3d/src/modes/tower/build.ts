@@ -60,7 +60,7 @@ export class Builder {
   t0 = -1;
   private readonly c: number; private readonly s: number;
 
-  constructor(readonly outer: Ctx, readonly frame: Frame, readonly theme: Theme, readonly rng: Rng, /** 0 gentle … 1 fierce */ readonly d: number, readonly index: number) {
+  constructor(readonly outer: Ctx, readonly frame: Frame, readonly theme: Theme, readonly rng: Rng, /** 0 gentle … 1 fierce */ public d: number, readonly index: number) {
     this.ctx = recording(outer, this.group, this.colliders, this.movers); this.kit = new Kit(this.ctx);
     this.c = cosR(frame.yaw); this.s = sinR(frame.yaw);
   }

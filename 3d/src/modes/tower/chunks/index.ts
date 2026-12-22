@@ -39,8 +39,8 @@ chunk('crumble', 8, 1, 2, (b, E, X) => {
   for (const z of [8.6, 19.4]) for (const x of [-1.5, 1.5]) b.deco('pillar_1x1x2', x, 1, z, { s: [0.7, 0.8 + (z > 10 ? 0.7 : 0), 0.7] });
 });
 chunk('hammers', 9, 1, 2, (b, E, X) => {
-  const L = b.slab(0, 1, 12, 2, 14), T = 3 - b.d * 0.8, hz = [b.hammer(0, 1, 9, { period: T }), b.hammer(0, 1, 15, { period: T, phase: 0.33 })];
-  if (b.d > 0.6) hz.splice(1, 0, b.hammer(0, 1, 12, { period: T, phase: 0.66 }));
+  const L = b.slab(0, 1, 12, 2, 14), T = 3 - b.d * 0.8, hz = [b.hammer(0, 1, 9, { period: T }), b.hammer(0, 1, 15, { period: T, phase: 0.69 })];
+  if (b.d > 0.6) hz.splice(1, 0, b.hammer(0, 1, 12, { period: T, phase: 0.345 }));
   const c = b.slab(1, 3, 22, 4, 4), e = b.slab(4.6, 5, 26, 4, 4), f = b.slab(8, 7, 30, 4, 4); b.link(E, L); b.link(L, c, { hazards: hz }); b.chain(c, e, f, X);
   b.coins(0, 1, 7, 0, 1, 17, 5); b.coins(4.6, 5, 26, 8, 7, 30, 3, 1); b.crystal(8, 7.2, 33.6); const s = b.wood(8, 7, 34, 2, 2); b.link(f, s, { brave: 2 }); b.link(s, X); b.bonus(1, 3, 22);
 });
@@ -221,8 +221,8 @@ chunk('gauntlet', 9, 4, 4, (b, E, X) => {
 // ---- Through the inside of the tower ------------------------------------------------------------------------------
 chunk('cannon', 13, 1, 1, (b, E, X) => {
   const a = b.slab(0.6, 1, 9, 6, 8), L = b.slab(-20, 11.6, 33.4, 8, 6, { support: false }); b.link(E, a);
-  const g = b.ctx.assets.model(`cannon_base_${b.theme.ride}`); g.scale.setScalar(1.15); b.mesh(g, -0.2, 1, 9.6, -0.9); const v = b.cannon(-0.2, 1, 9.6, V(-20, 11.6, 33.4), 1.75, g); b.link(a, L, { kind: 'cannon', via: v, cost: 3 }); b.link(L, X);
-  for (let i = 0; i < 6; i++) { const u = (i + 1) / 7; b.kit.coin(b.to(-0.2 - 19.8 * u, 3.6 + 8 * u + Math.sin(u * Math.PI) * 5.6, 9.6 + 23.8 * u)); } b.ring(-10, 13.4, 21.4, 8, 2.4);
+  const g = b.ctx.assets.model(`cannon_base_${b.theme.ride}`); g.scale.setScalar(1.15); b.mesh(g, -0.2, 1, 9.6, -0.9); const v = b.cannon(-0.2, 1, 9.6, V(-20, 11.6, 33.4), 1.32, g); b.link(a, L, { kind: 'cannon', via: v, cost: 3 }); b.link(L, X);
+  for (let i = 0; i < 6; i++) { const u = (i + 1) / 7; b.kit.coin(b.to(-0.2 - 19.8 * u, 3.6 + 8 * u + Math.sin(u * Math.PI) * 4, 9.6 + 23.8 * u)); } b.ring(-10, 13.4, 21.4, 8, 2.4);
   b.crystal(3, 1, 12.4); b.crystals[0].copy(b.to(-17.4, 15.2, 33.4)); b.deco('box_stacked', 2.6, 1, 11.4, { s: 0.8 }); b.deco('crates_stacked', -17.2, 11.6, 35.2, { s: 0.9 }); b.bonus(-21.6, 11.6, 34.6);
 }, 'across');
 chunk('chandeliers', 12, 2, 3, (b, E, X) => {

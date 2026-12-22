@@ -1,6 +1,7 @@
 // Puts chunks on top of each other round the core, wakes the ones that matter, forgets the ones under the lava.
 import * as THREE from 'three';
-import type { Ctx } from '../../core/types';
+import type { Ctx, SkillLevel } from '../../core/types';
+import { SKILL } from '../../game/bots';
 import type { Rng } from '../../core/math';
 import type { CharacterMotor } from '../../game/motor';
 import { Builder, LANE, SIDE, type Frame, type Node, type PowerKind } from './build';
@@ -13,7 +14,7 @@ export interface PlanItem { def: ChunkDef; d: number; crystal?: boolean; bonus?:
 export interface Floor extends Builder { }
 export interface Section { b: Builder; def: ChunkDef; item: PlanItem; y0: number; y1: number; entry: Node; awake: boolean; crystal: THREE.Vector3 | null; bonus: { kind: PowerKind; p: THREE.Vector3 } | null }
 
-const HP = Math.PI / 2;
+const HP = Math.PI / 2, RANKS: SkillLevel[] = [1, 2, 3, 4, 5];
 export class Tower {
   readonly sections: Section[] = []; readonly shell: Shell;
   /** Where the race ends: the ring on the tail, or for an endless tower the highest landing so far. */
@@ -44,7 +45,7 @@ export class Tower {
     b.finish(); this.sections.push(s); this.height = y1; this.goal = last ? b.nodes[b.nodes.length - 1] : X; return s;
   }
   /** Fills in "seconds to the goal" for every place. */
-  map(): void { const all: Node[] = []; for (const s of this.sections) all.push(...s.b.nodes); if (!all.includes(this.goal)) all.push(this.goal); solve(all, this.goal); }
+  map(): void { const all: Node[] = []; for (const s of this.sections) all.push(...s.b.nodes); if (!all.includes(this.goal)) all.push(this.goal); for (const r of RANKS) { solve(all, this.goal, SKILL[r].risk); for (const n of all) (n.by ??= [])[r] = n.left; } solve(all, this.goal); }
   section(i: number): Section | undefined { const o = this.sections[0]?.b.index ?? 0; return this.sections[i - o]; }
 
   /** Machines near a runner run; the rest sleep. They depend only on the time, so nothing is lost. */

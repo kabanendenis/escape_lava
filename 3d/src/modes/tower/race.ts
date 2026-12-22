@@ -17,7 +17,7 @@ export class Runner {
   state: RunnerState = 'run'; hearts = 3; t = 0;
   node: Node; safe: Node; best = Infinity;
   coins = 0; crystals = 0; finishedAt = 0; place = 1; highest = 0; falls = 0; burns = 0; outAt = 0;
-  boots = 0; magnet = 0; shield = 0; jet = 0;
+  vy = 0; boots = 0; magnet = 0; shield = 0; jet = 0;
   brain: Brain | null = null;
   readonly from = new THREE.Vector3(); readonly to = new THREE.Vector3(); cannon: Cannon | null = null; flyFor = 1.2;
   readonly intent: MoveIntent = emptyIntent();
@@ -100,7 +100,9 @@ export class Race {
   // ---- One runner ----
   /** Which place of the map is under the feet. */
   private where(r: Runner): void {
-    const m = r.motor; r.highest = Math.max(r.highest, m.pos.y); if (!m.grounded) return;
+    const m = r.motor, shot = m.vel.y > 12 && r.vy < 1 && m.state === 'move'; r.highest = Math.max(r.highest, m.pos.y); r.vy = m.vel.y;
+    // A spring throws you off again in the same step you land on it: that counts as having stood there.
+    if (!m.grounded && !shot) return;
     const n = this.stand(m.pos, r.node.chunk); if (!n) return;
     r.node = n; if (n.left < r.best) r.best = n.left; if (n.safe && n.p.y > this.lava + 1) r.safe = n;
     if (!this.entered.has(n.chunk)) { this.entered.add(n.chunk); const s = this.tower.section(n.chunk); if (s) { if (s.b.t0 < 0) { s.b.t0 = this.time; for (const f of s.b.onEnter) f(this.time); } if (s.item.surge) this.surge = 9; this.on.enter?.(n.chunk, r); } }
