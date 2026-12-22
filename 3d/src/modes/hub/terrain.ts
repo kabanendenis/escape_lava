@@ -147,6 +147,7 @@ export function buildSea(ctx: Ctx, dark: number): THREE.Mesh {
         #include <colorspace_fragment>
       }`,
   });
+  mat.addEventListener('dispose', () => depth.dispose());
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000, 1, 1).rotateX(-Math.PI / 2).translate(0, SEA, CENTER_Z), mat);
   mesh.renderOrder = 1; ctx.scene.add(mesh);
   return mesh;
