@@ -44,7 +44,15 @@ class ArenaMode implements GameMode {
     await ctx.assets.load(packsOf(this.place), (p) => progress(p * 0.7));
     this.fight = new Fight(ctx, { arena: this.place, teams: this.teams(players, diff), seed, crazy: this.crazy, auto: !!Number(setup.auto ?? 0) }); this.fight.build(); progress(0.9);
     this.humans = this.fight.men.filter((m) => m.spec.human !== undefined); this.view = new View(ctx, this.fight, GOAL); this.wire(); if (this.cup?.stage === 2) this.buildPodium();
-    this.fight.startRound(this.forced() ?? 'none'); this.view.snap(); if (!this.sim) this.view.intro(); progress(1);
+    this.fight.startRound(this.forced() ?? 'none'); this.view.snap(); if (!this.sim) this.view.intro(); if (!this.sim) this.rehearse(); progress(1);
+  }
+  private unhide: (() => void) | null = null; private frames = 0;
+  /** Everything that will ever be shown is drawn twice behind the loading screen, so that no shader is compiled during a fight. */
+  private rehearse(): void {
+    const { ctx } = this, was: [THREE.Object3D, boolean, boolean][] = []; ctx.scene.traverse((o) => { if (!o.visible) was.push([o, o.visible, o.frustumCulled]); });
+    for (const [o] of was) o.traverse((x) => { if (x.frustumCulled && !was.some((w) => w[0] === x)) was.push([x, x.visible, true]); }); for (const [o] of was) { o.visible = true; o.frustumCulled = false; }
+    ctx.fx.decal(_v.set(0, 0.05, 0), new THREE.Vector3(0, 1, 0), { size: 0.02 }); const trail = ctx.fx.trail({ life: 0.5 }); for (let i = 0; i < 4; i++) trail.push(new THREE.Vector3(i * 0.01, 0.1, 0), new THREE.Vector3(i * 0.01, 0.12, 0));
+    this.unhide = () => { for (const [o, v, f] of was) { o.visible = v; o.frustumCulled = f; } trail.clear(); this.unhide = null; };
   }
   private forced(): RuleId | null { const r = String(this.setup.rule ?? '') as RuleId; return RULE_IDS.includes(r) ? r : null; }
   private loadCup(o: ModeSetup, players: 1 | 2, seed: number): CupState {
@@ -66,7 +74,7 @@ class ArenaMode implements GameMode {
       return [we, foe.members.slice(0, Math.min(4, we.length + 1)).map((m, i) => make(m, (foe.members.length > we.length && i > 0 ? Math.max(1, lv - 1) : lv) as SkillLevel, RIVAL_ARMOUR[lv])).map((x, i) => (c.stage === 2 && i === 0 ? { ...x, weapon: arenaWeapon(weaponFor(CUP_TROPHY[c.cup])), shield: undefined } : x))]; // the last captain holds what you came for
     }
     const mates = count(o.allies, players === 2 || o.variant === 'duel' ? 0 : 1, 0, this.versus ? 3 : 4 - players), foes = count(o.enemies, this.versus ? 1 : 2, 1, 4), skins = [e.skin, 'hero_barbarian'], ours = bots(rng, mates, diff, lang, RIVAL_ARMOUR[diff], skins), theirs = bots(rng, this.versus ? foes - 1 : foes, diff, lang, RIVAL_ARMOUR[diff], [...skins, ...ours.map((x) => x.skin)]);
-    const used = new Set(ours.map((x) => x.name)); for (const t of theirs) if (used.has(t.name)) t.name = bots(rng, 1, diff, lang, 0, [])[0].name;
+    const used = new Set(ours.map((x) => x.name)); for (const t of theirs) { for (let i = 0; i < 40 && used.has(t.name); i++) t.name = bots(rng, 1, diff, lang, 0, [])[0].name; used.add(t.name); }
     return this.versus ? [[me(0), ...ours], [me(1), ...theirs]] : [[me(0), ...(players === 2 ? [me(1)] : []), ...ours], theirs];
   }
 
@@ -182,7 +190,9 @@ class ArenaMode implements GameMode {
     });
   }
 
-  update(dt: number, alpha: number): void { if (this.sim && !this.setup.show) return; this.view.update(dt, alpha); this.third?.anim.update(dt); }
+  update(dt: number, alpha: number): void {
+    if (this.unhide && ++this.frames > 3) this.unhide();
+    if (this.sim && !this.setup.show) return; this.view.update(dt, alpha); this.third?.anim.update(dt); }
   debugState(): Record<string, unknown> {
     const f = this.fight, r = (n: number): number => Math.round(n * 100) / 100;
     return { phase: this.phase, round: f.round, score: f.score, rule: f.rule, arena: this.place, t: r(f.arena.t), lens: this.lens.map(r), styles: this.styleWins, table: this.table, deaths: f.deaths, men: f.men.filter((m) => m.gone < 99).map((m) => ({ n: m.spec.name, team: m.team, lv: m.spec.level, st: m.spec.style, p: m.hero.motor.pos.toArray().map(r), hp: Math.round(m.f.hp), ar: Math.round(m.f.armour), alive: m.f.alive, state: m.hero.motor.state, plan: m.bot?.note, kos: m.f.kos, dealt: Math.round(m.f.dealt) })) };

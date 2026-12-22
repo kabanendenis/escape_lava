@@ -29,7 +29,7 @@ export interface FightSetup { arena: ArenaId; teams: [Spec[], Spec[]]; seed: num
 export interface Man { hero: Hero; f: Fighter; spec: Spec; team: number; bot: Bot | null; intent: MoveIntent; weapon: WeaponStats; /** Seconds since it was knocked out. */ gone: number; size: number; cause: KoCause | null; bites: number; bite: number; down: boolean }
 export interface Death { cause: KoCause; by: boolean; t: number; team: number; level: number }
 /** The lava takes this much at once. It is a second chance, not a bath. */
-export const LAVA_BITE = 75, HEALTH = 150;
+export const LAVA_BITE = 75, HEALTH = 160;
 const _v = new THREE.Vector3(), _n = { x: 0, y: 0, z: 0 }, _hit: Hit = { by: null, damage: 13, knock: new THREE.Vector3(), at: new THREE.Vector3(), heavy: true, sweeping: true, element: 'fire', lag: 0.07 };
 const WALLS = 26;
 

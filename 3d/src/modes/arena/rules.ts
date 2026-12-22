@@ -9,5 +9,5 @@ export const RULES: Record<RuleId, { icon: IconName; color: string }> = {
 export const RULE_IDS = Object.keys(RULES) as RuleId[];
 /** One or none; not the same twice, and nothing that makes no sense on this arena. */
 export function pickRule(rng: Rng, arena: string, last: RuleId): RuleId {
-  return rng.pick(RULE_IDS.filter((r) => r !== last && !(r === 'ice' && arena === 'frost') && !(r === 'walls' && arena === 'ship')));
+  return rng.pick(RULE_IDS.filter((r) => r !== last && !(r === 'ice' && arena === 'frost') && !(r === 'walls' && (arena === 'ship' || arena === 'gears'))));
 }

@@ -40,6 +40,6 @@ export function armsOf(style: Style, level: SkillLevel): Pick<Spec, 'weapon' | '
 export const HAMMER = (): WeaponStats => arenaWeapon(weaponFor('hammer_basalt'));
 
 export function bots(rng: Rng, n: number, level: SkillLevel, lang: 'ru' | 'en', armour: number, not: string[]): Spec[] {
-  const styles = rng.shuffle([...STYLES]);
-  return botCast(rng, n, level, lang, not).map((c, i) => ({ ...c, level, style: styles[i % 4], armour, plates: armour ? RIVAL_PLATES[level] : 0, decorations: rng.chance(0.4) ? [rng.pick(HATS)] : [], ...armsOf(styles[i % 4], level) }));
+  const styles = rng.shuffle([...STYLES]), hats = rng.shuffle([...HATS]);
+  return botCast(rng, n, level, lang, not).map((c, i) => ({ ...c, level, style: styles[i % 4], armour, plates: armour ? RIVAL_PLATES[level] : 0, decorations: rng.chance(0.3) ? [hats[i % hats.length]] : [], ...armsOf(styles[i % 4], level) }));
 }
