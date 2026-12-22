@@ -44,6 +44,7 @@ export function lift(c: THREE.Color): THREE.Color { c.getHSL(_h, THREE.SRGBColor
 const _h = { h: 0, s: 0, l: 0 };
 
 class Bucket {
+  copy(o: Bucket): this { for (const k of ['pos', 'nor', 'col', 'mat', 'uv', 'joint', 'weight', 'index'] as const) this[k] = o[k].slice(); return this; }
   pos: number[] = []; nor: number[] = []; col: number[] = []; mat: number[] = []; uv: number[] = []; joint: number[] = []; weight: number[] = []; index: number[] = [];
 }
 
@@ -59,6 +60,8 @@ export class Sculpt {
   private bones: [string, number][] = [];
   constructor(private readonly boneIndex: (name: string) => number = () => 0) {}
 
+  /** A copy to go on from: a hat on top of a finished skin. */
+  fork(): Sculpt { const s = new Sculpt(this.boneIndex); s.solid.copy(this.solid); s.air.copy(this.air); s.joints.push(...this.joints); s.bones = this.bones; return s; }
   /** Bones the next shapes follow. Two names share the weight, e.g. a shoulder plate between chest and arm. Left-side names end in 'l'. */
   on(a: string, b?: string, wb = 0.5): this { this.bones = b ? [[a, 1 - wb], [b, wb]] : [[a, 1]]; return this; }
   /** Heroes differ in size: everything after this is moved from the standard body to this one's. */
@@ -216,19 +219,22 @@ export class Sculpt {
     const full = this.full(), flip = full.determinant() < 0, P = pts.map((p) => new THREE.Vector3(...p).applyMatrix4(full)), b = this.solid;
     let lo = Infinity, hi = -Infinity; for (const p of pts) { lo = Math.min(lo, p[1]); hi = Math.max(hi, p[1]); }
     const top = lift(new THREE.Color(paint.c)), bot = lift(new THREE.Color(paint.d ?? shade(paint.c, -0.42))), along = paint.by === 't' && ts, limit = Math.cos(((paint.crease ?? 38) * Math.PI) / 180);
-    const key = P.map((p) => `${Math.round(p.x * 2e3)},${Math.round(p.y * 2e3)},${Math.round(p.z * 2e3)}`), around = new Map<string, number[]>(), fn: THREE.Vector3[] = [], area: number[] = [], tri: number[][] = [];
+    // corners in the same place share their light; everything is keyed by numbers, this loop is what putting on a new skin costs
+    const seen = new Map<number, number>(), spot = P.map((p) => { const k = (Math.round(p.x * 2e3) + 32768) * 4294967296 + (Math.round(p.y * 2e3) + 32768) * 65536 + Math.round(p.z * 2e3) + 32768; let i = seen.get(k); if (i === undefined) seen.set(k, (i = seen.size)); return i; });
+    const around: number[][] = Array.from({ length: seen.size }, () => []), fx: number[] = [], fy: number[] = [], fz: number[] = [], area: number[] = [], tri: number[][] = [];
     for (const f of faces) {
-      const q = flip ? [f[0], f[2], f[1]] : f; _a.subVectors(P[q[1]], P[q[0]]); _b.subVectors(P[q[2]], P[q[0]]); const n = new THREE.Vector3().crossVectors(_a, _b), l = n.length(); if (l < 1e-9) continue;
-      const id = tri.length; tri.push(q); fn.push(n.divideScalar(l)); area.push(l); for (const i of q) (around.get(key[i]) ?? around.set(key[i], []).get(key[i])!).push(id);
+      const q = flip ? [f[0], f[2], f[1]] : f; _a.subVectors(P[q[1]], P[q[0]]); _b.subVectors(P[q[2]], P[q[0]]); _a.cross(_b); const l = _a.length(); if (l < 1e-9) continue;
+      const id = tri.length; tri.push(q); fx.push(_a.x / l); fy.push(_a.y / l); fz.push(_a.z / l); area.push(l); for (const i of q) around[spot[i]].push(id);
     }
-    const share = this.weights(this.bones), made = new Map<string, number>();
-    tri.forEach((q, id) => { for (const i of q) {
-      _v.set(0, 0, 0); for (const o of around.get(key[i])!) if (fn[o].dot(fn[id]) >= limit) _v.addScaledVector(fn[o], area[o]); _v.normalize();
-      const k = `${i}|${Math.round(_v.x * 50)},${Math.round(_v.y * 50)},${Math.round(_v.z * 50)}`; let at = made.get(k);
+    const share = this.weights(this.bones), made = new Map<number, number>();
+    tri.forEach((q, id) => { const nx = fx[id], ny = fy[id], nz = fz[id]; for (const i of q) {
+      let x = 0, y = 0, z = 0; for (const o of around[spot[i]]) if (fx[o] * nx + fy[o] * ny + fz[o] * nz >= limit) { const w = area[o]; x += fx[o] * w; y += fy[o] * w; z += fz[o] * w; }
+      const l = Math.hypot(x, y, z) || 1; x /= l; y /= l; z /= l;
+      const k = ((i * 128 + Math.round(x * 50) + 50) * 128 + Math.round(y * 50) + 50) * 128 + Math.round(z * 50) + 50; let at = made.get(k);
       if (at === undefined) {
         at = b.pos.length / 3; made.set(k, at);
         const t = along ? ts![i] : hi > lo ? 1 - (pts[i][1] - lo) / (hi - lo) : 0, [j, w] = bones ? this.weights(bones[i]) : share; _c.copy(top).lerp(bot, t);
-        b.pos.push(P[i].x, P[i].y, P[i].z); b.nor.push(_v.x, _v.y, _v.z); b.col.push(_c.r, _c.g, _c.b); b.mat.push(paint.rough ?? 0.72, paint.metal ?? 0, (paint.glow ?? 0) + ((paint.glowTo ?? paint.glow ?? 0) - (paint.glow ?? 0)) * t, code(paint)); b.joint.push(...j); b.weight.push(...w);
+        b.pos.push(P[i].x, P[i].y, P[i].z); b.nor.push(x, y, z); b.col.push(_c.r, _c.g, _c.b); b.mat.push(paint.rough ?? 0.72, paint.metal ?? 0, (paint.glow ?? 0) + ((paint.glowTo ?? paint.glow ?? 0) - (paint.glow ?? 0)) * t, code(paint)); b.joint.push(j[0], j[1], j[2], j[3]); b.weight.push(w[0], w[1], w[2], w[3]);
         if (paint.beat === 'flicker') b.mat[b.mat.length - 1] = 4 + Math.min(0.99, ts ? ts[i] : 1 - t); // solid fire sways, the tip most
       }
       b.index.push(at);

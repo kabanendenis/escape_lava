@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import type { Ctx, MoveIntent } from '../core/types';
 import { clamp, wrapAngle } from '../core/math';
+import { weaponModel } from './armoury';
 import type { Character } from './character';
 import type { CharacterMotor } from './motor';
 
@@ -74,7 +75,7 @@ export class Fighter implements Target {
     this.equip(this.weapon); if (o.shield) o.character.hold('l', o.shield);
   }
   equip(w: WeaponStats): void {
-    this.weapon = w; this.character.hold('r', w.model);
+    this.weapon = w; this.character.hold('r', w.model && weaponModel(this.combat.ctx.assets, w.id, w.model));
     this.character.idle = w.twoHanded ? 'Melee_2H_Idle' : w.model ? 'Idle_A' : 'Melee_Unarmed_Idle';
   }
   center(out: THREE.Vector3): THREE.Vector3 { return out.copy(this.motor.pos).setY(this.motor.pos.y + 1.15); }

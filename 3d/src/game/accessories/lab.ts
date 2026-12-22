@@ -3,6 +3,7 @@
 //   ?sheet=skins&only=cyber,magma&turn=0,2.6,3.14   contact sheet; also sheet=plain | hats | garlands | auras | trails | armour | weapons | shields
 //   &clip=Running_A&speed=9&up=0              pose, and how it moves through the world (capes, wings)
 //   &cols=3&far=1&env=volcano&skin=cyber&hero=knight&zoom=1&beat=0.1&level=12
+//   &ghost=1&flash=0.6&dissolve=0.4           what a fight does to them
 //   ?rack=weapon | shield                    the things alone, large
 //   ?stage=weapon&skin=&with=&weapon=&level=  the shop's stage, `t` seconds after the thing was put on
 //   ?perf=8                                   that many fully dressed heroes, prints draw calls and triangles
@@ -31,7 +32,7 @@ const size = () => { renderer.setSize(innerWidth, innerHeight); post.setSize(inn
 function stand(o: Outfit, x: number, y: number, z: number, turn: number, clip: string, phase: number): void {
   const h = new THREE.Group(), speed = num('speed', clip.startsWith('Running') ? 9 : 0), up = num('up', clip === 'Jump_Idle' ? 6 : 0); h.add(o.model); scene.add(h); h.rotation.y = turn;
   const m = new THREE.AnimationMixer(o.model), c = assets.clips(rigOf(o.hero)).get(clip) ?? assets.clips(rigOf(o.hero)).get('Idle_A')!; m.clipAction(c).play(); m.setTime(phase * c.duration);
-  walk.push((i, dt) => { h.position.set(x - Math.sin(turn) * speed * i * dt, y - up * i * dt, z - Math.cos(turn) * speed * i * dt); h.updateMatrixWorld(true); o.update(dt); }); live.push({ o, m });
+  walk.push((i, dt) => { h.position.set(x - Math.sin(turn) * speed * i * dt, y - up * i * dt, z - Math.cos(turn) * speed * i * dt); h.updateMatrixWorld(true); o.update(dt); }); live.push({ o, m }); if (q.has('ghost')) o.ghost(true); o.flash(num('flash', 0)); if (q.has('dissolve')) o.dissolve(num('dissolve', 0));
 }
 
 const walk: ((stepsLeft: number, dt: number) => void)[] = [];

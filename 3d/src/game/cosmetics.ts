@@ -41,6 +41,8 @@ interface Gear { solid: THREE.BufferGeometry | null; air: THREE.BufferGeometry |
 const gears = new Map<string, Gear>(); let clock = 0;
 /** Outfits nobody wears any more; the shop tries on hundreds. */
 const KEEP_GEARS = 24;
+/** Finished skins without decorations and armour, so that another hat costs only the hat. */
+const bases = new Map<string, { s: Sculpt; motion: Motion[] }>(), KEEP_BASES = 6;
 
 const IDENTITY = new THREE.Matrix4();
 const place = (x: number, y: number, z: number, s: number, from: number): THREE.Matrix4 => new THREE.Matrix4().makeTranslation(x, y, z).scale(new THREE.Vector3(s, s, s)).multiply(new THREE.Matrix4().makeTranslation(0, -from, 0));
@@ -53,12 +55,18 @@ const PLAIN: SkinArt = { paint: BONY };
 
 function sculpt(def: SkinDef, art: SkinArt, hero: HeroId, wears: readonly DecorDef[], armour: number, rigid: readonly THREE.Mesh[], palette: THREE.Texture, bones: readonly THREE.Bone[]): Gear {
   const index = (n: string): number => { const i = bones.findIndex((b) => b.name === n); if (i < 0) throw new Error(`wardrobe: hero "${hero}" has no bone "${n}"`); return i; };
-  const s = new Sculpt(index), motion: Motion[] = [], hatOn = wears.some((d) => d.slot === 'hat'), kit: Kit = { s, motion, look: def.look, skin: def.id, hat: hatOn }, body = bodyOf(hero);
-  if (hero === def.hero) { for (const a of def.look.accessories) ACCESSORIES[a](kit); art.extra?.(kit); }
-  for (const m of rigid) { // the skeletons' helmet, hood and hat are loose meshes: bake them in, a hat replaces them
-    if (hatOn) continue; const part = /hood|helmet|hat|cape/i.exec(m.name)?.[0].toLowerCase() ?? 'helmet', uv = m.geometry.getAttribute('uv'); let bone: THREE.Object3D | null = m.parent; while (bone && !(bone as THREE.Bone).isBone) bone = bone.parent;
-    s.on(bone?.name ?? 'head').fit(m.matrixWorld).at().import(m.geometry, { c: '#ffffff' }, (i, out) => paletteAt(palette, uv.getX(i), uv.getY(i), art.paint, part, out)); s.fit(null);
+  const hatOn = wears.some((d) => d.slot === 'hat'), body = bodyOf(hero), key = `${hero}|${hero === def.hero ? def.id : ''}|${hatOn}`; let base = bases.get(key);
+  if (!base) {
+    const s = new Sculpt(index), motion: Motion[] = [], kit: Kit = { s, motion, look: def.look, skin: def.id, hat: hatOn };
+    if (hero === def.hero) { for (const a of def.look.accessories) ACCESSORIES[a](kit); art.extra?.(kit); }
+    for (const m of rigid) { // the skeletons' helmet, hood and hat are loose meshes: bake them in, a hat replaces them
+      if (hatOn) continue; const part = /hood|helmet|hat|cape/i.exec(m.name)?.[0].toLowerCase() ?? 'helmet', uv = m.geometry.getAttribute('uv'); let bone: THREE.Object3D | null = m.parent; while (bone && !(bone as THREE.Bone).isBone) bone = bone.parent;
+      s.on(bone?.name ?? 'head').fit(m.matrixWorld).at().import(m.geometry, { c: '#ffffff' }, (i, out) => paletteAt(palette, uv.getX(i), uv.getY(i), art.paint, part, out)); s.fit(null);
+    }
+    base = { s, motion };
   }
+  bases.delete(key); bases.set(key, base); if (bases.size > KEEP_BASES) bases.delete(bases.keys().next().value!);
+  const s = base.s.fork(), motion = [...base.motion], kit: Kit = { s, motion, look: def.look, skin: def.id, hat: hatOn };
   s.fit(body); if (armour > 0) armourPlates(kit, armourTier(armour), { shoulders: !art.shoulders && !(hero !== def.hero) });
   for (const d of wears) { s.fit(d.slot === 'hat' ? headOf(hero) : body); if (d.slot === 'hat') HATS[d.id]?.(kit, d); else if (d.slot === 'garland') GARLANDS[d.id]?.(kit, d); else if (d.slot === 'aura') AURAS[d.id]?.(kit, d); }
   return { solid: s.bake('solid', bones.length), air: s.bake('air', bones.length), joints: s.joints, motions: motion, users: 0, used: 0 };
@@ -109,6 +117,9 @@ export function dress(assets: Assets, o: DressOptions): Outfit {
       if (glows) material.emissiveIntensity = GLOW_MAX * (beat === 'bass' ? 0.42 + 0.95 * BASS(t) : beat === 'cracks' ? 0.85 + 0.3 * Math.sin(t * 1.7) * Math.sin(t * 0.9 + 1) : 0.9 + 0.16 * Math.sin(t * 2.2));
       if (wakes.length) { at.setFromMatrixPosition(model.matrixWorld); let seen = true; for (let n: THREE.Object3D | null = model; n; n = n.parent) if (!n.visible) { seen = false; break; } const e = model.matrixWorld.elements, scale = Math.hypot(e[4], e[5], e[6]); for (let i = 0; i < wakes.length; i++) wakes[i].update(dt, at, seen, scale); }
     },
-    dispose() { if (!alive) return; alive = false; g.users--; for (const w of wakes) w.dispose(); for (const m of mats) m.dispose(); solid?.removeFromParent(); air?.removeFromParent(); disposeHero(model); },
+    dispose() { if (!alive) return; alive = false; g.users--; for (const w of wakes) w.dispose(); for (const m of mats) m.dispose(); solid?.removeFromParent(); air?.removeFromParent(); disposeHero(model);
+      // The body's geometry is a thin wrapper round buffers that all heroes share: let go of those first, or dispose() would delete them under the others.
+      const own = mesh.geometry; for (const n of Object.keys(own.attributes)) own.deleteAttribute(n); own.setIndex(null); own.dispose();
+    },
   };
 }

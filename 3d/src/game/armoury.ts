@@ -27,9 +27,9 @@ function build(id: string, design: (s: Sculpt) => void): THREE.Group {
   return o;
 }
 
-/** A new copy of any weapon from the catalogue; null for bare fists. A plain KayKit model name works too. */
-export function weaponModel(assets: Assets, id: string | null | undefined): THREE.Object3D | null {
-  if (!id || id === 'none') return null; const d = ARSENAL[id]; return d ? build(id, d) : assets.model(id);
+/** A new copy of any weapon from the catalogue; null for bare fists. For ids of your own give the KayKit model to use instead. */
+export function weaponModel(assets: Assets, id: string | null | undefined, model?: string): THREE.Object3D | null {
+  if (!id || id === 'none') return null; const d = ARSENAL[id]; return d ? build(id, d) : assets.model(model ?? id);
 }
 export const SHIELDS = Object.keys(SHIELD_ART) as readonly string[];
 /** A new copy of a shield: one of SHIELDS, or a plain KayKit model name. */

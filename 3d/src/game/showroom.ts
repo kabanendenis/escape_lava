@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import type { App } from '../core/app';
 import { rigOf } from '../core/assets';
-import { decorById, weaponById, type WeaponClass } from '../core/catalog';
+import { decorById, skinById, weaponById, type WeaponClass } from '../core/catalog';
 import { clamp, damp } from '../core/math';
 import type { SfxName } from '../core/audio';
 import { airMaterial, gearMaterial, lookUniforms, type LookUniforms } from './accessories/materials';
@@ -107,6 +107,8 @@ export class Showroom {
 
   // ------------------------------------------------------------------------------------------------------------------ inside
 
+  /** Heroes with wings need a wider picture. */
+  private get wings(): boolean { return skinById(this.now?.skin).look.accessories.includes('wings_fire'); }
   private wear(): void {
     const w = this.next!, old = this.now; this.next = null; this.now = w; const skin = `${w.skin}|${w.armour ?? 0}|${w.decorations.join()}`, weapon = w.weapon ?? 'none', first = !old;
     const changed = skin !== this.worn || weapon !== this.held || (this.kind === 'board' && w.board !== this.boardId);
@@ -149,7 +151,7 @@ export class Showroom {
 
   /** The camera keeps the whole thing in the picture, whatever shape the free part of the window has. */
   private place(dt: number): void {
-    const s = SHOTS[this.shot], tan = Math.tan((FOV * Math.PI) / 360), aspect = clamp(this.camera.aspect, 0.3, 3), d = Math.max(s.h / 2 / tan, s.w / 2 / (tan * aspect)) + 0.6, c = this.cam;
+    const s = SHOTS[this.shot], tan = Math.tan((FOV * Math.PI) / 360), aspect = clamp(this.camera.aspect, 0.3, 3), d = Math.max(s.h / 2 / tan, (this.shot === 'skin' && this.wings ? 4.7 : s.w) / 2 / (tan * aspect)) + 0.6, c = this.cam;
     if (!this.placed) { this.placed = true; c.y = s.y; c.d = d * 1.12; } c.y = damp(c.y, s.y, 5, dt); c.d = damp(c.d, d, 4, dt);
     this.camera.position.set(FAR.x + Math.sin(this.t * 0.23) * 0.12, FAR.y + c.y + c.d * 0.09, FAR.z + c.d); this.camera.lookAt(FAR.x, FAR.y + c.y - 0.04, FAR.z);
   }
@@ -183,11 +185,11 @@ function crater(s: Sculpt): void {
   s.lathe([[2.62, -1.2], [2.62, -0.52], [2.50, -0.42], [2.06, -0.42], [2.02, -0.40]], dark, { seg: 12 }); s.lathe([[1.94, -0.46], [1.94, -0.12], [1.86, -0.045], [1.40, -0.045]], stone, { seg: 12 }); s.lathe([[1.42, -0.06], [1.42, -0.012], [1.38, 0], [0.001, 0]], { ...stone, c: '#4d4649', d: '#4d4649' }, { seg: 36 });
   s.at().loft(circle(1.99, 36, -0.40), () => 0.055, hot, { sides: 5, closed: true }); s.loft(circle(1.44, 40, -0.035), () => 0.028, gold, { sides: 5, closed: true });
   for (let i = 0; i < 12; i++) { const a = i * 30 + 15, p = around(a, -0.044, 1.655); s.at(p[0], p[1], p[2], -Math.PI / 2, 0, 0); s.at(p[0], p[1], p[2], 0, (a * Math.PI) / 180, 0).hull([[-0.10, 0, -0.10], [0.10, 0, -0.10], [0.13, 0, 0.10], [-0.13, 0, 0.10], [-0.08, 0.018, -0.08], [0.08, 0.018, -0.08], [0.11, 0.018, 0.08], [-0.11, 0.018, 0.08]], i % 3 ? { ...dark, c: '#2e292c' } : { ...hot, glow: 1.8, beat: 'breathe', phase: i / 12 }); }
-  // the pool: brightest near the podium
-  s.at().lathe([[2.55, -1.02], [3.4, -1.04], [4.6, -1.06], [6.5, -1.08], [22, -1.1]], { c: '#ff8a24', d: '#1c0806', by: 't', glow: 0.75, glowTo: 0.0, beat: 'cracks', rough: 0.6, crease: 60 }, { seg: 28 });
+  // the pool: brightest near the podium (`t` runs from the far edge inwards)
+  s.at().lathe([[2.55, -1.02], [3.4, -1.04], [4.6, -1.06], [6.5, -1.08], [22, -1.1]], { c: '#0a0505', d: '#c2410c', by: 't', glow: 0, glowTo: 1.1, beat: 'cracks', rough: 1, crease: 60 }, { seg: 28 });
   const r = seeded(77); for (let i = 0; i < 17; i++) { const a = r() * Math.PI * 2, q = 3.0 + r() * 4.5, k = 0.22 + r() * 0.34; s.at(Math.sin(a) * q, -1.0, Math.cos(a) * q * (Math.cos(a) > 0 ? 0.62 : 1), 0, r() * 3).rock(k * 1.5, k * 0.45, k * 1.2, 200 + i, { ...dark, crease: 14 }, 13); }
   for (const [x, z, k] of [[-2.55, -1.35, 0.40], [2.6, -1.2, 0.46], [2.2, 1.75, 0.27], [-2.35, 1.6, 0.30]] as const) { s.at(x, -0.72 + k * 0.4, z); hotRock(s, k, k * 0.9, k, Math.round(k * 100), '#8d827c', '#ff7a1a', 2.2, 11); }
   // organ pipes of basalt behind, higher towards the sides, so the hero stands in a gate
-  for (let i = 0; i < 34; i++) { const a = ((i / 33) * 2 - 1) * 1.75, side = Math.abs(a) / 1.75, q = 6.4 + r() * 2.8 + (1 - side) * 1.6, h = 0.5 + side * 4.6 + r() * 1.5, w = 0.44 + r() * 0.26; s.at(Math.sin(a) * q, -1.15, -Math.cos(a) * q, (r() - 0.5) * 0.06, r() * 2, (r() - 0.5) * 0.06).lathe([[w, 0], [w, h], [w * 0.84, h + 0.10], [0.001, h + 0.12]], { c: '#2f2c36', d: '#1c0f10', rough: 0.85, crease: 14 }, { seg: 6 }); }
+  for (let i = 0; i < 34; i++) { const a = ((i / 33) * 2 - 1) * 1.75, side = Math.abs(a) / 1.75, q = 6.4 + r() * 2.8 + (1 - side) * 1.6, h = 0.5 + side * 4.6 + r() * 1.5, w = 0.44 + r() * 0.26; s.at(Math.sin(a) * q, -1.15, -Math.cos(a) * q, (r() - 0.5) * 0.06, r() * 2, (r() - 0.5) * 0.06).lathe([[w, 0], [w, h], [w * 0.84, h + 0.10], [0.001, h + 0.12]], { c: '#232128', d: '#160c0c', rough: 0.85, crease: 14 }, { seg: 6 }); }
   for (let i = 0; i < 34; i++) { const a = r() * Math.PI * 2, q = 2.2 + r() * 3.4; s.at().mote('mote', [Math.sin(a) * q, -0.9 + r() * 0.6, Math.cos(a) * q * (Math.cos(a) > 0 ? 0.55 : 1)], [(r() - 0.5) * 1.3, 2.6 + r() * 2.2, (r() - 0.5) * 1.3], 0.018 + r() * 0.020, r() > 0.4 ? '#ff9a3a' : '#ffc46a', 0.10 + r() * 0.10, r()); }
 }
