@@ -14,7 +14,7 @@ import { weaponFor } from '../../game/loadout';
 import type { EnvPreset } from '../../fx/sky';
 import { groundMaterial } from './ground';
 import { buildSea, buildTerrain, heightAt } from './terrain';
-import { decorate } from './props';
+import { decorate, lights } from './props';
 import { clearDiscs, dropSign, fonts, portalDisc, sign, tickDiscs } from './portal';
 import { Train } from './train';
 import { FIELD, JETTY, PORTALS, RECORDS, RIVER, SHOP, START, TREE, VOLCANO, type PortalId } from './layout';
@@ -56,7 +56,7 @@ class Hub implements GameMode {
     const wet = bed.findIndex((p) => p.y < 0.75), run = wet > 0 ? bed.slice(0, wet + 1) : bed; run[run.length - 1].y = -0.25; for (let i = 1; i < run.length; i++) run[i].y = Math.min(run[i].y, run[i - 1].y - 0.05);
     ctx.fx.createLavafall({ points: run, width: 4.4, widthEnd: 7.5, speed: 3, open: 0.6, thickness: 0.05 }); ctx.fx.emitter('steam', { position: run[run.length - 1], scale: 2.2, area: 4 });
     const kit = (this.kit = new Kit(ctx)); this.combat = new Combat(ctx);
-    decorate(ctx, kit, this.wind); progress(0.86);
+    decorate(ctx, kit, this.wind); lights(ctx, env === 'night' ? 1 : env === 'sunset' ? 0.7 : 0); progress(0.86);
     this.train = new Train(ctx);
     for (const p of PORTALS) this.gate(p);
     this.label('shop', null, '#ffc247', SHOP.x, SHOP.h + 6.6, SHOP.z, 7); this.label('records', null, '#ffc247', RECORDS.x, RECORDS.h + 6.4, RECORDS.z, 8);
