@@ -141,13 +141,14 @@ export class Miner {
   burn(must = false): void {
     const { motor: m, game: g } = this; if (this.onOut) { this.onOut(); return; } if (this.frozen && !must) return;
     if (this.invuln > 0 && !must) { if (m.vel.y < 6) m.bounce(13); return; }
+    if (!g.rules.danger) { this.invuln = 0.4; if (must) { const h = g.level.haven(this); if (h) m.teleport(h); return; } g.sfx('splash_lava', m.pos, 0.6); g.ctx.fx.burst('lava_splash', m.pos); this.body.flash(); m.bounce(17); return; }
     this.hearts--; this.burns++; this.invuln = 1.5; g.hudDirty = true; g.sfx('splash_lava', m.pos, 0.9); g.sfx('hurt', m.pos, 0.8); g.ctx.fx.burst('lava_splash', m.pos); g.ctx.engine.shake(0.5); this.body.flash(); g.onBurn?.(this);
     if (this.hearts <= 0) { g.respawn(this); return; }
     // Up like a cork, and back towards the last dry place.
     m.bounce(17); const back = this.lastSafe(); if (back) { _v.copy(back).sub(m.pos).setY(0); const d = _v.length(); if (d > 0.3) { _v.multiplyScalar(Math.min(7, d * 1.6) / d); m.vel.x = _v.x; m.vel.z = _v.z; } }
   }
   /** Something heavy hit. */
-  hurt(kx: number, ky: number, kz: number): void { if (this.onOut) { this.motor.knock(kx, ky, kz, 0.4); return; } if (this.invuln > 0 || this.frozen) return; const g = this.game; this.hearts--; this.burns++; this.invuln = 1.6; g.hudDirty = true; g.sfx('hurt', this.motor.pos, 0.8); g.ctx.engine.shake(0.5); this.body.flash(); this.motor.knock(kx, ky, kz, 0.4); if (this.hearts <= 0) g.respawn(this); }
+  hurt(kx: number, ky: number, kz: number): void { if (this.onOut || !this.game.rules.danger) { this.motor.knock(kx, ky, kz, 0.4); return; } if (this.invuln > 0 || this.frozen) return; const g = this.game; this.hearts--; this.burns++; this.invuln = 1.6; g.hudDirty = true; g.sfx('hurt', this.motor.pos, 0.8); g.ctx.engine.shake(0.5); this.body.flash(); this.motor.knock(kx, ky, kz, 0.4); if (this.hearts <= 0) g.respawn(this); }
   heal(n = 1): void { this.hearts = clamp(this.hearts + n, 0, this.maxHearts); this.game.hudDirty = true; }
   /** Followers who are far behind walk in the footsteps: the newest one within reach, or else the nearest. */
   footprint(p: THREE.Vector3, reach: number, out: THREE.Vector3): boolean {

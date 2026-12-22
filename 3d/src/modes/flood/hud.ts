@@ -37,11 +37,11 @@ export class FloodHud {
   constructor(readonly ctx: Ctx, readonly g: Game) {
     const u = ctx.ui.hud, duo = g.miners.length > 1; this.icons = new BlockIcons(g.world); if (duo) u.layout(ctx.engine.views); this.panes = g.miners.map((m, i) => new Pane(this, i as ViewId, m));
     const at = duo ? ('both' as const) : (0 as const); this.tide = u.timer({ view: at, zone: 'tc', icon: 'lava', low: 10000, label: s('tideIn') }); this.tide.el.hidden = true; this.goal.append(icon('flag'), this.goalText); this.goal.hidden = true;
-    (this.tide.el.parentElement ?? ctx.ui.hud.zone('tc')).append(this.goal); this.coins = u.counter({ view: 0, zone: 'tl', icon: 'coin', tone: 'gold', value: 0 }); ctx.ui.hud.el.append(this.fade, this.skip); this.skip.hidden = true;
+    (this.tide.el.parentElement ?? ctx.ui.hud.zone('tc')).append(this.goal); this.coins = u.counter({ view: 0, zone: 'tl', icon: 'coin', tone: 'gold', value: 0 }); if (!g.rules.danger) { this.coins.el.hidden = true; for (const p of this.panes) p.hearts.el.hidden = true; } ctx.ui.hud.el.append(this.fade, this.skip); this.skip.hidden = true;
     this.off = onLang(() => { this.shown = -1; });
   }
   /** Mouse and keyboard at a glance, for the first seconds of the first levels. */
-  help(): void { if (this.ctx.ui.device === 'touch' || this.g.miners.length > 1) return; this.keys = div('fl-keys', h('span', null, icon('pickaxe'), s('kDig')), h('span', null, icon('block'), s('kPlace')), h('span', null, icon('eye'), s('kView'))); this.ctx.ui.hud.zone('bc').prepend(this.keys); const k = this.keys; setTimeout(() => k.classList.add('off'), 14000); setTimeout(() => k.remove(), 14600); }
+  help(free = false): void { if (this.ctx.ui.device === 'touch' || this.g.miners.length > 1) return; this.keys = div('fl-keys', h('span', null, icon('pickaxe'), s('kDig')), h('span', null, icon('block'), s('kPlace')), h('span', null, icon('eye'), s('kView')), free ? h('span', null, icon('bag'), s('kAll')) : null, free ? h('span', null, icon('up'), s('kFly')) : null); this.ctx.ui.hud.zone('bc').prepend(this.keys); const k = this.keys; setTimeout(() => k.classList.add('off'), 14000); setTimeout(() => k.remove(), 14600); }
   draw(cams: readonly THREE.PerspectiveCamera[], dt: number): void {
     const g = this.g, t = g.tide; for (let i = 0; i < this.panes.length; i++) this.panes[i].draw(cams[i] ?? cams[0], dt); g.hudDirty = false; this.coins.set(g.coins);
     if (this.shown !== g.goalId || (g.goalVars && this.vars !== String(Object.values(g.goalVars)))) { const pop = this.shown !== g.goalId; this.shown = g.goalId; this.vars = g.goalVars ? String(Object.values(g.goalVars)) : ''; this.goal.hidden = !g.goalKey; if (g.goalKey) this.goalText.textContent = s(g.goalKey, g.goalVars); if (pop) replay(this.goal, 'pop'); }

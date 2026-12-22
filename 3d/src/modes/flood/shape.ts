@@ -20,6 +20,8 @@ export class Land {
   readonly taken: Uint8Array;
   /** Lava that is there from the start; made on first use. */
   lava: Uint8Array | undefined;
+  /** What a player has built, in a saved world. */
+  placed: Uint8Array | undefined;
   constructor(readonly dims: Dims, readonly seed: number, look: Look) {
     this.grid = new Grid(dims); this.rng = new Rng(seed); this.noise = new Noise(seed); this.look = look; this.h = new Float32Array(dims.w * dims.d); this.taken = new Uint8Array(dims.w * dims.d);
   }

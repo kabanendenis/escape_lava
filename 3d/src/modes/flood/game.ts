@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import type { Ctx, ModeSetup, SkillLevel } from '../../core/types';
 import type { IconName } from '../../ui/icons';
 import type { SfxName } from '../../core/audio';
+import type { EnvPreset } from '../../fx/sky';
 import type { BurstOptions } from '../../fx/fx';
 import { Rng, clamp } from '../../core/math';
 import { separate, type CharacterMotor } from '../../game/motor';
@@ -27,6 +28,8 @@ export class Game {
   readonly miners: Miner[] = []; readonly folk: Folk[] = []; readonly raiders: Raider[] = []; readonly combat: Combat; readonly tide: Tide; readonly rng: Rng;
   readonly rules: Rules = { digSpeed: 1, pickAny: false, danger: true, ores: true };
   time = 0; coins = 0; gems = 0; /** Hearts were emptied: costs the tidy crystal. */ respawns = 0; hudDirty = true; raidDig = 1; over: Result | null = null; level!: Level; difficulty: SkillLevel = 3;
+  /** Another sky while the game runs. */
+  setEnv: ((e: EnvPreset) => void) | null = null;
   /** The one line that says what to do, and where. */
   goalKey: Key | null = null; goalVars: Record<string, string | number> | undefined; readonly goalAt = new THREE.Vector3(); goalOn = false; goalId = 0;
   /** A clock that is not the tide's. */

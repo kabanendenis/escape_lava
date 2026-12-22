@@ -6,8 +6,8 @@ import type { SimJob, SimReply } from './protocol';
 
 let sim: LavaSim | null = null;
 const send = (m: SimReply, t: Transferable[]): void => (self as unknown as DedicatedWorkerGlobalScope).postMessage(m, t);
-function start(dims: Dims, blocks: Uint8Array, lava: Uint8Array, sea: 'lava' | 'none', level: number): void {
-  sim = new LavaSim(new Grid(dims, blocks), lava); if (sea === 'lava') sim.initSea(level); sim.wakeAll();
+function start(dims: Dims, blocks: Uint8Array, lava: Uint8Array, sea: 'lava' | 'none', level: number, placed?: Uint8Array): void {
+  sim = new LavaSim(new Grid(dims, blocks), lava); if (placed) sim.placed.set(placed); if (sea === 'lava') sim.initSea(level); sim.wakeAll();
 }
 self.onmessage = (e: MessageEvent<SimJob>) => {
   const j = e.data, t0 = performance.now();
@@ -15,7 +15,7 @@ self.onmessage = (e: MessageEvent<SimJob>) => {
     const r = generate(j.dims, { ...j.options, seaLevel: j.seaLevel }); start(j.dims, r.grid.blocks, r.lava, j.sea, j.seaLevel);
     const blocks = r.grid.blocks.slice(), lava = (sim as LavaSim).lava.slice(); send({ kind: 'world', blocks, lava, spots: r.spots, ms: performance.now() - t0 }, [blocks.buffer, lava.buffer]); return;
   }
-  if (j.kind === 'load') { start(j.dims, j.blocks, j.lava, j.sea, j.seaLevel); const blocks = j.blocks.slice(), lava = (sim as LavaSim).lava.slice(); send({ kind: 'world', blocks, lava, spots: null, ms: performance.now() - t0 }, [blocks.buffer, lava.buffer]); return; }
+  if (j.kind === 'load') { start(j.dims, j.blocks, j.lava, j.sea, j.seaLevel, j.placed); const blocks = j.blocks.slice(), lava = (sim as LavaSim).lava.slice(); send({ kind: 'world', blocks, lava, spots: null, ms: performance.now() - t0 }, [blocks.buffer, lava.buffer]); return; }
   if (!sim) return;
   if (j.kind === 'source') sim.addSource(j.i, j.rate, j.total);
   else if (j.kind === 'clearSources') sim.clearSources();

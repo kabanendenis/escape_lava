@@ -17,8 +17,10 @@ import { HEADLESS, makeBody, nothing } from './body';
 import { Land } from './shape';
 
 import { levelSpec } from './levels';
+import { Free, freeSpec } from './levels/free';
 import { endlessSpec } from './levels/endless';
 import type { Level, Spec } from './levels/level';
+import type { EnvPreset } from '../../fx/sky';
 import { s } from './strings';
 
 /** Light of the sky and from the ground for the block shader, matched by eye to the presets of fx/sky.ts. */
@@ -37,12 +39,12 @@ class Flood implements GameMode {
 
   async init(ctx: Ctx, setup: ModeSetup, progress: (p: number) => void): Promise<void> {
     this.ctx = ctx; this.setup = setup; const variant = String(setup.variant ?? 'levels'), duo = setup.players === 2, q = ctx.quality;
-    const spec = (this.spec = variant === 'endless' ? endlessSpec(Number(setup.seed ?? Math.floor(Math.random() * 1e9))) : levelSpec(Number(setup.level ?? 1)));
+    const spec = (this.spec = variant === 'free' ? await freeSpec(setup) : variant === 'endless' ? endlessSpec(Number(setup.seed ?? Math.floor(Math.random() * 1e9))) : levelSpec(Number(setup.level ?? 1)));
     ctx.fx.environment(spec.env, {});
     const land = new Land(spec.dims, Number(setup.seed ?? spec.seed), spec.look); spec.build(land); progress(0.1);
     const sun = HEADLESS ? new THREE.Vector3(0.5, 0.7, 0.4) : _v.copy(ctx.fx.sun.position).sub(ctx.fx.sun.target.position).normalize().clone();
-    const world = (this.world = await VoxelWorld.create({ renderer: ctx.engine.renderer, dims: spec.dims, blocks: land.grid.blocks, lava: land.lava, sea: 'lava', seaLevel: spec.sea, tile: q.tier === 'low' ? 64 : 128, fancyLeaves: q.tier !== 'low', sun }, (p) => progress(0.1 + p * 0.75)));
-    ctx.scene.add(world.group); const am = AMBIENT[spec.env]; world.setAmbient(new THREE.Color(am.sky), new THREE.Color(am.bounce), am.k);
+    const world = (this.world = await VoxelWorld.create({ renderer: ctx.engine.renderer, dims: spec.dims, blocks: land.grid.blocks, lava: land.lava, placed: land.placed, sea: 'lava', seaLevel: spec.sea, tile: q.tier === 'low' ? 64 : 128, fancyLeaves: q.tier !== 'low', sun }, (p) => progress(0.1 + p * 0.75)));
+    ctx.scene.add(world.group); this.ambient(spec.env);
     const g = (this.g = new Game(ctx, world, setup, Number(setup.seed ?? spec.seed)));
     const e = ctx.save.data.equipped, deco = [e.hat, e.garland, e.trail, e.aura].filter((x): x is string => !!x), looks = [e.skin, e.skin === 'hero_rogue' ? 'hero_mage' : 'hero_rogue'];
     for (let i = 0; i < (duo ? 2 : 1); i++) {
@@ -51,7 +53,7 @@ class Flood implements GameMode {
       const w = weaponFor(i ? 'none' : e.weapon); m.fighter = g.combat.add({ name: m.name, team: 1, motor: m.motor.asMotor, character: m.body, weapon: { ...w, model: null }, human: true }); m.motor.onEvent = (ev, p) => this.step(m, ev, p);
       g.addMiner(m); const v = new ShoulderView(ctx.engine, world); v.snap(m.motor, spec.yaw); if (duo) v.auto = true; this.views.push(v); this.cams.push(v.camera);
     }
-    this.level = g.level = spec.make(g); await this.level.load(); this.level.begin(); world.cursor.prepare(spec.kit().map((k) => k.id).filter((k) => k < 256));
+    this.level = g.level = spec.make(g); g.setEnv = (e) => this.sky(e); if (this.level instanceof Free) this.level.camera = this.cams[0]; await this.level.load(); this.level.begin(); world.cursor.prepare(spec.kit().map((k) => k.id).filter((k) => k < 256));
     ctx.engine.setViews(this.views.map((v) => v.camera)); this.hands = HEADLESS ? nothing<Hands>() : new Hands(ctx, g, this.views); this.hud = HEADLESS ? nothing<FloodHud>() : new FloodHud(ctx, g);
     if (!HEADLESS) { this.horizon = glowRing(spec.dims.w / 2, spec.dims.d / 2); ctx.scene.add(this.horizon); window.addEventListener('keydown', this.key); this.shadowBox(); }
     this.ready = true; progress(1);
@@ -60,7 +62,7 @@ class Flood implements GameMode {
   private shadowBox(): void { const c = this.ctx.fx.sun.shadow; void c; }
   start(): void {
     const { ctx, spec } = this; ctx.audio.music('flood'); ctx.audio.intensity(0); this.lavaLoop = ctx.audio.loop('lava_loop', { volume: 0 }); this.rumble = ctx.audio.loop('rumble_loop', { volume: 0 });
-    ctx.ui.banner(s(spec.name).toUpperCase(), { sub: s(spec.line), tone: 'gold', seconds: 3.4 }); if (spec.id <= 2) this.hud.help(); if (!HEADLESS) ctx.ui.touch.setIcon('attack', 'pickaxe'); if (!HEADLESS) ctx.ui.touch.setIcon('use', 'block');
+    ctx.ui.banner(s(spec.name).toUpperCase(), { sub: s(spec.line), tone: 'gold', seconds: 3.4 }); if (spec.id <= 2) this.hud.help(this.level instanceof Free); if (!HEADLESS) ctx.ui.touch.setIcon('attack', 'pickaxe'); if (!HEADLESS) ctx.ui.touch.setIcon('use', 'block');
   }
 
   // ---- sixty times a second ----------------------------------------------------------------------------------------
@@ -76,13 +78,14 @@ class Flood implements GameMode {
       const keysOnly = g.miners.length > 1 && p.device === 'keys'; m.assist = keysOnly; v.auto = keysOnly; readIntent(p, v.yaw, w); if (p.device === 'touch') { w.block = p.held('use'); w.use = false; }
       if (p.pressed('next')) m.select(m.at + 1); if (p.pressed('prev')) m.select(m.at - 1);
       if (p.peek('recenter') && !keysOnly && p.pressed('recenter')) { if (p.device === 'pad') v.first = !v.first; else m.pick(); }
-      if (p.pressed('item')) this.onItem(m);
+      this.level.input(m, p, dt); if (p.pressed('item') && !g.over) this.level.item(m);
     }
     if (this.pilot) this.pilot(g, dt);
     g.step(dt);
     if (g.over && !this.finished) this.ending(dt);
   }
-  private onItem(_m: Miner): void { /* the palette of free building */ }
+  private ambient(env: string): void { const a = AMBIENT[env]; this.world.setAmbient(new THREE.Color(a.sky), new THREE.Color(a.bounce), a.k); }
+  private sky(env: EnvPreset): void { const { ctx } = this; ctx.fx.environment(env, {}); this.envI = undefined; this.ambient(env); if (!HEADLESS) this.world.setSun(_v.copy(ctx.fx.sun.position).sub(ctx.fx.sun.target.position)); }
   private onKey(e: KeyboardEvent): void {
     if (this.ctx.ui.modal || !this.ctx.input.enabled || e.repeat) return; const g = this.g, m = g.miners[0], n = /^Digit([1-9])$/.exec(e.code);
     if (g.over) { if (e.code === 'Space' || e.code === 'Enter') this.wantSkip = true; return; }

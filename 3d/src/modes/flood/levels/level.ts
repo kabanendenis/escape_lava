@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import type { EnvPreset } from '../../../fx/sky';
 import type { Dims } from '../../../voxel/grid';
+import type { PlayerInput } from '../../../core/input';
 import type { Game } from '../game';
 import type { Slot } from '../items';
 import type { Miner } from '../miner';
@@ -41,6 +42,10 @@ export abstract class Level {
   fallen(_m: Miner): boolean { return false; }
   /** This one is out for now: do not draw. */
   gone(_m: Miner): boolean { return false; }
+  /** Extra controls of a variant, after the usual ones have been read. */
+  input(_m: Miner, _p: PlayerInput, _dt: number): void {}
+  /** The "item" button. True = used. */
+  item(_m: Miner): boolean { return false; }
   finish(): Finish | null { return null; }
   /** No dry place is left. */
   drowned(_m: Miner): void { this.lose(); }
