@@ -20,6 +20,8 @@ export interface VoxelOptions {
   terrain?: TerrainOptions;
   /** Ready blocks instead of generated terrain. */
   blocks?: Uint8Array;
+  /** Lava that is there from the start, with `blocks`: 1..240 per block. */
+  lava?: Uint8Array;
   /** 'lava': the world stands in a lava sea at seaLevel. */
   sea?: 'lava' | 'none'; seaLevel?: number;
   /** Texture size in pixels: 64 or 128. */
@@ -130,7 +132,7 @@ export class VoxelWorld {
     const noise = this.ask<Extract<MeshReply, { kind: 'noise' }>>({ kind: 'noise', id: ++this.jobId, size: 256 });
     const world = await new Promise<Extract<SimReply, { kind: 'world' }>>((ok) => {
       this.sim.onmessage = (e: MessageEvent<SimReply>) => { if (e.data.kind === 'world') ok(e.data); };
-      const m: SimJob = o.blocks ? { kind: 'load', dims, blocks: o.blocks, lava: new Uint8Array(o.blocks.length), sea, seaLevel } : { kind: 'generate', dims, options: o.terrain ?? {}, sea, seaLevel }; this.sim.postMessage(m);
+      const m: SimJob = o.blocks ? { kind: 'load', dims, blocks: o.blocks, lava: o.lava ?? new Uint8Array(o.blocks.length), sea, seaLevel } : { kind: 'generate', dims, options: o.terrain ?? {}, sea, seaLevel }; this.sim.postMessage(m);
     });
     this.sim.onmessage = (e: MessageEvent<SimReply>) => { this.simInbox.push(e.data); this.simBusy = false; };
     this.stats.genMs = world.ms; tick(0.25); this.grid.blocks.set(world.blocks); this.lava.set(world.lava); this.spots = world.spots; this.pool.forEach((p, i) => { const m: MeshJob = { kind: 'world', dims, blocks: world.blocks, lava: world.lava, me: i, of: this.pool.length, fancy: o.fancyLeaves ?? true }; p.w.postMessage(m); });

@@ -10,7 +10,7 @@ import type { Game } from './game';
 import type { Miner } from './miner';
 import { BlockIcons } from './icons';
 import { itemName } from './items';
-import { s } from './strings';
+import { s, type Key } from './strings';
 
 const _p = new THREE.Vector3();
 class Pane {
@@ -33,7 +33,7 @@ class Pane {
   remove(): void { this.bar.remove(); }
 }
 export class FloodHud {
-  readonly icons: BlockIcons; private panes: Pane[]; private goal = div('fl-goal'); private goalText = span(''); private shown = -1; private vars = ''; private tide: TimerWidget; private coins: CounterWidget; private keys: HTMLElement | null = null; private fade = div('fl-fade'); private skip = div('fl-skip'); private off: () => void;
+  private clockKey: Key = 'tideIn';   readonly icons: BlockIcons; private panes: Pane[]; private goal = div('fl-goal'); private goalText = span(''); private shown = -1; private vars = ''; private tide: TimerWidget; private coins: CounterWidget; private keys: HTMLElement | null = null; private fade = div('fl-fade'); private skip = div('fl-skip'); private off: () => void;
   constructor(readonly ctx: Ctx, readonly g: Game) {
     const u = ctx.ui.hud, duo = g.miners.length > 1; this.icons = new BlockIcons(g.world); if (duo) u.layout(ctx.engine.views); this.panes = g.miners.map((m, i) => new Pane(this, i as ViewId, m));
     const at = duo ? ('both' as const) : (0 as const); this.tide = u.timer({ view: at, zone: 'tc', icon: 'lava', low: 10000, label: s('tideIn') }); this.tide.el.hidden = true; this.goal.append(icon('flag'), this.goalText); this.goal.hidden = true;
@@ -45,7 +45,7 @@ export class FloodHud {
   draw(cams: readonly THREE.PerspectiveCamera[], dt: number): void {
     const g = this.g, t = g.tide; for (let i = 0; i < this.panes.length; i++) this.panes[i].draw(cams[i] ?? cams[0], dt); g.hudDirty = false; this.coins.set(g.coins);
     if (this.shown !== g.goalId || (g.goalVars && this.vars !== String(Object.values(g.goalVars)))) { const pop = this.shown !== g.goalId; this.shown = g.goalId; this.vars = g.goalVars ? String(Object.values(g.goalVars)) : ''; this.goal.hidden = !g.goalKey; if (g.goalKey) this.goalText.textContent = s(g.goalKey, g.goalVars); if (pop) replay(this.goal, 'pop'); }
-    const show = !g.over && (t.rising || t.left < 600); if (this.tide.el.hidden === show) this.tide.el.hidden = !show; if (show) this.tide.set(t.rising ? 0 : Math.max(0, t.left * 1000));
+    const c = g.clock, show = !g.over && (!!c || t.rising || t.left < 600), key = c ? c.key : 'tideIn'; if (this.clockKey !== key) { this.clockKey = key; const l = this.tide.el.querySelector('.w-label'); if (l) l.textContent = s(key); } if (this.tide.el.hidden === show) this.tide.el.hidden = !show; if (show) this.tide.set(c ? Math.max(0, c.left * 1000) : t.rising ? 0 : Math.max(0, t.left * 1000));
     if (g.over && !this.goal.hidden) this.goal.hidden = true;
   }
   blackout(on: boolean): void { this.fade.classList.toggle('on', on); }

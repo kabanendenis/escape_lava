@@ -1,9 +1,9 @@
 // A scripted player. It has the same hands as a person: an eye ray, buttons and legs, nothing else. Scripts are generator
 // functions: every `yield` is one step of the game. Runs in the tests and, for watching, in the browser.
-import { B, SOLID, newRayHit } from '../../../voxel';
-import type { Game } from '../game';
-import type { Miner } from '../miner';
-import { Walker, standable } from '../path';
+import { B, SOLID, newRayHit } from '../../voxel';
+import type { Game } from './game';
+import type { Miner } from './miner';
+import { Walker, standable } from './path';
 
 export type Script = (p: Pilot) => Generator<void, void, void>;
 const hit = newRayHit(), FACES = [[0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, -1, 0]];

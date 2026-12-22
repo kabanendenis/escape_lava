@@ -1,7 +1,7 @@
 // Watch one level from the command line: LEVEL=3 npx vitest run src/modes/flood/lab/run --silent=false
 import { it } from 'vitest';
 import { play } from './headless';
-import { Pilot } from './pilot';
+import { Pilot } from '../pilot';
 import { WINS } from './pilots';
 const L = Number(process.env.LEVEL ?? 0), idle = process.env.IDLE;
 it.runIf(L)('run', async () => {

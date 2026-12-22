@@ -13,8 +13,9 @@ import { Miner } from './miner';
 import { Folk, type FolkOptions } from './folk';
 import { Raider } from './raiders';
 import { makeBody } from './body';
-import { BOOM, ICE, LAVA, SNOWBALL, isBlock, type Slot } from './items';
+import { BOOM, ICE, LAVA, METEOR, SNOWBALL, isBlock, type Slot } from './items';
 import { s, type Key } from './strings';
+import { Pilot, type Script } from './pilot';
 import type { Level, Result } from './levels/level';
 
 export interface Rules { digSpeed: number; pickAny: boolean; /** Hearts can be lost. */ danger: boolean; /** Blocks dug go into the hand: [] = all are endless anyway. */ ores: boolean }
@@ -27,6 +28,14 @@ export class Game {
   time = 0; coins = 0; gems = 0; /** Hearts were emptied: costs the tidy crystal. */ respawns = 0; hudDirty = true; raidDig = 1; over: Result | null = null; level!: Level; difficulty: SkillLevel = 3;
   /** The one line that says what to do, and where. */
   goalKey: Key | null = null; goalVars: Record<string, string | number> | undefined; readonly goalAt = new THREE.Vector3(); goalOn = false; goalId = 0;
+  /** A clock that is not the tide's. */
+  clock: { key: Key; left: number } | null = null;
+  /** Things to pick up by touching. */
+  readonly gemsAt: { p: THREE.Vector3; on: boolean; kind: 'crystal' | 'heart' | 'crate' }[] = []; onPick: ((m: Miner, i: number) => void) | null = null;
+  /** Computer players with the hands of a person. */
+  readonly rivals: { m: Miner; pilot: Pilot; out: boolean; away: number }[] = [];
+  /** Dug blocks go into the hand instead of being endless. */
+  collect = 0; onMeteor: ((p: THREE.Vector3) => boolean) | null = null;
   /** Protected cells: [x0,y0,z0,x1,y1,z1]. */
   readonly keep: number[][] = [];
   readonly shots: Shot[] = [];
@@ -55,6 +64,10 @@ export class Game {
   // ---- people ------------------------------------------------------------------------------------------------------
   addMiner(m: Miner): void { this.miners.push(m); this.motors.push(m.motor.asMotor); }
   addFolk(o: FolkOptions): Folk { const f = new Folk(this, makeBody(this.ctx, { hero: o.hero, scale: o.scale ?? 0.82, decorations: FOLK_HATS[this.folk.length % FOLK_HATS.length] }), o, this.folk.length); this.folk.push(f); this.motors.push(f.motor.asMotor); return f; }
+  addRival(o: { skin: string; name: string; at: THREE.Vector3Like; slots: Slot[] }, script: Script): Miner {
+    const m = new Miner(this, makeBody(this.ctx, { skin: o.skin }), o.at, 10 + this.rivals.length); m.name = o.name; m.slots = o.slots; const r = { m, pilot: new Pilot(this, script, m), out: false, away: 0 }; this.rivals.push(r); this.motors.push(m.motor.asMotor);
+    m.onOut = () => { r.out = true; m.motor.state = 'off'; m.body.pose = 'Jump_Idle'; this.ctx.fx.burst('lava_splash', m.motor.pos); this.sfx('splash_lava', m.motor.pos, 0.8); this.sfx('double_jump', m.motor.pos); }; return m;
+  }
   /** A pool of skeletons, hidden until they are called. */
   addRaiders(n: number): void {
     for (let i = 0; i < n; i++) { const b = makeBody(this.ctx, { hero: i % 3 === 2 ? 'skeleton_warrior' : 'skeleton_minion', scale: i % 3 === 2 ? 1 : 0.88 }), r = new Raider(this, b, i); r.fighter = this.combat.add({ name: 'x', team: 9, motor: r.motor.asMotor, character: b, maxHp: 26 }); b.idle = 'Skeletons_Idle'; r.fighter.alive = false; b.visible = false; this.raiders.push(r); this.motors.push(r.motor.asMotor); }
@@ -64,7 +77,7 @@ export class Game {
   /** One path search a step for everybody together. */
   pathBudget(): boolean { return this.budget-- > 0; }
   /** Is somebody standing in this cell? */
-  bodyIn(x: number, y: number, z: number): boolean { for (const m of this.miners) if (m.motor.overlaps(x, y, z, 0.06)) return true; for (const f of this.folk) if (f.state !== 'lost' && f.motor.overlaps(x, y, z, 0.12)) return true; return false; }
+  bodyIn(x: number, y: number, z: number): boolean { for (const m of this.miners) if (m.motor.overlaps(x, y, z, 0.06)) return true; for (const f of this.folk) if (f.state !== 'lost' && f.motor.overlaps(x, y, z, 0.12)) return true; for (const r of this.rivals) if (!r.out && r.m.motor.overlaps(x, y, z, 0.06)) return true; return false; }
 
   // ---- blocks ------------------------------------------------------------------------------------------------------
   private kept(x: number, y: number, z: number): boolean { for (const k of this.keep) if (x >= k[0] && x <= k[3] && y >= k[1] && y <= k[4] && z >= k[2] && z <= k[5]) return true; return false; }
@@ -72,7 +85,8 @@ export class Game {
   canPlace(x: number, y: number, z: number, _id: number): boolean { return y < this.world.grid.h - 1 && !this.kept(x, y, z); }
   breakBlock(m: Miner, x: number, y: number, z: number, id: number): void {
     const w = this.world; if (id === B.water) return; w.break(x, y, z, SOLID[id] ? 16 : 5); m.dug++; _v.set(x + 0.5, y + 0.5, z + 0.5); this.sfx('break_block', _v, SOLID[id] ? 0.8 : 0.35, SOLID[id] ? 1 : 1.5);
-    if (this.rules.ores) {
+    if (this.collect && SOLID[id]) { const q = m.slots.find((e) => e.id === this.collect); if (q) { q.n++; this.hudDirty = true; } }
+    if (this.rules.ores && m.index < 10) {
       if (id === B.gold_ore || id === B.gold_block) { this.coins += id === B.gold_block ? 6 : 3; this.gem(_v, false); } else if (id === B.crystal_ore || id === B.crystal) { this.coins += 4; this.gems++; this.gem(_v, true); }
       else if (id === B.gift) { this.gift(m, x, y, z); }
     }
@@ -97,11 +111,17 @@ export class Game {
     if (m.assist) _v.set(Math.sin(motor.yaw), 0.25, Math.cos(motor.yaw)).multiplyScalar(17); else { this.aimPoint(m, _w); _v.copy(_w).sub(b.p); const d = Math.max(2, Math.hypot(_v.x, _v.z)), sp = clamp(d * 1.35, 12, 30), t = d / sp; _v.set(_v.x / t, _v.y / t + 0.5 * 24 * t, _v.z / t); }
     b.v.copy(_v); this.sfx('whoosh', motor.pos, 0.7); m.body.anim.once('Throw', { arms: true, seconds: 0.4 });
   }
+  /** A burning rock from the sky. `t`: seconds of flight. */
+  meteor(from: THREE.Vector3Like, to: THREE.Vector3Like, t = 2.4): void {
+    const b = this.shots.find((q) => !q.on); if (!b) return; b.on = true; b.kind = METEOR; b.t = t + 3; b.by = null; b.p.copy(from as THREE.Vector3); b.q.copy(b.p); b.v.set((to.x - from.x) / t, (to.y - from.y) / t + 12 * t, (to.z - from.z) / t);
+    _v.set(to.x, to.y + 0.15, to.z); this.ctx.fx.ring(_v, WARN); if (this.distToMiner(_v) < 30) this.sfx('whoosh', _v, 0.6, 0.6);
+  }
   /** The point under the crosshair: a block, the lava, or far ahead. */
   aimPoint(m: Miner, out: THREE.Vector3): THREE.Vector3 {
     const e = m.eye, l = m.look, h = m.hit; let t = h.hit ? h.t : 34; for (let k = 1; k < t; k += 0.5) if (this.world.lavaDepth(e.x + l.x * k, e.y + l.y * k, e.z + l.z * k) > 0) { t = k; break; }
     return out.copy(e).addScaledVector(l, Math.min(t, 34));
   }
+  /** Fixed step for shots: gravity 24. */
   detonate(): boolean {
     const w = this.world, g = w.grid; let n = 0; for (let i = 0; i < g.blocks.length; i++) if (g.blocks[i] === B.tnt) { const x = i % g.w, z = ((i / g.w) | 0) % g.d, y = (i / g.sy) | 0; w.igniteTnt(x, y, z, 1.1 + n * 0.07, 4.4); n++; if (n > 60) break; }
     return n > 0;
@@ -146,18 +166,20 @@ export class Game {
 
   step(dt: number): void {
     this.time += dt; this.budget = 1; this.steam = Math.max(0, this.steam - dt * 24); this.burnSfx -= dt;
-    this.combat.step(dt); for (const m of this.miners) m.step(dt); for (const f of this.folk) f.step(dt); for (const r of this.raiders) r.step(dt);
+    this.combat.step(dt); for (const m of this.miners) m.step(dt); for (const r of this.rivals) if (r.out) { r.away += dt; r.m.motor.prev.copy(r.m.motor.pos); r.m.motor.pos.y += Math.min(6, r.away * 5) * dt; } else { r.pilot.step(dt); r.m.step(dt); } for (const f of this.folk) f.step(dt); for (const r of this.raiders) r.step(dt);
     separate(this.motors, 0.4);
     if (this.sirens > 0 && (this.sirenT -= dt) <= 0) { this.sirenT = 0.85; this.sirens--; this.sfx('bell', null, 0.9, 0.62); }
     for (const b of this.shots) if (b.on) {
       b.q.copy(b.p); b.v.y -= 24 * dt; b.p.addScaledVector(b.v, dt); const w = this.world; let hit = (b.t -= dt) <= 0 || SOLID[w.get(b.p.x, b.p.y, b.p.z)] === 1 || w.lavaDepth(b.p.x, b.p.y, b.p.z) > 0;
       if (!hit) for (const r of this.raiders) if (r.active && r.fighter.alive && r.motor.pos.distanceTo(b.p) < 1.8) hit = true;
-      if (hit) { b.on = false; if (b.kind === ICE) this.freeze(b.p, 2.7); else this.ctx.fx.burst('snow_puff', b.p); }
+      if (hit) { b.on = false; if (b.kind === ICE) this.freeze(b.p, 2.7); else if (b.kind === METEOR) { if (!this.onMeteor?.(b.p)) this.world.explode(b.p.x, b.p.y, b.p.z, 2.5, { crumbs: 40 }); } else this.ctx.fx.burst('snow_puff', b.p); }
     }
+    for (let i = 0; i < this.gemsAt.length; i++) { const q = this.gemsAt[i]; if (q.on) for (const m of this.miners) if (Math.abs(m.motor.pos.y + 1 - q.p.y) < 2.2 && Math.hypot(m.motor.pos.x - q.p.x, m.motor.pos.z - q.p.z) < 1.5) { q.on = false; this.ctx.fx.burst(q.kind === 'heart' ? 'heal' : q.kind === 'crate' ? 'confetti' : 'crystal', q.p); this.sfx(q.kind === 'crystal' ? 'gem_big' : q.kind === 'heart' ? 'item_pickup' : 'chest', q.p); if (q.kind === 'heart') m.heal(); this.onPick?.(m, i); this.hudDirty = true; break; } }
     if (!this.over) this.tide.update(dt); this.level.update(dt);
     const near = this.miners[0]; if (near) this.world.cubes.magnet.copy(this.miners.length > 1 && Math.floor(this.time * 4) % 2 ? this.miners[1].motor.pos : near.motor.pos).setY(this.world.cubes.magnet.y); this.world.cubes.magnet.y = (this.miners.length > 1 && Math.floor(this.time * 4) % 2 ? this.miners[1] : near).motor.pos.y + 1;
     this.world.fixedUpdate(dt);
   }
 }
+const WARN = { to: 2.6, life: 1.8, color: '#ff4a14' };
 const FOLK_HATS: string[][] = [['frost_hat'], [], ['ember_beanie'], []];
 export { isBlock };

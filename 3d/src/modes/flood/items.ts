@@ -2,7 +2,7 @@
 import { B, blockName } from '../../voxel';
 import { s } from './strings';
 
-export const ICE = 300, LAVA = 301, BOOM = 302, SNOWBALL = 303;
+export const ICE = 300, LAVA = 301, BOOM = 302, SNOWBALL = 303, METEOR = 304;
 export interface Slot { id: number; /** Infinity = never runs out. */ n: number }
 export const slot = (id: number, n = Infinity): Slot => ({ id, n });
 export const isBlock = (id: number): boolean => id > 0 && id < 256;

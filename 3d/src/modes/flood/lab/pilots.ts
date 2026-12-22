@@ -1,5 +1,5 @@
 import { B } from '../../../voxel';
-import type { Script } from './pilot';
+import type { Script } from '../pilot';
 
 /** One way through every level. */
 export const WINS: Record<number, Script> = {

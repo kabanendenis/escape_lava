@@ -18,6 +18,8 @@ export class Land {
   readonly grid: Grid; readonly rng: Rng; readonly noise: Noise; readonly look: Look; readonly h: Float32Array;
   /** Columns that belong to a building or a path: no trees or plants there. */
   readonly taken: Uint8Array;
+  /** Lava that is there from the start; made on first use. */
+  lava: Uint8Array | undefined;
   constructor(readonly dims: Dims, readonly seed: number, look: Look) {
     this.grid = new Grid(dims); this.rng = new Rng(seed); this.noise = new Noise(seed); this.look = look; this.h = new Float32Array(dims.w * dims.d); this.taken = new Uint8Array(dims.w * dims.d);
   }
@@ -38,6 +40,7 @@ export class Land {
     }
     return this;
   }
+  pour(x: number, y: number, z: number): void { this.lava ??= new Uint8Array(this.grid.blocks.length); if (this.grid.inside(x, y, z) && !SOLID[this.grid.get(x, y, z)]) this.lava[this.grid.index(x, y, z)] = 240; }
   /** Height of the first free layer over the highest solid block. */
   top(x: number, z: number): number { const X = Math.round(x), Z = Math.round(z); for (let y = this.dims.h - 1; y >= 0; y--) if (SOLID[this.grid.get(X, y, Z)]) return y + 1; return 0; }
   mark(x: number, z: number, r: number): void { const { w, d } = this.dims; for (let Z = Math.max(0, Math.floor(z - r)); Z <= Math.min(d - 1, z + r); Z++) for (let X = Math.max(0, Math.floor(x - r)); X <= Math.min(w - 1, x + r); X++) this.taken[X + Z * w] = 1; }

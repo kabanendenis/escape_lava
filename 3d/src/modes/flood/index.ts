@@ -40,7 +40,7 @@ class Flood implements GameMode {
     ctx.fx.environment(spec.env, {});
     const land = new Land(spec.dims, Number(setup.seed ?? spec.seed), spec.look); spec.build(land); progress(0.1);
     const sun = HEADLESS ? new THREE.Vector3(0.5, 0.7, 0.4) : _v.copy(ctx.fx.sun.position).sub(ctx.fx.sun.target.position).normalize().clone();
-    const world = (this.world = await VoxelWorld.create({ renderer: ctx.engine.renderer, dims: spec.dims, blocks: land.grid.blocks, sea: 'lava', seaLevel: spec.sea, tile: q.tier === 'low' ? 64 : 128, fancyLeaves: q.tier !== 'low', sun }, (p) => progress(0.1 + p * 0.75)));
+    const world = (this.world = await VoxelWorld.create({ renderer: ctx.engine.renderer, dims: spec.dims, blocks: land.grid.blocks, lava: land.lava, sea: 'lava', seaLevel: spec.sea, tile: q.tier === 'low' ? 64 : 128, fancyLeaves: q.tier !== 'low', sun }, (p) => progress(0.1 + p * 0.75)));
     ctx.scene.add(world.group); const am = AMBIENT[spec.env]; world.setAmbient(new THREE.Color(am.sky), new THREE.Color(am.bounce), am.k);
     const g = (this.g = new Game(ctx, world, setup, Number(setup.seed ?? spec.seed)));
     const e = ctx.save.data.equipped, deco = [e.hat, e.garland, e.trail, e.aura].filter((x): x is string => !!x), looks = [e.skin, e.skin === 'hero_rogue' ? 'hero_mage' : 'hero_rogue'];
@@ -110,6 +110,7 @@ class Flood implements GameMode {
     const cam = this.views[0].camera;
     for (let i = 0; i < g.miners.length; i++) { const m = g.miners[i]; m.body.update(dt, alpha, m.motor.asMotor, cam.position); m.body.root.visible = this.endT > 0 || this.views[i].inside < 0.6 || this.views.length > 1; m.body.ghost = m.invuln > 0 && m.invuln < 50 && Math.floor(g.time * 12) % 2 === 0; }
     for (const f of g.folk) f.body.update(dt, alpha, f.motor.asMotor, cam.position);
+    for (const r of g.rivals) if (r.away < 9) r.m.body.update(dt, alpha, r.m.motor.asMotor, cam.position); else r.m.body.visible = false;
     for (const r of g.raiders) if (r.active) r.body.update(dt, alpha, r.motor.asMotor, cam.position);
     this.level.draw(dt, alpha); this.hands.update(dt, alpha);
     const a = g.tide.alarm, u = world.uniforms.uTide.value; u.set(g.tide.next + 0.02, damp(u.y, a > 0.05 && !g.over ? Math.min(1, a * 1.25) : 0, 3, dt));
@@ -133,7 +134,7 @@ class Flood implements GameMode {
   }
   dispose(): void {
     this.lavaLoop?.stop(); this.rumble?.stop(); this.ctx.audio.intensity(0); this.level?.dispose(); this.hud?.dispose(); this.hands?.dispose(); if (!HEADLESS) { window.removeEventListener('keydown', this.key); this.ctx.ui.touch.setIcon('attack', 'sword'); this.ctx.ui.touch.setIcon('use', 'hand'); }
-    for (const m of this.g?.miners ?? []) m.body.dispose(); for (const f of this.g?.folk ?? []) f.body.dispose(); for (const r of this.g?.raiders ?? []) r.body.dispose(); this.world?.group.removeFromParent(); this.world?.dispose();
+    for (const m of this.g?.miners ?? []) m.body.dispose(); for (const f of this.g?.folk ?? []) f.body.dispose(); for (const r of this.g?.rivals ?? []) r.m.body.dispose(); for (const r of this.g?.raiders ?? []) r.body.dispose(); this.world?.group.removeFromParent(); this.world?.dispose();
   }
 }
 const FEW = { count: 6 }, RING = { to: 1.3 }, RX = [2, -2, 0, 0, 5, -5, 0, 0, 7, -7, 6, -6], RZ = [0, 0, 2, -2, 0, 0, 5, -5, 7, -7, -8, 8];
