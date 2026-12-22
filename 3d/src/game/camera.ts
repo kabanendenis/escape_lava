@@ -1,0 +1,84 @@
+// Third-person camera made for a child: it never needs the mouse, but obeys it at once.
+import * as THREE from 'three';
+import type { Engine } from '../core/engine';
+import { G, type Physics } from '../core/physics';
+import type { PlayerInput } from '../core/input';
+import type { CharacterMotor } from './motor';
+import { clamp, damp, dampAngle, wrapAngle } from '../core/math';
+
+const _t = new THREE.Vector3(), _d = new THREE.Vector3(), _o = new THREE.Vector3();
+
+export class FollowCamera {
+  readonly camera: THREE.PerspectiveCamera;
+  yaw = 0; pitch = 0.32; distance = 9.5; height = 2.0; fov = 62;
+  minPitch = -0.55; maxPitch = 1.25;
+  /** Turn behind the player when nobody touches the camera. 0 = never. */
+  auto = 1;
+  /** Preferred pitch for the automatic camera; levels can tilt it to show what is below or above. */
+  autoPitch: number | null = null;
+  /** Look at this point as well, keeping both on screen (boss, rival). */
+  focus: THREE.Vector3 | null = null;
+  /** Extra FOV from speed, set by the mode, 0..1. */
+  rush = 0;
+  private readonly at = new THREE.Vector3();
+  private dist = 9.5; private idle = 9; private groundY = 0; private rushNow = 0; private seed = Math.random() * 100;
+
+  constructor(private readonly engine: Engine, private readonly physics: Physics | null, fov = 62) {
+    this.fov = fov;
+    this.camera = new THREE.PerspectiveCamera(fov, 1, 0.15, 900);
+  }
+  snap(motor: CharacterMotor, yaw = motor.yaw): void {
+    this.yaw = yaw; this.at.copy(motor.pos); this.groundY = motor.pos.y; this.dist = this.distance; this.idle = 9;
+  }
+  update(dt: number, alpha: number, motor: CharacterMotor, input: PlayerInput | null): void {
+    motor.at(alpha, _t);
+    if (input) {
+      const lx = input.look.x, ly = input.look.y;
+      this.yaw = wrapAngle(this.yaw - lx); this.pitch = clamp(this.pitch + ly, this.minPitch, this.maxPitch);
+      this.idle = lx || ly ? 0 : this.idle + dt;
+      if (input.pressed('recenter')) { this.yaw = motor.yaw; this.idle = 9; }
+      input.look.x = input.look.y = 0;
+    } else this.idle += dt;
+
+    // Automatic turn: faster when running sideways, none when running straight at the camera.
+    if (this.auto > 0 && this.idle > 1.1 && motor.pace > 0.25 && !this.focus) {
+      const diff = wrapAngle(motor.yaw - this.yaw), side = Math.abs(Math.sin(diff));
+      if (Math.abs(diff) < 2.5) this.yaw = dampAngle(this.yaw, motor.yaw, (0.5 + side * 1.5) * this.auto, dt);
+      if (this.autoPitch !== null) this.pitch = damp(this.pitch, this.autoPitch, 0.9, dt);
+    }
+    if (this.focus) {
+      const want = Math.atan2(this.focus.x - _t.x, this.focus.z - _t.z);
+      if (this.idle > 0.6) this.yaw = dampAngle(this.yaw, want, 3.2, dt);
+    }
+
+    // Small hops do not move the picture; climbing and falling do.
+    if (motor.grounded || motor.state === 'climb') this.groundY = damp(this.groundY, _t.y, 9, dt);
+    else if (_t.y < this.groundY) this.groundY = damp(this.groundY, _t.y, 16, dt);
+    else if (_t.y > this.groundY + 3.2) this.groundY = damp(this.groundY, _t.y - 3.2, 9, dt);
+    this.at.x = damp(this.at.x, _t.x, 20, dt); this.at.z = damp(this.at.z, _t.z, 20, dt); this.at.y = damp(this.at.y, this.groundY, 14, dt);
+
+    const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
+    _d.set(-Math.sin(this.yaw) * cp, sp, -Math.cos(this.yaw) * cp);
+    _t.copy(this.at); _t.y += this.height;
+    let want = this.distance * (1 + Math.max(0, this.pitch - 0.5) * 0.25);
+    if (this.physics) {
+      const h = this.physics.sweepBall(_t, _d, 0.35, want, G.WORLD);
+      if (h) want = Math.max(1.6, h.dist - 0.05);
+    }
+    this.dist = want < this.dist ? damp(this.dist, want, 30, dt) : damp(this.dist, want, 4, dt);
+    this.camera.position.copy(_t).addScaledVector(_d, this.dist);
+    // Close to the hero the camera looks over the shoulder.
+    _o.copy(_t); _o.y += this.dist < 4 ? (4 - this.dist) * 0.15 : 0;
+    this.camera.lookAt(_o);
+
+    const s = this.engine.shakeAmount;
+    if (s > 0.002) {
+      const t = performance.now() * 0.001 * 27 + this.seed, k = s * s;
+      this.camera.position.x += Math.sin(t * 1.13) * 0.55 * k; this.camera.position.y += Math.sin(t * 1.71 + 2) * 0.55 * k;
+      this.camera.rotateZ(Math.sin(t * 1.37 + 4) * 0.05 * k);
+    }
+    this.rushNow = damp(this.rushNow, this.rush, 5, dt);
+    const fov = this.fov + this.rushNow * 16;
+    if (Math.abs(fov - this.camera.fov) > 0.05) { this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
+  }
+}
