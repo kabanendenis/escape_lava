@@ -50,7 +50,7 @@ export class BlockCursor {
   preview(id: number, x: number, y: number, z: number, ok = true): void {
     const g = this.geometry(id);
     if (this.ghost.position.x !== x || this.ghost.position.y !== y || this.ghost.position.z !== z || !this.ghost.visible) this.pop = 0.12;
-    this.ghost.geometry = g; this.ghost.position.set(x, y, z); this.ghost.visible = true; const u = this.mats.ghost.uniforms; (u.uTint.value as THREE.Color).setRGB(...(ok ? [0.75, 1, 0.95] : [1.3, 0.25, 0.2]) as [number, number, number]); u.uOpacity.value = 0.55;
+    this.ghost.geometry = g; this.ghost.position.set(x, y, z); this.ghost.visible = true; const u = this.mats.ghost.uniforms; (u.uTint.value as THREE.Color).setRGB(...(ok ? [0.92, 1.02, 0.95] : [1.3, 0.25, 0.2]) as [number, number, number]); u.uOpacity.value = 0.74;
   }
   private geometry(id: number): THREE.BufferGeometry { let g = this.ghosts.get(id); if (!g) { g = blockGeometry(id); this.ghosts.set(id, g); } return g; }
   /** Build the ghosts of these blocks ahead of time (the inventory of the mode). */
