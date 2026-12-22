@@ -69,13 +69,14 @@ export class Fly implements Variant {
   // ---- The game ----
   start(): void {
     const { ctx, rider } = this; ctx.audio.music('race'); ctx.audio.intensity(0.4); rider.startSound(); this.widgets(); ctx.ui.hud.show(false); if (this.bot) { this.go(); return; }
+    if (!this.free) { rider.pos.z -= 150; rider.prev.copy(rider.pos); } // she glides that far while the pictures and the countdown run
     rider.auto = () => { rider.dir.set(Math.sin(this.t * 0.6) * 0.05, 0.02, 1).normalize(); rider.speed = 25; };
     this.cine.play([{ t: 2.6, from: () => _a.copy(rider.pos).add(_b.set(11, 1.5, 23)), to: () => _a.copy(rider.pos).add(_b.set(15, 5, 9)), look: () => _b.copy(rider.pos).setY(rider.pos.y + 4), fov: 44 }, { t: 1.6, from: () => _a.copy(rider.pos).add(_b.set(4, 9.4, -17.5)), look: () => _b.copy(rider.pos).add(V(0, 5.6, 14)), fov: 60, blend: 1.4 }], () => this.go());
   }
   private go(): void {
     const { ctx, rider } = this; ctx.engine.setViews([rider.camera]); ctx.ui.hud.show(true); if (this.free) { this.state = 'after'; rider.auto = null; ctx.ui.banner(s('freeTitle'), { tone: 'gold', seconds: 2.4 }); return; }
     if (this.bot) { this.state = 'race'; rider.auto = null; return; } this.state = 'count'; rider.speed = 14; rider.auto = () => { rider.dir.set(0, 0.015, 1).normalize(); rider.speed = 12; };
-    void ctx.ui.countdown().then(() => { if (!this.live || this.state !== 'count') return; this.state = 'race'; rider.auto = null; rider.speed = 40; rider.turbo = 0.6; ctx.audio.sfx('dragon_roar', { at: rider.pos, volume: 0.6, pitch: 1.2 }); ctx.audio.intensity(0.7); });
+    void ctx.ui.countdown(s('goFly')).then(() => { if (!this.live || this.state !== 'count') return; this.state = 'race'; rider.auto = null; rider.speed = 40; rider.turbo = 0.6; ctx.audio.sfx('dragon_roar', { at: rider.pos, volume: 0.6, pitch: 1.2 }); ctx.audio.intensity(0.7); });
   }
   fixedUpdate(dt: number): void {
     this.t += dt; if (this.cine.on) this.cine.step(dt); const r = this.rider, { ctx } = this; if (this.bot) this.think(dt); else for (let i = 0 as 0 | 1; i < this.n; i++) readPad(ctx, i, r.pads[i]); if (this.cine.on || this.state === 'over') for (const p of r.pads) { p.x = p.y = 0; p.jump = p.jumpHeld = p.attack = p.attackHeld = p.dash = p.use = false; }
