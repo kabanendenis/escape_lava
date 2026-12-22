@@ -42,7 +42,7 @@ export class Finale implements Variant {
   async init(ctx: Ctx, setup: ModeSetup, progress: (p: number) => void): Promise<void> {
     this.ctx = ctx; this.setup = setup; this.n = setup.players === 2 ? 2 : 1; this.diff = clamp(Math.round(setup.difficulty ?? 2), 1, 5); this.tune = GIANT[this.diff]; this.bot = setup.bot === undefined ? -1 : clamp(Number(setup.bot), 0, 5); this.rng = new Rng(setup.seed ?? (Date.now() & 0xffff));
     await Promise.all([ctx.assets.load(['holiday', 'dungeon', 'platformer', 'weapons'], (p) => progress(p * 0.45)), loadDragon(), loadMagnus()]); progress(0.5);
-    this.mood(2); progress(0.6); this.mood(1); progress(0.7); this.isle = new Isle(ctx, { lake: LAKE, night: 0.35, cloud: '#8a4038', clear: 185, clouds: 30 }); this.isle.pipes.push({ pts: [P(0, -6, 0), P(0, 34, 0)], r: 18, inner: 0 }, { pts: [P(0, 42, 1), P(0, 56, 1)], r: 12.5, inner: 0 }); progress(0.85);
+    this.mood(2); progress(0.6); this.mood(1); progress(0.7); this.isle = new Isle(ctx, { light: this.n > 1, lake: LAKE, night: 0.35, cloud: '#8a4038', clear: 185, clouds: 30 }); this.isle.pipes.push({ pts: [P(0, -6, 0), P(0, 34, 0)], r: 18, inner: 0 }, { pts: [P(0, 42, 1), P(0, 56, 1)], r: 12.5, inner: 0 }); progress(0.85);
     this.rider = new Rider(ctx, this.isle, this.n); this.giant = new Colossus(ctx, this.isle, this.rider, this.tune, this.rng.int(1, 9999)); this.combat = new Combat(ctx); this.marks = new Marks(ctx.scene);
     const ice = crystalGeometry(), iceMat = new THREE.MeshStandardMaterial({ color: '#bfeeff', emissive: '#2a86b8', emissiveIntensity: 0.4, roughness: 0.12, flatShading: true }); this.shots = new Shots(ctx, this.marks, { geo: ice, mat: iceMat }, 12, 1); this.cine = new Cine(ctx, this.n);
     for (let i = 0 as 0 | 1; i < this.n; i++) { const p = new Climber(ctx, this.combat, i as 0 | 1, this.tune.hearts - 1, P(i * 3, -300, 47), Math.PI * 0); p.motor.state = 'off'; p.hero.character.root.visible = false; p.mode = 'held'; this.players.push(p); this.motors.push(p.motor); this.catches.push({ p, t: 0, from: V(), to: V(), on: false }); }
@@ -146,7 +146,7 @@ export class Finale implements Variant {
       { t: 3.1, from: P(12, 46, 56), to: P(9, 47, 50), look: () => _b.copy(giant.head), fov: 48, enter: () => { this.climb.hide(); giant.d.play('surprised'); giant.say('magP', true, 3); for (const p of this.players) p.hero.character.root.visible = false; this.rider.crew = true; } }],
     () => this.beginCool());
   }
-  private *pickUp(): Script { const r = this.rider; const from = r.pos.clone(); for (let u = 0; u < 2.6; u += DT) { const k = smooth(clamp(u / 2)); r.pos.lerpVectors(from, P(-4, CROWN + 3, 26), k); r.dir.set(0.4 * (1 - k), 0, 1).normalize(); r.speed = 16; yield; } for (;;) { r.dir.set(0.3, 0.1, -1).normalize(); r.speed = 30; r.pos.addScaledVector(r.dir, r.speed * DT); yield; } }
+  private *pickUp(): Script { const r = this.rider; const from = r.pos.clone(), top = P(-4, CROWN + 3, 26); for (let u = 0; u < 2.6; u += DT) { const k = smooth(clamp(u / 2)); r.pos.lerpVectors(from, top, k); r.dir.set(0.4 * (1 - k), 0, 1).normalize(); r.speed = 16; yield; } for (;;) { r.dir.set(0.3, 0.1, -1).normalize(); r.speed = 30; r.pos.addScaledVector(r.dir, r.speed * DT); yield; } }
 
   // ---- Part three: water ----
   private beginCool(again = false): void {
@@ -175,7 +175,7 @@ export class Finale implements Variant {
     () => this.sing());
   }
   /** In front of his nose, wings beating softly. */
-  private *hover(): Script { const r = this.rider; r.place(...P(-19, 33, 43).toArray() as [number, number, number], 0.1, 6); for (let u = 0; ; u += DT) { r.pos.copy(P(-19, 0, 43)); r.pos.y = LAKE + 32 + Math.sin(u * 1.3) * 1.2; r.dir.set(0.32, 0.05, -1).multiplyScalar(-1).normalize(); r.speed = 4; yield; } }
+  private *hover(): Script { const r = this.rider; r.place(...P(-19, 33, 43).toArray() as [number, number, number], 0.1, 6); for (let u = 0; ; u += DT) { toWorld(-19, 0, 43, r.pos); r.pos.y = LAKE + 32 + Math.sin(u * 1.3) * 1.2; r.dir.set(0.32, 0.05, -1).multiplyScalar(-1).normalize(); r.speed = 4; yield; } }
   private sing(): void {
     const { ctx, giant } = this; this.state = 'song'; this.note = 0; this.noteT = -1.4; this.hit = false; giant.d.play('idle'); if (giant.d.base !== 'idle') giant.d.play('idle'); giant.look = this.rider.pos; ctx.engine.setViews([this.cine.camera]); this.cine.camera.fov = 50; this.cine.camera.updateProjectionMatrix(); this.songCam.copy(P(3, 43, 82)); this.songLook.copy(P(-5, 39, 18)); this.cine.camera.position.copy(P(4, 47, 68)); ctx.audio.duck(0.75, 14); ctx.ui.hud.show(true); ctx.ui.banner(s('song'), { tone: 'gold', seconds: 1.8 }); if (this.bot >= 0) this.note = TUNE.length;
   }
@@ -203,7 +203,7 @@ export class Finale implements Variant {
   // ---- One step ----
   fixedUpdate(dt: number): void {
     this.t += dt; const { ctx, rider, giant, players, cine, state: st } = this; if (cine.on) cine.step(dt); const play = !cine.on, foot = this.part === 2;
-    for (let i = 0 as 0 | 1; i < this.n; i++) { const pads = [rider.pads[i], players[i].pad]; for (const p of pads) Object.assign(p, NOTHING); if (play && this.bot < 0) readPad(ctx, i as 0 | 1, foot ? pads[1] : pads[0]); }
+    for (let i = 0 as 0 | 1; i < this.n; i++) { const fly = rider.pads[i], run = players[i].pad; Object.assign(fly, NOTHING); Object.assign(run, NOTHING); if (play && this.bot < 0) readPad(ctx, i as 0 | 1, foot ? run : fly); }
     if (this.bot >= 0) { if (foot) for (const p of players) this.climb.think(p, this.bot, dt); else this.think(dt); }
     if (st === 'air' || st === 'foot' || st === 'cool') this.time += dt; this.safe = Math.max(0, this.safe - dt);
     if (this.fly) rider.auto = this.pilot; else if (rider.auto === this.pilot) rider.auto = null; rider.step(dt); giant.step(dt, giant.turn > 0 && st !== 'song' && st !== 'credits' && st !== 'over');
@@ -228,7 +228,7 @@ export class Finale implements Variant {
 
   // ---- One picture ----
   update(dt: number, alpha: number): void {
-    const { ctx, rider, giant, players, cine, state: st } = this, play = !cine.on, foot = this.part === 2 && this.climb.on; if (foot && st !== 'leave') { let q = players[0]; for (const p of players) if (p.up && p.pos.y > q.pos.y) q = p; giant.look = this.climb.top ? this.faceV.copy(P(q.id ? -6 : 6, 52, 60)) : this.faceV.copy(q.pos).setY(Math.min(q.pos.y + 1, LAKE + 54)); } else if (this.part !== 2 && st !== 'freeze' && st !== 'song' && st !== 'credits' && st !== 'over' && st !== 'intro') giant.look = null;
+    const { ctx, rider, giant, players, cine, state: st } = this, play = !cine.on, foot = this.part === 2 && this.climb.on; if (foot && st !== 'leave') { let q = players[0]; for (const p of players) if (p.up && p.pos.y > q.pos.y) q = p; giant.look = this.climb.top ? toWorld(q.id ? -6 : 6, 52, 60, this.faceV) : this.faceV.copy(q.pos).setY(Math.min(q.pos.y + 1, LAKE + 54)); } else if (this.part !== 2 && st !== 'freeze' && st !== 'song' && st !== 'credits' && st !== 'over' && st !== 'intro') giant.look = null;
     giant.draw(dt, alpha); const ride = play && !foot && (st === 'air' || st === 'cool' || st === 'lost' || (st === 'freeze' && this.wait < 1e8)); rider.camOff = ride ? 0 : 1; rider.draw(dt, alpha); this.isle.update(dt);
     if (foot) { this.climb.draw(dt, play && st === 'foot'); for (const p of players) { p.draw(dt, alpha); if (cine.on) continue; this.climb.view(p, _d); p.cam.weight = p.mode === 'down' ? 0.3 : p.mode === 'held' ? 0.4 : 1; p.cam.update(dt, alpha, p.motor, this.bot >= 0 ? null : ctx.input.player(p.id), _d, this.climb.top ? 4 : 2); } if (play) { this.mid.copy(players[0].hero.character.root.position); ctx.fx.followShadow(this.mid, 30); } else ctx.fx.followShadow(this.mid.copy(BASE).setY(LAKE + 40), 60); } else if (cine.on || st === 'song') ctx.fx.followShadow(st === 'credits' ? rider.pos : this.mid.copy(giant.head), 62);
     cine.draw(dt); this.shots.draw(dt, alpha); this.marks.draw(dt); const c = rider.camera;

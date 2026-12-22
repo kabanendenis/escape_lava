@@ -39,18 +39,19 @@ export class Isle {
   /** Everything solid; a mode may add its own. */ readonly pipes: Pipe[] = []; private readonly clouds: THREE.Mesh; private readonly birds: THREE.InstancedMesh; private t = 0; readonly push: Push = { hit: false, n: new THREE.Vector3() };
   readonly root = new THREE.Group();
 
-  constructor(private readonly ctx: Ctx, o: { night?: number; clouds?: number; lava?: boolean; /** Another height for the lake in the crater, and no smoke over it. */ lake?: number; /** Cloud colour, and how far they keep from the crater. */ cloud?: string; clear?: number } = {}) {
+  constructor(private readonly ctx: Ctx, o: { night?: number; clouds?: number; lava?: boolean; /** Another height for the lake in the crater, and no smoke over it. */ lake?: number; /** Cloud colour, and how far they keep from the crater. */ cloud?: string; clear?: number; /** Fewer triangles, for two pictures at once. */ light?: boolean } = {}) {
+    this.light = o.light === true || ctx.quality.tier === 'low';
     ctx.scene.add(this.root); this.terrain(); const sea = buildSea(ctx, o.night ?? 0), sm = this.sea = sea.material as THREE.ShaderMaterial;
     // The hub's sea looks up its depth by place: tell it the place is bigger.
     sm.fragmentShader = sm.fragmentShader.replace(/\(w\.xz-vec2\(0\.,([\d.]+)\)\)\/([\d.]+)\+\.5/, (_all, a: string, b: string) => `(w.xz-vec2(0.,${(Number(a) * K).toFixed(1)}))/${(Number(b) * K).toFixed(1)}+.5`); sm.needsUpdate = true;
     this.rocks(); this.woods(); this.village(); if (o.lava !== false) this.lava(o.lake); this.clouds = this.sky(o.clouds ?? 26, o.cloud ?? '#ffffff', o.clear ?? 70); this.birds = this.gulls();
   }
 
-  private sea: THREE.ShaderMaterial; lake: Lava | null = null; readonly cloudTint = { value: new THREE.Color('#ffffff') };
+  private readonly light: boolean; private sea: THREE.ShaderMaterial; lake: Lava | null = null; readonly cloudTint = { value: new THREE.Color('#ffffff') };
 
   // ---- Land ----
   private terrain(): void {
-    const S = 640, N = this.ctx.quality.tier === 'low' ? 150 : 210, g = new THREE.PlaneGeometry(S, S, N, N).rotateX(-Math.PI / 2).translate(0, 0, 66), p = g.getAttribute('position') as THREE.BufferAttribute, n = p.count, col = new Float32Array(n * 3), c = new THREE.Color();
+    const S = 640, N = this.light ? 150 : 210, g = new THREE.PlaneGeometry(S, S, N, N).rotateX(-Math.PI / 2).translate(0, 0, 66), p = g.getAttribute('position') as THREE.BufferAttribute, n = p.count, col = new Float32Array(n * 3), c = new THREE.Color();
     for (let i = 0; i < n; i++) p.setY(i, groundAt(p.getX(i), p.getZ(i))); g.computeVertexNormals(); const nor = g.getAttribute('normal') as THREE.BufferAttribute;
     const SAND = C('#f0d8a0'), WET = C('#bfa271'), GRASS = C('#74b43c'), GRASS2 = C('#3f7f2c'), DRY = C('#b7b54c'), EARTH = C('#a8794c'), DARK = C('#40353a'), ASH = C('#2c2629'), ROCK = C('#7a6d66'), SNOW = C('#f3f8ff'), HOT = C('#a2401a');
     for (let i = 0; i < n; i++) {
@@ -95,7 +96,7 @@ export class Isle {
   private woods(): void {
     const cone = (r: number, h: number, y: number, c: string): THREE.BufferGeometry => tint(new THREE.ConeGeometry(r, h, 7, 1).translate(0, y, 0), c), trunk = tint(new THREE.CylinderGeometry(0.28, 0.4, 2, 5).translate(0, 0.8, 0), '#6b4a30');
     const pine = join([trunk.clone(), cone(2.1, 3.2, 3.0, '#2f7440'), cone(1.65, 2.8, 4.9, '#38884a'), cone(1.1, 2.4, 6.7, '#46a056')]), leaf = join([trunk, tint(new THREE.IcosahedronGeometry(2.0, 1).scale(1, 0.9, 1).translate(0, 3.7, 0), '#5fae3a'), tint(new THREE.IcosahedronGeometry(1.35, 1).translate(1.0, 5.0, 0.5), '#7cc64c')]);
-    const mat = patchMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true }), { snow: false }), rng = new Rng(12), a: THREE.Matrix4[] = [], b: THREE.Matrix4[] = [], want = this.ctx.quality.tier === 'low' ? 420 : 900;
+    const mat = patchMaterial(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true }), { snow: false }), rng = new Rng(12), a: THREE.Matrix4[] = [], b: THREE.Matrix4[] = [], want = this.light ? 420 : 900;
     for (let i = 0; i < 9000 && a.length + b.length < want; i++) {
       const x = rng.range(-58, 58), z = rng.range(-56, 128), h = heightAt(x, z); if (h < 1.5 || h > 24) continue; const grove = noise(x * 0.075 + 9, z * 0.075); if (grove < 0.02 && !rng.chance(0.08)) continue; if (Math.hypot(x, z) < 12 || pathAt(x, z) > 0.1 || toLine(x, z, RIVER).d < 5) continue; if (Math.abs(heightAt(x + 1, z) - h) + Math.abs(heightAt(x, z + 1) - h) > 1.7) continue;
       const s = rng.range(1.1, 1.9), high = snowAt(x, z, h) > 0.3 || h > 12 || noise(x * 0.05, z * 0.05 + 5) > 0; (high ? a : b).push(new THREE.Matrix4().compose(V(x * K, h * KY - 0.4, z * K), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), rng.next() * TAU), V(s, s * rng.range(0.9, 1.25), s)));
