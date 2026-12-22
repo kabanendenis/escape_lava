@@ -40,7 +40,7 @@ class Slope implements GameMode {
     const seed = Number(setup.seed ?? Math.floor(Math.random() * 1e6)) || 1, people = setup.players === 2 ? 2 : 1, bots = clamp(Math.round(Number(setup.bots ?? 6 - people)), 0, 6 - people), track = (this.track = this.endless ? new Track(endlessDef(seed)) : courseTrack(this.n)); progress(0.66); await tick();
     this.sky(); this.mats = ribbonMaterials(); this.ribbon = new Ribbon(track, this.mats, this.endless ? 30 : undefined); ctx.scene.add(this.ribbon.group); progress(0.8); await tick();
     const zones = new Set<number>(); for (const p of track.paths) for (let i = 0; i < p.n; i += 16) { zones.add(Math.floor(p.zone[i])); zones.add(Math.ceil(p.zone[i])); }
-    this.orbs = new THREE.MeshBasicMaterial({ color: 0xffffff }); this.scatter = new Scatter(track, ctx.assets, ctx.quality.detail, zones, this.endless ? 24 : 36, this.orbs); ctx.scene.add(this.scatter.group); progress(0.86); await tick();
+    this.orbs = new THREE.MeshBasicMaterial({ color: 0xffffff }); this.scatter = new Scatter(track, ctx.assets, ctx.quality.detail * (people > 1 ? 0.45 : 1), zones, this.endless ? 24 : 36, this.orbs); ctx.scene.add(this.scatter.group); progress(0.86); await tick();
     this.stage = new Stage(ctx, track, this.mats, { start: s('start'), finish: s('finish') }); this.wave = new Wave(ctx, track); this.lamp = new THREE.PointLight(0xffc070, 0, 34, 1.5); ctx.scene.add(this.lamp);
 
     // --- who rides
@@ -60,7 +60,7 @@ class Slope implements GameMode {
     const humans = this.sim.riders.filter((r) => r.human), two = humans.length > 1; ctx.input.wantLock = false;
     humans.forEach((me) => { const view = me.init.view ?? 0, chase = new Chase(track, two); chase.camera.layers.enable(view + 1); chase.snap(me, 2.5); this.seats[view] = { me, chase, view, rush: new Rush(ctx.scene, track, view + 1), seen: { path: 0, s: 0 }, dash: undefined as unknown as Dash }; });
     ctx.engine.setViews(this.seats.map((x) => x.chase.camera)); ctx.ui.hud.layout(ctx.engine.views); const teach = !save.flags.slopeTaught;
-    for (const x of this.seats) x.dash = new Dash(ctx, this.sim, x.me, x.view, two, ctx.input.player(x.view), teach); ctx.ui.hud.show(false); ctx.ui.touch.setIcon('attack', 'hand'); this.eyes = this.seats.map((x) => x.seen);
+    for (const x of this.seats) x.dash = new Dash(ctx, this.sim, x.me, x.view, two, ctx.input.player(x.view), teach); ctx.ui.hud.show(false); ctx.ui.touch.setIcon('attack', 'gift'); ctx.ui.touch.setIcon('use', 'gift'); this.eyes = this.seats.map((x) => x.seen);
     this.look(0, 1); progress(1);
   }
 
@@ -95,12 +95,12 @@ class Slope implements GameMode {
     const snow = r && (r.q.surf === SURF.snow || r.q.surf === SURF.ice), dust = snow ? 'snow_puff' as const : 'dust' as const; let near = !!x; if (!near) for (const y of this.seats) if (y.chase.camera.position.distanceToSquared(v) < 3600) near = true;
     switch (e.name) {
       case 'go': sound('go', 0.8); for (const f of this.figures) fx.burst('dust', f.at, { count: 8, scale: 1.4 }); engine.shake(0.35, 0.5); break;
-      case 'start': if (x) { ui.toast(s(e.k === 2 ? 'perfect' : 'good'), { tone: 'good', icon: 'bolt' }); sound('board_boost'); x.chase.bump(1); } break;
+      case 'start': if (x) { x.dash.shout(s(e.k === 2 ? 'perfect' : 'good')); sound('board_boost'); x.chase.bump(1); } break;
       case 'hop': sound('jump', 0.8); if (near) fx.burst(dust, v, { count: 5 }); break;
       case 'ramp': sound('pad', 0.9); sound('whoosh', 0.7, 0.8); if (near) fx.burst('dash', v, { count: 10, color: '#ffc23a' }); if (x) x.chase.bump(0.8); break;
       case 'air': if (e.k > 4) sound('whoosh', 0.6); break;
       case 'land': if (e.k > 5) { sound('board_land', clamp(e.k / 16, 0.3, 1)); if (near) fx.burst(snow ? 'snow_puff' : 'land', v, { count: Math.round(clamp(e.k, 6, 16)) }); fig?.bump(-e.k * 0.05); if (x) { x.chase.bump(e.k / 16); if (e.k > 13) engine.shake(0.3, 0.25); } } break;
-      case 'clean': { sound('board_land', 0.8); sound('board_boost'); if (near) { fx.burst('ko_stars', v, { count: 6 }); fx.ring(v, { to: 4, life: 0.3, color: '#ffc23a' }); } if (x) { x.dash.shout(e.k > 1 ? s('combo', { name: s('tricks'), n: e.k }) : s(this.lastTrick[e.r] ?? 'grab')); x.chase.bump(1); engine.shake(0.25, 0.25); if (e.k > 2) audio.sfx('crowd_cheer', { volume: 0.7 }); } break; }
+      case 'clean': { sound('board_land', 0.8); sound('board_boost'); if (near) { fx.burst('ko_stars', v, { count: 6 }); fx.ring(v, { to: 4, life: 0.3, color: '#ffc23a' }); } if (x) { x.dash.shout(e.k > 1 ? s('combo', { n: e.k }) : s(this.lastTrick[e.r] ?? 'grab')); x.chase.bump(1); engine.shake(0.25, 0.25); if (e.k > 2) audio.sfx('crowd_cheer', { volume: 0.7 }); } break; }
       case 'crash': sound('hurt', 0.8); if (e.k !== 1) sound('giggle', 0.8); if (near) fx.burst(snow ? 'snow_puff' : 'land', v, { count: 16, scale: 1.3 }); if (x) { engine.shake(0.55, 0.4); if (e.k !== 1) x.dash.shout(s('oops')); } break;
       case 'trick': sound('double_jump', 0.8, 1 + e.k * 0.08); this.lastTrick[e.r] = r!.trick ?? 'grab'; if (x) x.dash.shout(s(r!.trick ?? 'grab'), 0.34); break;
       case 'boost': case 'pad': sound('board_boost', e.name === 'pad' ? 0.9 : 0.8, e.k === 2 ? 1.1 : 1); if (near) fx.burst('dash', v, { count: 12, color: e.k === 2 ? '#ff8a1e' : '#6fe3ff' }); if (x) { x.chase.bump(0.7); if (!this.ctx.save.data.settings.calm) engine.post.pulse({ chroma: 0.35 }, 0.35); } break;
@@ -111,13 +111,13 @@ class Slope implements GameMode {
       case 'coin': sound('coin', 0.8); fx.burst('coin', v, { count: 4 }); break;
       case 'use': sound('item_use'); if (r!.item === 'giant' || r!.giant > 5.4) { sound('giant_roar', 0.5, 1.4); if (near) fx.burst('explosion', w.copy(v).addScaledVector(up, 1.2), { scale: 0.5 }); } else if (r!.shield > 8.9) sound('shield'); else if (r!.fire > 0.9) sound('dragon_fire', 0.7); if (x) x.chase.bump(0.4); break;
       case 'hit': sound('hit_heavy'); sound('hurt', 0.7); if (near) { fx.burst('hit_heavy', w.copy(v).addScaledVector(up, 1.2)); fx.burst('ko_stars', w); } if (x) { engine.shake(0.7, 0.45); engine.hitStop(0.05); } if (e.k >= 0 && this.seat(e.k)) { engine.hitStop(0.04); if (e.k !== e.r) this.seat(e.k)!.dash.shout(s('slap'), 0.4); } fig?.char.flash(); break;
-      case 'slap': if (x) ui.toast(s('slapped'), { tone: 'bad' }); break;
+      case 'slap': if (x) x.dash.shout(s('slapped'), 0.4); break;
       case 'dodge': if (x) { x.dash.shout(s('dodge')); sound('whoosh'); } break;
       case 'shieldpop': sound('shield', 1, 1.4); sound('break_block', 0.6); if (near) fx.burst('crystal', w.copy(v).addScaledVector(up, 1.2), { color: '#6fe3ff' }); break;
-      case 'flock': sound('giggle'); if (x) ui.toast(s('hen'), { tone: 'bad', icon: 'warning' }); break;
+      case 'flock': sound('giggle'); if (x) x.dash.shout(s('hen'), 0.4); break;
       case 'crate': { const o = e.k >= 0 ? this.track.obstacles[e.k] : null; sound('break_block'); if (near) { if (!o || o.kind === 'snowman') { fx.burst('snow_puff', v, { count: 24, scale: 1.8 }); fx.burst('ice', v, { count: 8 }); } else fx.burst('block_break', w.copy(v).addScaledVector(up, 1), { color: o.kind === 'crate' ? '#a8713f' : '#6b605c', scale: 1.4 }); } if (x) engine.shake(0.35, 0.25); break; }
       case 'geyser': sound('explosion', 0.6); if (near) fx.burst('lava_splash', v, { scale: 1.4 }); break;
-      case 'plank': sound('crumble'); for (const y of this.seats) if (Math.abs(y.me.prog - r!.prog) < 90) ui.toast(s('bridge'), { tone: 'bad', icon: 'warning' }); break;
+      case 'plank': sound('crumble'); for (const y of this.seats) if (Math.abs(y.me.prog - r!.prog) < 90) y.dash.shout(s('bridge'), 0.42); break;
       case 'lost': sound('hurt'); if (x) x.dash.shout(s('lost')); break;
       case 'back': sound('portal', 0.5, 1.4); if (near) fx.burst('portal', w.copy(v), { color: '#ffb03a' }); break;
       case 'swallow': sound('splash_lava'); if (near) fx.burst('lava_splash', v, { scale: 2 }); if (x) { engine.shake(1, 0.7); engine.post.pulse({ flash: 0.35, vignette: 0.6, color: '#ff5a14' }, 0.7); if (!this.endless) x.dash.shout(s('swallowed')); } break;
@@ -146,7 +146,7 @@ class Slope implements GameMode {
     }
     this.warned -= dt;
     // --- the world around them
-    this.ribbon.begin(); for (const e of this.eyes) { const pr = this.track.progress(e.path, e.s); this.ribbon.show(0, pr - 64, pr + (this.endless ? 760 : 900)); for (const b of this.track.branches) if (pr > b.s0 - 700 && pr < b.s1 + 60) { const o = pr < b.s0 ? pr - b.s0 : ((pr - b.s0) / (b.s1 - b.s0)) * b.path.len; this.ribbon.show(b.path.index, o - 64, o + 700); } } this.ribbon.end();
+    const two = this.eyes.length > 1; this.ribbon.begin(); for (const e of this.eyes) { const pr = this.track.progress(e.path, e.s); this.ribbon.show(0, pr - 64, pr + (two ? 560 : this.endless ? 760 : 900)); for (const b of this.track.branches) if (pr > b.s0 - 700 && pr < b.s1 + 60) { const o = pr < b.s0 ? pr - b.s0 : ((pr - b.s0) / (b.s1 - b.s0)) * b.path.len; this.ribbon.show(b.path.index, o - 64, o + 700); } } this.ribbon.end();
     this.scatter.update(this.eyes); this.stage.update(dt, sim, this.eyes, this.figures); this.wave.update(dt, sim.ava, clamp(nearness(gap) * 1.2 + (this.phase === 'intro' ? 0.5 : 0)), this.phase !== 'wait');
     const lead = this.seats[0], me = lead.me, m = this.track.main, i = Math.min(m.n - 1, Math.max(0, Math.round(me.prog))), zone = m.zone[i], floor = this.track.floorAt(me.prog), cp = lead.chase.camera.position;
     if (this.ocean) { const wet = this.sea !== null && zone > 0.6; this.ocean.setLevel(floor, 0); this.ocean.mesh.visible = !wet; if (this.sea) { this.sea.visible = wet; this.sea.position.set(cp.x, this.seaLevel, cp.z); } } if (this.clouds) this.clouds.position.set(cp.x, floor - 8, cp.z);
@@ -188,7 +188,7 @@ class Slope implements GameMode {
   }
 }
 /** Light from everywhere: sky, ground, strength. */
-const FILL: Record<string, [number, number, number]> = { ash: [0xffc9a8, 0xb0705c, 1.5], ice: [0x9fc4ff, 0x4a6f9c, 0.9], mine: [0xffe6c0, 0xb88a5c, 0.5], endless: [0xffa980, 0xc0502c, 1.1] };
+const FILL: Record<string, [number, number, number]> = { ash: [0xffc9a8, 0xb0705c, 1.5], ice: [0x9fc4ff, 0x4a6f9c, 0.9], mine: [0xffe6c0, 0xb88a5c, 0.5], endless: [0xffd0b4, 0x8c5a58, 1.5] };
 const DUST = ['#5f5552', '#e8f2ff', '#e8f2ff', '#a07a50', '#f0d8a4', '#c49a70', '#9aa4b0'];
 const tick = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 export const create = (): GameMode => new Slope();

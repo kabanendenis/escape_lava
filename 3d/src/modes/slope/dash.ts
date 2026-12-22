@@ -27,13 +27,14 @@ export class Dash {
   }
   /** One line at a time, gone as soon as it is done. */
   private lesson(dt: number): void {
-    const dev = this.input.device, k = (a: 'Move' | 'Jump' | 'Drift' | 'Item'): string => (dev === 'keys' ? s(`keys${a}`) : a === 'Move' ? s('stick') : dev === 'touch' ? s(`touch${a}`) : a === 'Jump' ? 'A' : a === 'Drift' ? 'B' : 'Y'), { me, sim } = this;
+    const dev = this.input.device, k = (a: 'Move' | 'Jump' | 'Drift' | 'Item'): string => (dev === 'keys' ? (this.view ? { Move: '←/→', Jump: 'M', Drift: 'Shift', Item: 'O' }[a] : s(`keys${a}`)) : a === 'Move' ? s('stick') : dev === 'touch' ? s(`touch${a}`) : a === 'Jump' ? 'A' : a === 'Drift' ? 'B' : 'Y'), { me, sim } = this;
     if (!sim.running) { this.ctx.ui.prompt(s('hintStart', { a: k('Jump') }), this.view); return; } this.hintT += dt;
     const next = (): void => { this.hint++; this.hintT = 0; }; let text: string | null = null;
     switch (this.hint) { case 0: text = s('hintMove', { a: k('Move') }); if (this.hintT > 3.5) next(); break; case 1: if (this.hintT < 0.8) break; text = s('hintJump', { a: k('Jump') }); if (me.air || this.hintT > 6) next(); break; case 2: if (this.hintT < 1.2) break; text = s('hintTrick', { a: k('Jump') }); if (me.trick || this.hintT > 8) next(); break; case 3: if (this.hintT < 1.2) break; text = s('hintDrift', { a: k('Drift') }); if (me.driftLv || this.hintT > 8) next(); break; case 4: if (!me.item) { if (this.hintT > 40) next(); break; } text = s('hintItem', { a: k('Item') }); if (this.hintT > 45) next(); break; default: break; }
-    if (this.hint === 4 && this.had && !me.item && me.rolling <= 0) next(); this.had = !!me.item; this.ctx.ui.prompt(text, this.view);
+    if (this.hint === 4 && this.had && !me.item && me.rolling <= 0) next(); this.had = !!me.item; this.ctx.ui.prompt(text && dev === 'touch' ? text.replace(' — ', ': ') : text, this.view);
   }
   private had = false;
   /** Words that jump out of the rider: tricks, places. */
-  shout(text: string, y = 0.28): void { this.ctx.ui.hud.damage(0, y, text, 'text', this.view); }
+  shout(text: string, y = 0.28): void { const now = this.sim.t; this.row = now - this.said < 0.8 ? (this.row + 1) % 3 : 0; this.said = now; this.ctx.ui.hud.damage(0, y + this.row * 0.13, text, 'text', this.view); }
+  private row = 0; private said = -9;
 }

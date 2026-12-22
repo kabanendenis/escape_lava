@@ -21,8 +21,8 @@ export class Chase {
     if (r.path !== this.path) { const from = this.path, b = tr.branches[(r.path || from) - 1]; this.X += r.path ? -b.o0 : b.o1; this.path = r.path; }
     const x = r.air || r.mode !== 'ride' ? r.X : r.c.X, y = r.air || r.mode !== 'ride' ? Math.max(-3, r.Y) : r.c.Y, fast = clamp((r.v - 16) / 32), boost = r.boostT > 0 ? 1 : 0;
     this.X = damp(this.X, x * 0.86, 9, dt); this.Y = damp(this.Y, y * (r.air ? 0.94 : 0.6), r.air ? 7.5 : 8, dt); this.s = Math.abs(s - this.s) > 40 ? s : damp(this.s, s, 60, dt); this.angle = dampAngle(this.angle, this.turn, 6.5, dt);
-    this.back = damp(this.back, lerp(6.5, 5.1, fast) + boost * 1.3 + (r.giant > 0 ? 4.5 : 0) + (this.narrow ? 1.4 : 0), 4.5, dt); this.low = damp(this.low, fast, 2.5, dt); this.kick = damp(this.kick, 0, 5, dt);
-    const ca = Math.cos(this.angle), sa = Math.sin(this.angle), D = this.back + this.dunk * 9, H = lerp(3.5, 2.6, this.low) + (r.giant > 0 ? 2 : 0) + (r.air ? 0.35 : 0) - this.kick * 0.5;
+    this.back = damp(this.back, lerp(6.5, 5.1, fast) + boost * 1.3 + (r.giant > 0 ? 2.2 : 0) + (this.narrow ? 1.4 : 0), 4.5, dt); this.low = damp(this.low, fast, 2.5, dt); this.kick = damp(this.kick, 0, 5, dt);
+    const ca = Math.cos(this.angle), sa = Math.sin(this.angle), D = this.back + this.dunk * 9, H = lerp(3.5, 2.6, this.low) + (r.giant > 0 ? 1.5 : 0) + (r.air ? 0.35 : 0) - this.kick * 0.5;
     // --- the eye
     const es = s - ca * D, dx = tr.reach(r.path, es, q); let X = this.X + sa * D * 0.9, Y = this.Y + H; const rim = q.rad * Math.sin(Math.min(1.571, q.ar)), lim = (X > 0 ? q.fr : q.fl) + rim - 0.8; if (dx === 0 && q.around !== AROUND.air) X = clamp(X, -lim, lim);
     if (q.ar > 1.7) { const f = X > 0 ? q.fr : q.fl, m = Math.max(0, Math.abs(X) - f), hh = Y - q.rad, l = Math.hypot(m, hh), R = q.rad - 1; if (l > R) { X = Math.sign(X) * (f + (m / l) * R); Y = q.rad + (hh / l) * R; } } else { cross(q, uncross(q, X, 0), c); Y = Math.max(Y, c.Y + 1.7); } this.dunk = damp(this.dunk, r.mode === 'lava' || r.mode === 'out' ? 1 : 0, 4, dt); Y += this.dunk * 5.5; if (q.around === AROUND.cave) Y = Math.min(Y, 8.2);

@@ -65,7 +65,7 @@ export class Scatter {
     for (let k = a; k <= b; k++) {
       const key = path * 100000 + k; if (seen.has(key)) continue; seen.add(key); const p = this.need(path, k, key); if (!p) continue; p.used = true; const d = k * CHUNK - off, close = d < 70;
       for (let i = 0; i < p.n; i++) {
-        const kd = p.kind[i], o = this.kinds[kd]; if (d > o.far * (0.6 + this.detail * 0.4)) continue; const sw = close && o.cast && this.near[kd].n < 60 ? this.near[kd] : this.rest[kd]; const j = sw.matrix(mm.fromArray(p.m, i * 16)); if (o.tint) sw.color(j, p.c[i * 3], p.c[i * 3 + 1], p.c[i * 3 + 2]);
+        const kd = p.kind[i], o = this.kinds[kd]; if (d > o.far * (0.35 + this.detail * 0.65)) continue; const sw = close && o.cast && this.near[kd].n < 60 ? this.near[kd] : this.rest[kd]; const j = sw.matrix(mm.fromArray(p.m, i * 16)); if (o.tint) sw.color(j, p.c[i * 3], p.c[i * 3 + 1], p.c[i * 3 + 2]);
       }
     }
   }

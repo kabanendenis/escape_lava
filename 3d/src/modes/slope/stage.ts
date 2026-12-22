@@ -32,7 +32,7 @@ export class Stage {
   private readonly padMap: THREE.Texture; private readonly own: { dispose(): void }[] = [];
   constructor(ctx: Ctx, private readonly track: Track, mats: RibbonMaterials, words: { start: string; finish: string }) {
     const pm = paintMaterial(), sw = (n: PropName, cap: number, cast = true, mat: THREE.Material = pm): Swarm => { const s = new Swarm(this.group, prop(n), mat, cap, { cast }); this.swarms.push(s); return s; };
-    const raw = (g: THREE.BufferGeometry, m: THREE.Material, cap: number): Swarm => { const s = new Swarm(this.group, g, m, cap, { cast: false, receive: false }); this.swarms.push(s); this.own.push(g, m); return s; };
+    const raw = (g: THREE.BufferGeometry, m: THREE.Material, cap: number): Swarm => { const s = new Swarm(this.group, g, m, cap, { cast: false, receive: false }); this.swarms.push(s); this.own.push(g, m); const map = (m as THREE.MeshBasicMaterial).map; if (map) this.own.push(map); return s; };
     this.gift = sw('gift', 40); this.coin = sw('coin', 160, false); this.ramp = sw('ramp', 12); this.plank = sw('plank', 640); this.rail = sw('rail', 130, false); this.crate = sw('crate', 40); this.boulder = sw('boulder', 12); this.roll = sw('snowroll', 20); this.hammer = sw('hammer', 8); this.frameH = sw('hammerFrame', 8);
     this.saw = sw('saw', 12); this.slot = sw('sawSlot', 12, false); this.cart = sw('cart', 10); this.rails = sw('rails', 220, false); this.icicle = sw('icicle', 16); this.rock = sw('rock', 16); this.snowman = sw('snowman', 30); this.vent = sw('vent', 40, false); this.slipper = sw('slipper', 8); this.hen = sw('hen', 24, false); this.ring = sw('ring', 24, false); this.ringHot = sw('ringHot', 24, false);
     this.padMap = chevronTexture(); this.padMap.repeat.set(1, 2);
@@ -111,7 +111,7 @@ export class Stage {
       const o = tr.obstacles[i]; if (o.path !== path || o.s > to) break; if (sim.broken[o.id]) continue; danger(o, st, d); p.at(o.s + d.ds, q); const ice = p.zone[q.i] > 2.5 && p.zone[q.i] < 4.5; cross(q, d.x, c); plane(q, c.X, c.Y, v); frame(q, c.a, 0, ax);
       switch (o.kind) {
         case 'boulder': { spin(ax, 'z', d.spin); (ice ? this.roll : this.boulder).put(v.x + q.ux * 1.7, v.y + q.uy * 1.7, v.z + q.uz * 1.7, ax.x, ax.y, ax.z, ice ? 1.85 : 1); break; }
-        case 'saw': { const lx = ax.y; this.saw.put(v.x + lx.x * 0.35, v.y + lx.y * 0.35, v.z + lx.z * 0.35, ...turned(ax, d.spin), 1.1); plane(q, o.x, 0, v); frame(q, 0, 0, ax); this.slot.put(v.x, v.y, v.z, ax.x, ax.y, ax.z, o.amp * 2 + 3, 1, 1); break; }
+        case 'saw': { const lx = ax.y; turned(ax, d.spin); this.saw.put(v.x + lx.x * 0.35, v.y + lx.y * 0.35, v.z + lx.z * 0.35, tA, tB, ax.z, 1.1); plane(q, o.x, 0, v); frame(q, 0, 0, ax); this.slot.put(v.x, v.y, v.z, ax.x, ax.y, ax.z, o.amp * 2 + 3, 1, 1); break; }
         case 'hammer': { plane(q, o.x, 10.8, v); frame(q, 0, 0, ax); spin(ax, 'z', 0); const s1 = Math.sin(d.spin), c1 = Math.cos(d.spin); // swings across the road
           const X = w; X.x = ax.x.x * c1 - ax.y.x * s1; X.y = ax.x.y * c1 - ax.y.y * s1; X.z = ax.x.z * c1 - ax.y.z * s1; ax.y.x = ax.y.x * c1 + ax.x.x * s1; ax.y.y = ax.y.y * c1 + ax.x.y * s1; ax.y.z = ax.y.z * c1 + ax.x.z * s1; this.hammer.put(v.x, v.y, v.z, X, ax.y, ax.z, 1); frame(q, 0, 0, ax); plane(q, 0, 0, v); this.frameH.put(v.x, v.y, v.z, ax.x, ax.y, ax.z, 1); break; }
         case 'geyser': { this.vent.put(v.x, v.y, v.z, ax.x, ax.y, ax.z, 1.15); const f = d.spin, h = d.on === 2 ? 9 * Math.min(1, (f - 0.72) * 14) * clamp((1 - f) * 12) : d.on === 1 ? 0.9 + Math.sin(t * 34) * 0.25 : 0.25; this.jet.put(v.x, v.y, v.z, ax.x, ax.y, ax.z, d.on === 2 ? 1.25 : 0.85, h, d.on === 2 ? 1.25 : 0.85); if (d.on === 1) this.aim.put(v.x + ax.y.x * 0.12, v.y + ax.y.y * 0.12, v.z + ax.y.z * 0.12, ax.x, ax.y, ax.z, 1.9 + Math.sin(t * 16) * 0.15); break; }
@@ -134,10 +134,10 @@ export class Stage {
       if (row % 2 === 0) for (const sd of [-1, 1]) { cross(q, sd > 0 ? R : -L, c); plane(q, c.X, c.Y - 0.2, v); frame(q, 0, 0, ax); this.rail.put(v.x, v.y, v.z, ax.x, ax.y, ax.z, 1); }
     }
   }
-  dispose(): void { for (const s of this.swarms) s.mesh.dispose(); for (const o of this.own) o.dispose(); this.padMap.dispose(); }
+  dispose(): void { for (const s of this.swarms) s.mesh.dispose(); for (const o of this.own) o.dispose(); }
 }
 /** The saw stands across the road and spins about its own axle. */
 const tA = v3(), tB = v3();
-function turned(a: ReturnType<typeof axes>, t: number): [typeof tA, typeof tA, typeof tA] {
-  const s = Math.sin(t), k = Math.cos(t); tA.x = a.x.x * k + a.y.x * s; tA.y = a.x.y * k + a.y.y * s; tA.z = a.x.z * k + a.y.z * s; tB.x = a.y.x * k - a.x.x * s; tB.y = a.y.y * k - a.x.y * s; tB.z = a.y.z * k - a.x.z * s; return [tA, tB, a.z];
+function turned(a: ReturnType<typeof axes>, t: number): void {
+  const s = Math.sin(t), k = Math.cos(t); tA.x = a.x.x * k + a.y.x * s; tA.y = a.x.y * k + a.y.y * s; tA.z = a.x.z * k + a.y.z * s; tB.x = a.y.x * k - a.x.x * s; tB.y = a.y.y * k - a.x.y * s; tB.z = a.y.z * k - a.x.z * s;
 }
