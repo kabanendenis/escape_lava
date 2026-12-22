@@ -74,7 +74,7 @@ class Hub implements GameMode {
     this.guests(); this.toys(); this.treasure(); kit.finish(); progress(0.9);
 
     const back = save.data.flags.portal as PortalId | undefined, from = PORTALS.find((p) => p.id === back);
-    const at = from ? { x: from.px + Math.sin(from.yaw) * 7, z: from.pz + Math.cos(from.yaw) * 7 } : START, yaw = from ? from.yaw : 0;
+    const out = back === 'dragon' ? 8 : 9.4, at = from ? { x: from.px + Math.sin(from.yaw) * out, z: from.pz + Math.cos(from.yaw) * out } : START, yaw = from ? from.yaw : 0;
     this.me = new Hero(ctx, { at: { x: at.x, y: heightAt(at.x, at.z) + 0.3, z: at.z }, yaw, skin: save.data.equipped.skin, decorations: this.worn(), armour: save.data.armour, view: 0 });
     this.me.fighter = this.combat.add({ name: save.data.name, team: 0, motor: this.me.motor, character: this.me.character, weapon: weaponFor(save.data.equipped.weapon), human: true });
     this.motors.push(this.me.motor);
@@ -84,6 +84,13 @@ class Hub implements GameMode {
     if (setup.title) this.far = this.farGoal = 1;
     this.purse = ctx.ui.hud.counter({ zone: 'tl' }); this.lesson = save.data.flags.walked ? 9 : 0; this.point();
     this.unLang = onLang(() => this.relabel());
+  }
+  /** Does the mirror of this gate hide the hero from the camera? */
+  private between(g: Gate): boolean {
+    const sn = Math.sin(g.yaw), cs = Math.cos(g.yaw), p = this.me.motor.pos, a = (this.eye.x - g.pos.x) * sn + (this.eye.z - g.pos.z) * cs, b = (p.x - g.pos.x) * sn + (p.z - g.pos.z) * cs;
+    if (Math.abs(b) > 14 || (a > 0.7) === (b > 0)) return false;
+    const k = clamp(a / (a - b)), x = this.eye.x + (p.x - this.eye.x) * k - g.pos.x, z = this.eye.z + (p.z - this.eye.z) * k - g.pos.z;
+    return Math.abs(x * cs - z * sn) < 4.5 && Math.abs(p.y - g.pos.y) < 8;
   }
   private worn(): string[] { const e = this.ctx.save.data.equipped; return [e.hat, e.garland, e.trail, e.aura].filter((x): x is string => !!x); }
   private label(title: Key, sub: Key | null, color: string, x: number, y: number, z: number, width: number): void {
@@ -282,7 +289,7 @@ class Hub implements GameMode {
     this.iskra.update(dt, cam.camera, this.me.motor.pos); this.magnus.update(dt, cam.camera, this.me.motor.pos);
     this.kit.update(dt); tickDiscs(now); fx.followShadow(this.me.character.root.position);
     if (this.purse) { this.purse.set(this.ctx.save.data.coins); const v = this.far > 0 ? 'hidden' : ''; if (this.purse.el.style.visibility !== v) this.purse.el.style.visibility = v; } if (this.pointer) { _v.copy(this.pointer.to).project(cam.camera); if (this.far > 0 || this.open) this.pointer.w.hide(); else this.pointer.w.at(_v.x, _v.y, _v.z > 1); }
-    for (const g of this.gates) { g.near = damp(g.near, clamp(1 - (this.me.motor.pos.distanceTo(g.pos) - 3) / 9), 5, dt); g.disc.material.uniforms.power.value = g.near; const k = 1 + g.near * 0.05 + Math.sin(now * 2 + g.pos.x) * 0.012; g.disc.scale.set(k, k, 1); }
+    for (const g of this.gates) { g.near = damp(g.near, clamp(1 - (this.me.motor.pos.distanceTo(g.pos) - 3) / 9), 5, dt); const u = g.disc.material.uniforms; u.power.value = g.near; u.veil.value = damp(u.veil.value as number, this.between(g) ? 0.1 : 1, 9, dt); const k = 1 + g.near * 0.05 + Math.sin(now * 2 + g.pos.x) * 0.012; g.disc.scale.set(k, k, 1); }
     for (const l of this.signs) { const d = l.sprite.position.distanceTo(this.eye); l.sprite.position.y = l.at.y + Math.sin(now * 1.3 + l.at.x) * 0.18; l.sprite.scale.set(l.width, l.sprite.scale.y * (l.width / l.sprite.scale.x), 1).multiplyScalar(clamp(d / 34, 0.72, 1.7)); (l.sprite.material as THREE.SpriteMaterial).opacity = clamp((d - 4) / 5) * (1 - this.far); }
     for (let i = 0; i < this.boards.length; i++) { const b = this.boards[i]; b.position.y = (b.userData.y as number) + Math.sin(now * 1.7 + i) * 0.13; b.children[0].rotation.z = Math.sin(now * 0.9 + i * 1.3) * 0.12; }
     for (const c of this.cookies) if (!c.got) { c.o.rotation.y = now * 1.8 + c.i; c.o.children[0].position.y = Math.sin(now * 2.4 + c.i) * 0.14; }

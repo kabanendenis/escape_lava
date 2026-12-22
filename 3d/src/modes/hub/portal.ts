@@ -3,14 +3,14 @@ import * as THREE from 'three';
 import type { Ctx } from '../../core/types';
 
 const discs: THREE.ShaderMaterial[] = [];
-/** A swirling mirror. `power` 0..1 brightens it when the hero comes near. */
+/** A swirling mirror. `power` 0..1 brightens it when the hero comes near, `veil` 0..1 makes it see-through while it stands between the hero and the camera. */
 export function portalDisc(radius: number, color: string, color2: string): THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> {
   const mat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
-    uniforms: { t: { value: 0 }, power: { value: 0 }, a: { value: new THREE.Color(color) }, b: { value: new THREE.Color(color2) } },
+    uniforms: { t: { value: 0 }, power: { value: 0 }, veil: { value: 1 }, a: { value: new THREE.Color(color) }, b: { value: new THREE.Color(color2) } },
     vertexShader: 'varying vec2 u; void main(){ u=uv*2.-1.; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     fragmentShader: /* glsl */`
-      varying vec2 u; uniform float t,power; uniform vec3 a,b;
+      varying vec2 u; uniform float t,power,veil; uniform vec3 a,b;
       float h(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
       float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y); }
       void main(){
@@ -19,7 +19,7 @@ export function portalDisc(radius: number, color: string, color2: string): THREE
         float f=n(q*3.+t*.4)*.6+n(q*7.-t*.6)*.4; float arms=.5+.5*sin(tw*3.+f*5.-t*1.6);
         float rim=smoothstep(.72,.98,r)*(1.-smoothstep(.97,1.,r)); float core=smoothstep(.75,0.,r);
         vec3 c=mix(a*.35,a*1.5,arms*f*1.5); c+=b*pow(core,2.4)*(1.1+power*1.3); c+=a*rim*2.6; c+=b*smoothstep(.93,1.,h(floor(q*26.+t*.5)))*.8*(1.-r);
-        float al=(1.-smoothstep(.95,1.,r))*mix(.86,1.,power); gl_FragColor=vec4(c*(1.+power*.5),al);
+        float al=(1.-smoothstep(.95,1.,r))*mix(.86,1.,power)*veil; gl_FragColor=vec4(c*(1.+power*.5),al);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
