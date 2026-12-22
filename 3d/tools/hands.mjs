@@ -3,6 +3,8 @@
 //   node tools/hands.mjs open "?mode=tower&level=1" [--size 1280x720] [--touch] [--port 5231] [--out dir] [--save file.json]
 //   node tools/hands.mjs do "<steps>" [--port 5231]        steps run in order, separated by spaces
 //   node tools/hands.mjs close
+//        lmb:800 / rmb:80+w,Space   hold a mouse button, together with keys
+//        face:x,y,z   look at a place   go:x,z,8   run to a place, for at most 8 s
 // Steps: w:800 (hold; w+Space:300 both) · Space (tap) · +500 (wait) · shot[:name] · state · sel:<css> · click:x,y · tap:x,y · look:dx,dy · js:<expr>
 //        freeze / thaw   the world stands still while you think   turn:w+Space:400   thaw, hold, freeze, screenshot
 //        goto:<query> · size:WxH · texts (visible UI text) · log (console, foreign requests) · ff:<s> · perf:<ms>
@@ -30,6 +32,14 @@ const store = opt('--save'); if (store) await page.addInitScript((s) => { if (!s
 const go = async (q) => { await page.goto(/^https?:/.test(q) ? q : new URL(q.replace(/^\//, ''), base).href, { waitUntil: 'load' }); await page.waitForFunction(() => window.__ready === true || window.__failed, null, { timeout: 60000 }).catch(() => log.push('never ready')); };
 const code = (k) => (/^[a-z]$/i.test(k) ? `Key${k.toUpperCase()}` : /^\d$/.test(k) ? `Digit${k}` : k);
 const hold = async (keys, ms) => { const list = keys.split('+').filter(Boolean).map(code); for (const k of list) await page.keyboard.down(k); await page.waitForTimeout(ms); for (const k of list.reverse()) await page.keyboard.up(k); };
+const where = () => page.evaluate(() => window.__game.state().pos);
+/** Turns the head towards a place, as a mouse would: `part` of the way at a time. */
+async function face(x, y, z, part = 0.85) {
+  for (let i = 0; i < (part < 0.8 ? 1 : 5); i++) {
+    const [a, b] = await page.evaluate(([x, y, z]) => { const c = window.__game.app.engine.views[0].camera ?? window.__game.app.engine.views[0], e = c.matrixWorld.elements, dx = x - e[12], dy = y - e[13], dz = z - e[14], l = Math.hypot(dx, dz), w = Math.atan2(-e[8], -e[10]), g = Math.atan2(dx, dz); let d = g - w; d = Math.atan2(Math.sin(d), Math.cos(d)); return [d, Math.asin(-e[9]) - Math.atan2(dy, l)]; }, [x, y, z]);
+    if (Math.abs(a) + Math.abs(b) < 0.02) break; await page.evaluate(([x, y]) => window.dispatchEvent(new CustomEvent('el-look', { detail: { x, y } })), [-a * part * 400, b * part * 400]); await page.waitForTimeout(60);
+  }
+}
 let n = 0;
 async function step(s, say) {
   const [head, ...r] = s.split(':'), arg = r.join(':');
@@ -40,6 +50,16 @@ async function step(s, say) {
   else if (head === 'turn') { await step('thaw', say); const [k, ms] = arg.split(':'); if (k === '-') await page.waitForTimeout(Number(ms)); else await hold(k, Number(ms ?? 100)); await step('freeze', say); await step('shot:t', say); }
   else if (head === 'sel') await page.click(arg.replaceAll('_', ' '), { timeout: 4000 });
   else if (head === 'click') await page.mouse.click(...arg.split(',').map(Number));
+  else if (head === 'lmb' || head === 'rmb') { // lmb:800 or rmb:80+w  the button is held, with keys if named
+    const [ms, keys] = arg.split('+'), list = keys ? keys.split(',').map(code) : [], button = head === 'lmb' ? 'left' : 'right'; for (const k of list) await page.keyboard.down(k);
+    await page.mouse.down({ button }); await page.waitForTimeout(Number(ms || 80)); await page.mouse.up({ button }); for (const k of list) await page.keyboard.up(k);
+  }
+  else if (head === 'face') await face(...arg.split(',').map(Number));
+  else if (head === 'go') { // go:x,z[,s]  run there, eyes ahead, hop when stuck
+    const [x, z, max] = arg.split(',').map(Number), end = Date.now() + (max || 8) * 1000; let was = null, stuck = 0; await page.keyboard.down('KeyW');
+    while (Date.now() < end) { const p = await where(), d = Math.hypot(p[0] - x, p[2] - z); if (d < 1.1) break; await face(x, p[1] + 0.9, z, 0.6); if (was && Math.hypot(p[0] - was[0], p[2] - was[2]) < 0.25) { if (++stuck % 2) { await page.keyboard.down('Space'); await page.waitForTimeout(180); await page.keyboard.up('Space'); await page.waitForTimeout(120); await page.keyboard.press('Space'); } } was = p; await page.waitForTimeout(90); }
+    await page.keyboard.up('KeyW'); say((await where()).map((v) => v.toFixed(1)).join(','));
+  }
   else if (head === 'tap') await page.touchscreen.tap(...arg.split(',').map(Number));
   else if (head === 'look') await page.evaluate(([x, y]) => window.dispatchEvent(new CustomEvent('el-look', { detail: { x, y } })), arg.split(',').map(Number));
   else if (head === 'js') say(JSON.stringify(await page.evaluate(arg.replaceAll('~', ' '))));

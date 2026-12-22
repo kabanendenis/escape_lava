@@ -21,7 +21,7 @@ function head(hero: HeroId, a: string, b: string, c: string, eye: string): strin
     rogue: p(a, 'M14 27V17l8-8h20l8 8v10l-6-6H20z') + p(b, 'M16 38h32v5l-7 7H23l-7-7z') + shade('M36 9h6l8 8v10l-6-6h-7zM36 38h12v5l-7 7h-6z'),
     rogue_hooded: p(a, 'M10 50V22L20 8l12-4 12 4 10 14v28l-7 4V26l-7-8H24l-7 8v28z') + shade('M34 4.700L44 8l10 14v28l-7 4V26l-7-8h-4z'),
     ranger: p(a, 'M13 24l7-12h24l7 12-3 3H16z') + p(b, 'M14 22h36v4H14z') + p(c, 'M44 12l9-11 1 9-6 7z') + shade('M36 12h8l7 12-3 3H37z'),
-    engineer: p(a, 'M15 24V15l7-6h20l7 6v9z') + p(b, 'M13 22h38v4H13z') + p(c, 'M20 17h10v8H20zM34 17h10v8H34z') + p('#fff', 'M22 18h3l-3 4zM36 18h3l-3 4z', 0.6) + shade('M36 9h6l7 6v9H37z'),
+    engineer: p(a, 'M15 24V15l7-6h20l7 6v9z') + p(b, 'M13 22h38v4H13z') + p(c, 'M20 17h10v8H20zM34 17h10v8H34z') + p('#fff', 'M22 18h3l-3 4zM36 18h3l-3 4z', 0.6) + shade('M36 9h6l7 6v9H37z') + p('#8a2c18', 'M16 36l7 5h18l7-5v9l-8 10H24l-8-10z') + p('#4a1810', 'M28 44h8v2.500h-8z'),
     druid: p(b, 'M14 28V18l8-8h20l8 8v10l-6-6H20z') + p(a, 'M20 12L12 9 9 1l6 4 2-4 7 10zM44 12l8-3 3-8-6 4-2-4-7 10z') + p(a, 'M18 40l6 4h16l6-4v7l-8 9H26l-8-9z') + p(c, 'M29 8l3-6 3 6-3 4z') + shade('M36 44h4l6-4v7l-8 9h-4z'),
     skeleton_warrior: p(a, 'M14 27V17l8-8h20l8 8v10H14z') + p(b, 'M14 24h36v4H14z') + p(c, 'M30 9l2-7 2 7v15h-4z') + shade('M36 9h6l8 8v11H38z'),
     skeleton_rogue: p(a, 'M12 40V20l9-11h22l9 11v20l-5 2V26l-6-6H23l-6 6v16z'), skeleton_mage: p(a, 'M20 21L31 0l13 21z') + p(a, 'M6 24l9-5h34l9 5-9 4H15z'),

@@ -24,7 +24,7 @@
 .s-worlds .panel { width: 98rem; max-width: 94vw; } .fl-worlds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.4rem; padding: .8rem; } .fl-world { position: relative; display: grid; gap: .5rem; text-align: left; background: rgb(12 8 7 / .55); padding: 1rem; transition: scale .2s var(--spring), background .1s; clip-path: polygon(1.2rem 0, 100% 0, 100% calc(100% - 1.2rem), calc(100% - 1.2rem) 100%, 0 100%, 0 1.2rem); }
 .fl-world:focus { background: linear-gradient(#ffb13d, #e0560c); scale: 1.03; } .fl-world .pic { height: 13rem; background: #2a1c18 center / cover; display: grid; place-items: center; } .fl-world .pic .ico { width: 5rem; height: 5rem; color: var(--ember); } .fl-world strong { font-size: 2rem; }
 /* speech and the first hints stay above the hotbar */
-.ui:has(.fl-bar) .speech { bottom: calc(var(--sb) + 13.5rem); } .ui:has(.fl-bar):has(.say) .fl-keys { opacity: 0; }
+.ui:has(.fl-bar) .hud { --say: 0px; } .ui:has(.fl-bar) .speech { bottom: calc(var(--sb) + 13.5rem); } .ui:has(.fl-bar):has(.say) .fl-keys { opacity: 0; }
 .hud .zone [hidden] { display: none; }
 .fl-wbox { position: relative; display: grid; } .fl-wbox .fl-world, .fl-worlds > .fl-world { width: 100%; align-content: start; } .fl-bin { position: absolute; right: .4rem; top: .4rem; scale: .8; } .fl-world .pic img.big { width: 8.6rem; height: 8.6rem; }
 .zone:has(.fl-keys:not(.off)) .fl-name { display: none; }
