@@ -73,7 +73,7 @@ function floorTextures(size: number): { map: THREE.Texture; normal: THREE.Textur
 }
 
 /** One slab: a flat top with a chipped bevel, then rock that narrows downwards. Local to the middle (cx, cz). */
-function slab(r0: number, r1: number, a0: number, a1: number, cx: number, cz: number, rng: Rng, deep: number): { geo: THREE.BufferGeometry; hull: Float32Array } {
+export function slab(r0: number, r1: number, a0: number, a1: number, cx: number, cz: number, rng: Rng, deep: number): { geo: THREE.BufferGeometry; hull: Float32Array } {
   const full = r0 <= 0, no = full ? 28 : Math.max(5, Math.round(((a1 - a0) * r1) / 1.5)), ni = full ? 1 : Math.max(3, Math.round(((a1 - a0) * r0) / 1.5)), edge: [number, number][] = [];
   const g0 = full ? 0 : GAP / Math.max(r0, 1), g1 = full ? 0 : GAP / r1, chip = (): number => (rng.chance(0.24) ? -rng.range(0.1, 0.42) : -rng.range(0, 0.06));
   for (let i = 0; i <= no - (full ? 1 : 0); i++) { const a = lerp(a0 + g1, a1 - g1, i / no), r = r1 - GAP / 2 + chip(); edge.push([Math.sin(a) * r, Math.cos(a) * r]); }

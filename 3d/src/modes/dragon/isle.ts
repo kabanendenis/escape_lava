@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import type { Ctx } from '../../core/types';
 import { clamp, lerp, Rng, smooth } from '../../core/math';
 import { patchMaterial, rockMaterial } from '../../fx/materials';
+import type { Lava } from '../../fx/lava';
 import { GLSL_ENV, envRefs } from '../../fx/shared';
 import { groundMaterial } from '../hub/ground';
 import { buildSea, heightAt, noise, pathAt, snowAt, toLine } from '../hub/terrain';
@@ -31,19 +32,21 @@ function rough(g: THREE.BufferGeometry, amp: number, f: number, seed: number): T
   g.computeVertexNormals(); return g;
 }
 
-interface Pipe { pts: THREE.Vector3[]; r: number; inner: number }
+export interface Pipe { pts: THREE.Vector3[]; r: number; inner: number }
 export interface Push { hit: boolean; n: THREE.Vector3 }
 
 export class Isle {
-  private readonly pipes: Pipe[] = []; private readonly clouds: THREE.Mesh; private readonly birds: THREE.InstancedMesh; private t = 0; readonly push: Push = { hit: false, n: new THREE.Vector3() };
+  /** Everything solid; a mode may add its own. */ readonly pipes: Pipe[] = []; private readonly clouds: THREE.Mesh; private readonly birds: THREE.InstancedMesh; private t = 0; readonly push: Push = { hit: false, n: new THREE.Vector3() };
   readonly root = new THREE.Group();
 
-  constructor(private readonly ctx: Ctx, o: { night?: number; clouds?: number; lava?: boolean } = {}) {
+  constructor(private readonly ctx: Ctx, o: { night?: number; clouds?: number; lava?: boolean; /** Another height for the lake in the crater, and no smoke over it. */ lake?: number; /** Cloud colour, and how far they keep from the crater. */ cloud?: string; clear?: number } = {}) {
     ctx.scene.add(this.root); this.terrain(); const sea = buildSea(ctx, o.night ?? 0), sm = sea.material as THREE.ShaderMaterial;
     // The hub's sea looks up its depth by place: tell it the place is bigger.
     sm.fragmentShader = sm.fragmentShader.replace(/\(w\.xz-vec2\(0\.,([\d.]+)\)\)\/([\d.]+)\+\.5/, (_all, a: string, b: string) => `(w.xz-vec2(0.,${(Number(a) * K).toFixed(1)}))/${(Number(b) * K).toFixed(1)}+.5`); sm.needsUpdate = true;
-    this.rocks(); this.woods(); this.village(); if (o.lava !== false) this.lava(); this.clouds = this.sky(o.clouds ?? 26); this.birds = this.gulls();
+    this.rocks(); this.woods(); this.village(); if (o.lava !== false) this.lava(o.lake); this.clouds = this.sky(o.clouds ?? 26, o.cloud ?? '#ffffff', o.clear ?? 70); this.birds = this.gulls();
   }
+
+  lake: Lava | null = null; readonly cloudTint = { value: new THREE.Color('#ffffff') };
 
   // ---- Land ----
   private terrain(): void {
@@ -105,29 +108,29 @@ export class Isle {
     put('christmas_tree_decorated', TREE.x * K, TREE.z * K, 30, 0); for (const [x, z, y] of [[-34, 20, 0.6], [36, 14, -0.8], [-42, -20, 1.2], [40, -26, -1.4], [-6, -46, 3.0]] as const) put('gingerbread_house_decorated', x, z, 13, y);
     const lamps: THREE.Vector3[] = []; for (let i = 0; i < 16; i++) { const a = (i / 16) * TAU, x = Math.sin(a) * 26, z = 24 + Math.cos(a) * 26; lamps.push(V(x, groundAt(x, z) + 3, z)); } this.ctx.fx.glows(lamps, ['#ffb45a', '#ff6a5a', '#7fe0ff'], 2.4);
   }
-  private lava(): void {
-    const { fx } = this.ctx; fx.createLava({ shape: 'circle', size: PEAK.r * 2 + 5, center: [PEAK.x, PEAK.z], level: PEAK.floor, open: 0.6, light: false, bubbles: 8 });
+  private lava(lake?: number): void {
+    const { fx } = this.ctx; this.lake = fx.createLava({ shape: 'circle', size: lake ? 84 : PEAK.r * 2 + 5, center: [PEAK.x, PEAK.z], level: lake ?? PEAK.floor, open: 0.6, light: false, bubbles: 8 });
     const bed: THREE.Vector3[] = []; for (let i = 0; i + 1 < RIVER.length; i++) for (let k = 0; k < 9; k++) { const x = lerp(RIVER[i].x, RIVER[i + 1].x, k / 9), z = lerp(RIVER[i].z, RIVER[i + 1].z, k / 9); bed.push(V(x * K, i === 0 ? Math.max(PEAK.floor, groundAt(x * K, z * K) + 1.6) : groundAt(x * K, z * K) + 1.9, z * K)); } const wet = bed.findIndex((p) => p.y < 2.0), run = wet > 0 ? bed.slice(0, wet + 1) : bed; run[run.length - 1].y = -0.4; for (let i = 1; i < run.length; i++) run[i].y = Math.min(run[i].y, run[i - 1].y - 0.05);
     fx.createLavafall({ points: run, width: 12, widthEnd: 20, speed: 9, open: 0.6, thickness: 0.04 }); fx.emitter('steam', { position: run[run.length - 1], scale: 6, area: 10 });
     // Two curtains hang from the second arch.
     const b = ARCH_B, c = Math.cos(b.yaw), sn = Math.sin(b.yaw); for (const u of [-0.5, 0.55]) { const x = b.x + c * b.half * u, z = b.z - sn * b.half * u, ox = sn * 8, oz = c * 8; for (const k of [1, -1]) if (k > 0 || u > 0) fx.createLavafall({ points: [V(x, b.top * 0.93 + 7, z), V(x + ox * 0.8 * k, b.top * 0.93 + 4, z + oz * 0.8 * k), V(x + ox * 1.2 * k, b.top * 0.5, z + oz * 1.2 * k), V(x + ox * 1.25 * k, -0.6, z + oz * 1.25 * k)], width: 6.5, widthEnd: 9, speed: 12, open: 0.7, thickness: 0.1 }); }
-    const s = fx.emitter('smoke_column', { position: V(PEAK.x, PEAK.floor + 12, PEAK.z), scale: 5, color: '#5c4f52' }); s.active = true;
+    if (lake) return; const s = fx.emitter('smoke_column', { position: V(PEAK.x, PEAK.floor + 12, PEAK.z), scale: 5, color: '#5c4f52' }); s.active = true;
   }
 
   // ---- Clouds: soft discs that always face you, bright on the side of the sun ----
-  private sky(n: number): THREE.Mesh {
-    const rng = new Rng(5), g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1); g.setIndex(q.getIndex()); g.setAttribute('position', q.getAttribute('position')); g.setAttribute('uv', q.getAttribute('uv')); const at: number[] = [], look: number[] = [];
-    for (let c = 0; c < n; c++) { const a = rng.next() * TAU, r = rng.range(90, 560), low = c % 5 === 0, x = Math.sin(a) * r, z = 90 + Math.cos(a) * r, y = low ? rng.range(70, 95) : rng.range(140, 215), w = rng.range(24, 52); if (c > 3 && !low && Math.hypot(x - PEAK.x, z - PEAK.z) < 70) continue; for (let i = 0; i < 15; i++) { const u = rng.range(-1, 1), v = rng.range(-0.6, 0.6), k = 1 - Math.hypot(u, v) * 0.55; at.push(x + u * w, y + rng.range(-0.1, 0.5) * w * 0.3 * k, z + v * w); look.push(w * rng.range(0.75, 1.15) * k, rng.next(), rng.range(0.55, 0.9)); } }
+  private sky(n: number, color: string, clear: number): THREE.Mesh {
+    this.cloudTint.value.set(color); const rng = new Rng(5), g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1); g.setIndex(q.getIndex()); g.setAttribute('position', q.getAttribute('position')); g.setAttribute('uv', q.getAttribute('uv')); const at: number[] = [], look: number[] = [];
+    for (let c = 0; c < n; c++) { const a = rng.next() * TAU, r = rng.range(90, 560), low = c % 5 === 0, x = Math.sin(a) * r, z = 90 + Math.cos(a) * r, y = low ? rng.range(70, 95) : rng.range(140, 215), w = rng.range(24, 52); if (clear > 70 ? Math.hypot(x - PEAK.x, z - PEAK.z) < clear : c > 3 && !low && Math.hypot(x - PEAK.x, z - PEAK.z) < clear) continue; for (let i = 0; i < 15; i++) { const u = rng.range(-1, 1), v = rng.range(-0.6, 0.6), k = 1 - Math.hypot(u, v) * 0.55; at.push(x + u * w, y + rng.range(-0.1, 0.5) * w * 0.3 * k, z + v * w); look.push(w * rng.range(0.75, 1.15) * k, rng.next(), rng.range(0.55, 0.9)); } }
     g.setAttribute('aAt', new THREE.InstancedBufferAttribute(new Float32Array(at), 3)); g.setAttribute('aLook', new THREE.InstancedBufferAttribute(new Float32Array(look), 3)); g.instanceCount = at.length / 3;
-    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ name: 'clouds', transparent: true, depthWrite: false, fog: false, uniforms: envRefs(),
+    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ name: 'clouds', transparent: true, depthWrite: false, fog: false, uniforms: { ...envRefs(), uTint: this.cloudTint },
       vertexShader: `${GLSL_ENV}
         attribute vec3 aAt; attribute vec3 aLook; varying vec2 vU; varying vec3 vW; varying float vA; varying float vSeed;
         void main(){ vec3 c = aAt; c.x += sin(elTime * .02 + aLook.y * 2.) * 3.; vec4 v = viewMatrix * vec4(c, 1.); float d = -v.z; v.xy += position.xy * aLook.x * 1.5; vU = uv * 2. - 1.; vSeed = aLook.y; vW = (vec4(v.xyz - viewMatrix[3].xyz, 0.) * viewMatrix).xyz; vA = aLook.z * smoothstep(3., aLook.x * .9, d); gl_Position = projectionMatrix * v; }`,
       fragmentShader: `${GLSL_ENV}
-        varying vec2 vU; varying vec3 vW; varying float vA; varying float vSeed;
+        varying vec2 vU; varying vec3 vW; varying float vA; varying float vSeed; uniform vec3 uTint;
         void main(){ float r = length(vU); float n = elSoft(vU * .16 + vSeed * 7. + vec2(elTime * .003, 0.)).r; float a = smoothstep(1., .25, r + (n - .5) * .9) * vA; if (a < .01) discard;
           vec3 s = normalize((viewMatrix * vec4(elSunDir, 0.)).xyz); float lit = clamp(.62 + dot(vec3(vU, sqrt(max(0., 1. - r * r))), s) * .45 + vU.y * .25 + (n - .5) * .5, 0., 1.);
-          vec3 v = vW - cameraPosition; vec3 fog = elFogAt(normalize(v)); vec3 c = mix(mix(fog, elSkyColor, .45) * .92, vec3(1.02, 1., .97) * (elSunColor * .22 + .72), lit); c = mix(c, fog, 1. - exp(-dot(v, v) * 1.6e-6)); gl_FragColor = vec4(c, a);
+          vec3 v = vW - cameraPosition; vec3 fog = elFogAt(normalize(v)); vec3 c = mix(mix(fog, elSkyColor, .45) * .92, vec3(1.02, 1., .97) * (elSunColor * .22 + .72) * uTint, lit); c = mix(c, fog, 1. - exp(-dot(v, v) * 1.6e-6)); gl_FragColor = vec4(c, a);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }` })); m.frustumCulled = false; m.renderOrder = 6; this.root.add(m); return m;

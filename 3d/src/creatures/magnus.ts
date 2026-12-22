@@ -116,7 +116,7 @@ export class Magnus {
   private readonly bodySway = new Spring(18, 5); private readonly headLag = new Spring(30, 6);
 
   /** 0..1 a white crust of frost while he is still awake; `frozen` is the end of it. */
-  chill = 0; private chillS = 0;
+  chill = 0; private chillS = 0; /** 0..1 eyelids heavy with sleep. */ drowse = 0;
   private readonly offers = [{ on: false, k: 0, x: 0, y: 0, z: 0, up: true }, { on: false, k: 0, x: 0, y: 0, z: 0, up: true }];
   /** Hold a hand (0 left, 1 right) at a place in his own space, palm up like a tray; null lets it go. Safe to call every step. */
   offer(i: 0 | 1, at: THREE.Vector3Like | null): void { const o = this.offers[i]; o.on = at !== null; if (at) { o.x = at.x; o.y = at.y; o.z = at.z; } }
@@ -382,7 +382,7 @@ export class Magnus {
     if (this.base !== 'frozen') this.blinkT += dt;
     for (let i = 0; i < 2; i++) {
       const f = this.face[i], bt = this.blinkT - i * 0.07, bl = bt > 0 && bt < 0.3 && this.base !== 'frozen' ? Math.sin((bt / 0.3) * Math.PI) : 0;   // the eyes blink one after the other
-      const lt = clamp(Math.max(p[P.lidTL + i], bl), -0.1, 1), lb = clamp(Math.max(p[P.lidBL + i], bl * 0.5), 0, 1);
+      const lt = clamp(Math.max(p[P.lidTL + i], bl, this.drowse * 0.9), -0.1, 1), lb = clamp(Math.max(p[P.lidBL + i], bl * 0.5), 0, 1);
       tQ.setFromAxisAngle(X, -1.10 + lt * 1.45); tQ2.setFromAxisAngle(Z, f.s * p[P.lidTilt] * (0.5 + 0.5 * (1 - lt))); f.t.quaternion.multiplyQuaternions(tQ2, tQ);
       tQ.setFromAxisAngle(X, 1.05 - lb * 0.95); f.b.quaternion.copy(tQ);
       const br = p[P.browL + i]; f.brow.position.copy(f.browPos); f.brow.position.y += br * 1.25; f.brow.position.z += Math.max(0, -br) * 0.35;
