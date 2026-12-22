@@ -39,6 +39,10 @@ export function shade(hex: string, k: number): string {
   return '#' + c.setHSL(h.h, h.s, h.l, THREE.SRGBColorSpace).getHexString();
 }
 
+/** Nothing on a hero is pure black: in the sun's hard shadows it would become a hole. */
+export function lift(c: THREE.Color): THREE.Color { c.getHSL(_h, THREE.SRGBColorSpace); return _h.l < 0.36 ? c.setHSL(_h.h, _h.s * 0.92, 0.36 - (0.36 - _h.l) * 0.64, THREE.SRGBColorSpace) : c; }
+const _h = { h: 0, s: 0, l: 0 };
+
 class Bucket {
   pos: number[] = []; nor: number[] = []; col: number[] = []; mat: number[] = []; uv: number[] = []; joint: number[] = []; weight: number[] = []; index: number[] = [];
 }
@@ -211,7 +215,7 @@ export class Sculpt {
   private emit(pts: V3[], ts: number[] | null, faces: number[][], paint: Paint, bones?: [string, number][][]): this {
     const full = this.full(), flip = full.determinant() < 0, P = pts.map((p) => new THREE.Vector3(...p).applyMatrix4(full)), b = this.solid;
     let lo = Infinity, hi = -Infinity; for (const p of pts) { lo = Math.min(lo, p[1]); hi = Math.max(hi, p[1]); }
-    const top = new THREE.Color(paint.c), bot = new THREE.Color(paint.d ?? shade(paint.c, -0.42)), along = paint.by === 't' && ts, limit = Math.cos(((paint.crease ?? 38) * Math.PI) / 180);
+    const top = lift(new THREE.Color(paint.c)), bot = lift(new THREE.Color(paint.d ?? shade(paint.c, -0.42))), along = paint.by === 't' && ts, limit = Math.cos(((paint.crease ?? 38) * Math.PI) / 180);
     const key = P.map((p) => `${Math.round(p.x * 2e3)},${Math.round(p.y * 2e3)},${Math.round(p.z * 2e3)}`), around = new Map<string, number[]>(), fn: THREE.Vector3[] = [], area: number[] = [], tri: number[][] = [];
     for (const f of faces) {
       const q = flip ? [f[0], f[2], f[1]] : f; _a.subVectors(P[q[1]], P[q[0]]); _b.subVectors(P[q[2]], P[q[0]]); const n = new THREE.Vector3().crossVectors(_a, _b), l = n.length(); if (l < 1e-9) continue;

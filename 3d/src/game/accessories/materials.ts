@@ -92,13 +92,13 @@ void main() {
   if (k < 0.5) { // fire: tongues torn out of a sheet, hot at the foot
     float x = vU.x * vF.w, v = vU.y, s = vF.y * 17.0;
     float n = ns(vec2(x * 2.2 + s, v * 2.4 - uT * 2.6)) * 0.62 + ns(vec2(x * 4.6 - s, v * 4.6 - uT * 4.4)) * 0.38;
-    float side = 1.0 - vU.x * vU.x; float m = side * (1.12 - v) + (n - 0.52) * (0.35 + 1.25 * v) - v * 0.18;
-    a = smoothstep(0.12, 0.30, m) * smoothstep(0.0, 0.05, v + 0.03); float core = smoothstep(0.42, 0.74, m);
-    c = c * 1.5 + core * (c * 1.3 + vec3(0.16, 0.12, 0.03)); c *= vF.z * uGlow; add = 0.45 + 0.35 * v; a *= 0.94;
+    float hw = max(0.05, 1.04 - 0.86 * v * v), q = vU.x / hw; float side = 1.0 - q * q; float m = side * (1.12 - v) + (n - 0.52) * (0.35 + 1.25 * v) - v * 0.18;
+    a = smoothstep(0.12, 0.26, m) * (1.0 - smoothstep(0.80, 1.0, v)) * smoothstep(0.0, 0.05, v + 0.03); float core = smoothstep(0.42, 0.74, m);
+    c = c * 1.5 + core * (c * 1.3 + vec3(0.16, 0.12, 0.03)); c *= vF.z * uGlow; add = 0.10 + 0.30 * core; a *= 0.92;
   } else if (k < 1.5) { // glass
     vec3 n = normalize(vN), e = normalize(vV); if (!gl_FrontFacing) n = -n; float fr = pow(1.0 - clamp(dot(n, e), 0.0, 1.0), 2.4);
-    float w = gl_FrontFacing ? smoothstep(0.045, 0.02, abs(length(n.xy - vec2(0.02, 0.02)) - 0.74)) * smoothstep(0.35, 0.75, dot(normalize(n.xy + 1e-4), normalize(vec2(-0.7, 0.72)))) * step(0.0, n.z) : 0.0; w += gl_FrontFacing ? 0.8 * smoothstep(0.075, 0.05, length(n.xy - vec2(-0.30, 0.66))) : 0.0;
-    c = c * (0.35 + fr * 1.5) + vec3(1.0) * w * 0.9; a = clamp(0.05 + fr * 0.42 + w * 0.6, 0.0, 1.0) * vF.z; add = 0.35;
+    float w = !gl_FrontFacing ? smoothstep(0.045, 0.02, abs(length(n.xy - vec2(0.02, 0.02)) - 0.74)) * smoothstep(0.35, 0.75, dot(normalize(n.xy + 1e-4), normalize(vec2(-0.7, 0.72)))) * step(0.0, n.z) : 0.0; w += !gl_FrontFacing ? 0.8 * smoothstep(0.075, 0.05, length(n.xy - vec2(-0.30, 0.66))) : 0.0;
+    c = c * (0.35 + fr * 1.5) + vec3(1.0) * w * 0.9; a = clamp(0.06 + fr * 0.62 + w * 0.7, 0.0, 1.0) * vF.z; add = 0.35;
   } else if (k < 2.5) { // cold breath, mist
     float t = fract(uT * 0.32 + vF.y), v = vU.y; float n = ns(vec2(vU.x * 1.6 + vF.y * 9.0, v * 2.4 - uT * 1.1)) * 0.6 + ns(vec2(vU.x * 3.5, v * 5.0 - uT * 2.0)) * 0.4;
     float puff = vF.w > 1.5 ? 1.0 : smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(0.35, 0.75, t)) * smoothstep(t * 2.6, t * 2.6 - 0.5, v);
@@ -108,7 +108,7 @@ void main() {
     a = pow(max(0.0, 1.0 - abs(v * 2.0 - 1.0)), 1.6) * run; c *= vF.z * uGlow; add = 0.85;
   } else { // specks
     float r = length(vU); 
-    if (k < 4.5) { a = smoothstep(1.0, 0.0, r); a *= a; c *= 2.6; add = 0.8; }
+    if (k < 4.5) { a = smoothstep(1.0, 0.0, r); a = smoothstep(0.0, 0.5, a); c *= 1.9; add = 0.35; }
     else if (k < 5.5) { float an = atan(vU.y, vU.x), arm = abs(sin(an * 3.0)); a = smoothstep(0.30 + 0.12 * (1.0 - r), 0.0, arm * r * 1.7) * smoothstep(1.0, 0.8, r) + smoothstep(0.3, 0.1, r); a = min(a, 1.0) * 0.95; c *= 1.35; add = 0.2; }
     else { float s = max(0.0, 1.0 - abs(vU.x) * (1.0 + 9.0 * abs(vU.y))) * max(0.0, 1.0 - abs(vU.y) * (1.0 + 9.0 * abs(vU.x))); a = min(1.0, s * 1.6); c *= 2.6; add = 0.8; }
     c *= uGlow;

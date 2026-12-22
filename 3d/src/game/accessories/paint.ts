@@ -2,7 +2,7 @@
 // fresh gradients of its own, each with its own roughness, metalness and glow. Faces, eyes and hands stay unless a skin says so.
 import * as THREE from 'three';
 import { heroData, setHeroTexture, type HeroId } from '../../core/assets';
-import { shade } from './sculpt';
+import { lift, shade } from './sculpt';
 
 export interface Swatch {
   /** Top and bottom of the gradient. Leave `c` out to keep KayKit's own colours and only change the finish. */
@@ -49,7 +49,7 @@ function build(hero: THREE.Object3D, paint: BodyPaint, shape?: Shape): Repaint {
   const slotOf = (key: string, s: Swatch, cx: number, cy: number): number => {
     let n = slots.get(key); if (n !== undefined) return n;
     n = slots.size; if (n >= COLS * ROWS) throw new Error('paint: more than 32 swatches on one hero'); slots.set(key, n);
-    if (s.c) { c0.set(s.c); c1.set(s.d ?? shade(s.c, -0.45)); }
+    if (s.c) { c0.set(s.c); c1.set(s.d ?? shade(s.c, -0.45)); if (key !== 'head/2,0') { lift(c0); lift(c1); } }
     for (let y = 0; y < PY; y++) {
       const t = (y + 0.5) / PY; let r: number, gg: number, b: number;
       if (s.c) { c.copy(c0).lerp(c1, t * t * (3 - 2 * t) * 0.6 + t * 0.4).convertLinearToSRGB(); r = c.r * 255; gg = c.g * 255; b = c.b * 255; }

@@ -32,7 +32,7 @@ export const SKIN_ART: Record<string, SkinArt> = {
       'body/5,0': g('#5fffe8', '#00c8e0', 0.3, 0, 1.8), 'body/6,0': g('#dfe9f5', '#8397b5', 0.35, 0.4), 'body/3,0': g('#e8f2ff', '#8fa3c0', 0.25, 0.7), 'body/7,1': g('#1a2440', '#0b1020'), 'leg/7,1': g('#22304f', '#10172c'), 'leg/3,2': g('#e4edf8', '#6c82a6', 0.35, 0.4), 'head/1,0': g('#27324f', '#0f1426'), 'arm/0,0': g('#22304f', '#10172c'),
     },
     extra({ s }) {
-      const c: Paint = { c: '#5fffe8', d: '#00c8e0', glow: 2, beat: 'breathe' }; s.both(() => { s.on('lowerlegl').at(0.17, 0.20, -0.135).box(0.045, 0.16, 0.03, c, 0.01); s.on('lowerarml').at(0.60, 1.225, 0.0).box(0.16, 0.03, 0.05, c, 0.01); s.on('head').at(0.20, 2.13, 0.14, -0.35, 0, -0.35).box(0.035, 0.03, 0.44, c, 0.01); });
+      const c: Paint = { c: '#5fffe8', d: '#00c8e0', glow: 2, beat: 'breathe' }; s.both(() => { s.on('lowerlegl').at(0.17, 0.20, -0.135).box(0.045, 0.16, 0.03, c, 0.01); s.on('lowerarml').at(0.60, 1.225, 0.0).box(0.16, 0.03, 0.05, c, 0.01); });
       s.on('chest').at(0, 0.98, 0.385, -0.05).plate([[-0.16, 0.06], [0, -0.07], [0.16, 0.06], [0.10, 0.06], [0, -0.015], [-0.10, 0.06]], 0.03, c, { bevel: 0.006 });
     },
   },
@@ -41,7 +41,7 @@ export const SKIN_ART: Record<string, SkinArt> = {
     paint: {
       'helmet/3,0': g('#5b4543', '#1d1113', 0.32, 0.55), 'helmet/7,0': g('#ffb703', '#ff4d0a', 0.5, 0, 1.7), 'visor/3,0': g('#6a4d47', '#201213', 0.3, 0.6),
       'arm/3,0': g('#4d3a3a', '#1a0f11', 0.32, 0.55), 'body/3,0': g('#54403e', '#1b1012', 0.32, 0.55), 'leg/3,0': g('#443333', '#150c0e', 0.35, 0.5),
-      'arm/7,0': g('#ffb703', '#ff4d0a', 0.5, 0, 1.8), 'body/7,0': g('#ffd23a', '#ff4d0a', 0.5, 0, 2.2, 1.5), 'leg/7,0': g('#ffb703', '#ff4d0a', 0.5, 0, 1.8), 'arm/4,0': g('#2a1a1b', '#120a0c'), 'body/7,1': g('#8a1d0c', '#4a0d08'), 'leg/7,1': g('#ff7a1a', '#c02a08', 0.6, 0, 1.0),
+      'arm/7,0': g('#ffb703', '#ff4d0a', 0.5, 0, 1.8), 'body/7,0': g('#ffc02a', '#ff4d0a', 0.5, 0, 1.4, 1.2), 'leg/7,0': g('#ffb703', '#ff4d0a', 0.5, 0, 1.8), 'arm/4,0': g('#2a1a1b', '#120a0c'), 'body/7,1': g('#8a1d0c', '#4a0d08'), 'leg/7,1': g('#ff7a1a', '#c02a08', 0.6, 0, 1.0),
       'body/6,0': g('#a8401c', '#55180c'), 'arm/6,0': g('#a8401c', '#55180c'), 'leg/6,0': g('#a8401c', '#55180c'), 'body/2,1': g('#ffd98a', '#e08a1c', 0.3, 0.75), 'body/0,1': g('#ffd23a', '#ff6a10', 0.5, 0, 1.8), 'body/1,1': g('#ffd23a', '#ff6a10', 0.5, 0, 1.5),
       'cape/0,1': g('#8f1409', '#ff7a14', 0.8, 0, 0.10, 1.25), 'head/1,0': g('#7a2a14', '#3a0f0a'),
     }, beat: 'breathe',
@@ -77,7 +77,7 @@ export const SKIN_ART: Record<string, SkinArt> = {
   astro_cat: {
     hide: ['goggles'],
     paint: {
-      'head/0,0': g('#ffad4a', '#f07a1e', 0.85), 'head/1,0': g('#fff6e6', '#f0cfa0', 0.9), 'head/2,0': g('#1c2b20', '#050806', 0.15),
+      'head/0,0': g('#ffe9c8', '#ffc98a', 0.85), 'head/1,0': g('#ffa53a', '#e8701a', 0.9), 'head/2,0': g('#1c2b20', '#050806', 0.15),
       'body/0,1': g('#ffffff', '#b9c6da', 0.45), 'body/7,1': g('#f4f8ff', '#a9b8cf', 0.45), 'body/1,2': g('#ffd166', '#e39a1e', 0.5), 'body/5,0': g('#ffd166', '#e39a1e', 0.5), 'body/4,0': g('#3d5a80', '#1d2f4d', 0.5), 'body/3,1': g('#38bdf8', '#1277c8', 0.3, 0, 1.2), 'body/7,0': g('#8ea3c2', '#50658a', 0.4, 0.4), 'body/3,0': g('#dfe9f5', '#8fa3c0', 0.25, 0.7),
       'arm/7,0': g('#ffffff', '#bccada', 0.45), 'arm/7,2': g('#ffd166', '#e39a1e', 0.5), 'arm/0,2': g('#38bdf8', '#1277c8', 0.4, 0, 0.9), 'arm/5,1': g('#e8eef8', '#9fb0ca', 0.45), 'leg/7,1': g('#ffffff', '#b4c2d8', 0.45), 'leg/3,2': g('#e8eef8', '#93a6c4', 0.45), 'leg/4,0': g('#ffd166', '#d98a1a', 0.5), 'leg/4,2': g('#ffd166', '#e39a1e', 0.5),
       'backpack/6,0': g('#ffffff', '#b4c2d8', 0.4), 'backpack/7,0': g('#38bdf8', '#1277c8', 0.5), 'backpack/5,0': g('#38bdf8', '#1277c8', 0.4, 0, 1.6), 'backpack/1,1': g('#f4f8ff', '#a9b8cf', 0.4), 'backpack/3,0': g('#ffd166', '#e39a1e', 0.4, 0.2), 'backpack/2,0': g('#3d5a80', '#1d2f4d'), 'backpack/1,3': g('#ffd166', '#e39a1e', 0.5),
@@ -90,6 +90,7 @@ export const SKIN_ART: Record<string, SkinArt> = {
       s.at(0, 1.565, 0.60, 0.3).plate([[-0.062, 0.028], [0, -0.045], [0.062, 0.028], [0.03, 0.042], [-0.03, 0.042]], 0.06, { c: '#ff7f9f', d: '#e0486e', rough: 0.35 }, { bevel: 0.018 });
       s.both(() => { for (let i = 0; i < 3; i++) s.at().loft([[0.13, 1.49 - i * 0.045, 0.50], [0.30, 1.52 - i * 0.075, 0.50], [0.50, 1.56 - i * 0.12, 0.40]], (t) => 0.011 * (1 - t * 0.6), { c: '#5a3a24', rough: 0.6 }, { sides: 4 }); });
       // the cat's own ears are inside the glass, a stripe between them
+      for (const [y, w] of [[2.02, 0.20], [1.84, 0.27], [1.66, 0.22]]) s.at().shell((u, v) => { const q = u * 2 - 1; return around(180 + q * w * 130, y + (v - 0.5) * 0.085 * (1 - q * q * 0.85) - q * q * 0.05, 0.485 - Math.max(0, y - 1.8) * 0.33, 0.492 - Math.max(0, y - 1.8) * 0.33); }, 6, 1, 0.012, { c: '#c8561a', d: '#a83f10', rough: 0.9 });
       s.both(() => s.at(0.30, 2.17, 0.02, -0.1, 0.2, -0.32).plate([[-0.13, -0.08], [0.13, -0.08], [0.02, 0.20], [-0.02, 0.20]], 0.10, { c: '#ffad4a', d: '#e8741a', rough: 0.9 }, { bevel: 0.035 }));
       const names: string[] = [], pts: V3[] = [[0, 0.52, -0.40], [0, 0.42, -0.66], [0, 0.55, -0.92], [0, 0.86, -1.02], [0, 1.12, -0.92]]; pts.slice(0, 4).forEach((p, i) => names.push(s.joint(`cattail${i}`, i ? `cattail${i - 1}` : 'hips', p)));
       const path = curve(pts, 17); for (let i = 0; i < 16; i++) { const q = Math.min(3, i / 4), a = Math.floor(q); s.on(names[Math.max(0, a - (i % 4 ? 0 : 1))], names[a], 0.5); if (i % 4) s.on(names[a]); s.at().loft([path[i], path[i + 1]], () => 0.078 - Math.max(0, i - 13) * 0.012, { c: i > 12 ? '#fff6e6' : i % 4 === 1 ? '#e8741a' : '#ffad4a', d: i > 12 ? '#f0cfa0' : '#e8741a', rough: 0.9, crease: 60 }, { sides: 7 }); bead(s, path[i + 1], 0.079 - Math.max(0, i - 13) * 0.012, { c: i > 12 ? '#fff6e6' : '#ffad4a', d: i > 12 ? '#f0cfa0' : '#e8741a', rough: 0.9 }, 7); }
@@ -99,9 +100,9 @@ export const SKIN_ART: Record<string, SkinArt> = {
   // White bones, toxic green light, the horned helmet of the first game.
   skeleton: {
     paint: {
-      'head/1,1': g('#ffffff', '#b9c9c4', 0.7), 'jaw/1,1': g('#f4f8f6', '#9db3aa', 0.7), 'arm/1,1': g('#f4f8f6', '#a3b8b0', 0.7), 'leg/1,1': g('#f4f8f6', '#a3b8b0', 0.7), 'body/1,1': g('#8dff6a', '#1fae2a', 0.6, 0, 0.9), 'eyes/': lit('#7dff5a', 3), 'cape/': g('#1f8f3a', '#0a3a22', 0.85), 'body/2,0': g('#0b2a12', '#041008'),
-      'arm/3,0': g('#4a5a52', '#1a2420', 0.35, 0.6), 'body/3,0': g('#53655c', '#1c2823', 0.35, 0.6), 'leg/3,0': g('#4a5a52', '#1a2420', 0.35, 0.6), 'arm/6,0': g('#39ff14', '#12a82a', 0.5, 0, 1.3), 'leg/6,0': g('#39ff14', '#12a82a', 0.5, 0, 1.3), 'body/6,0': g('#39ff14', '#12a82a', 0.5, 0, 1.0), 'body/7,0': g('#22382c', '#0d1812'), 'leg/7,0': g('#22382c', '#0d1812'),
-      'helmet/7,0': g('#2e4438', '#101d16', 0.6), 'helmet/6,2': g('#2e4438', '#101d16', 0.6), 'helmet/3,0': g('#5f7469', '#20302a', 0.32, 0.65), 'helmet/1,1': g('#ffffff', '#8dff6a', 0.6, 0, 0, 0.7), 'helmet/4,0': g('#1d2a23', '#0a120e'), 'helmet/2,2': g('#39ff14', '#12a82a', 0.5, 0, 1.6),
+      'head/1,1': g('#ffffff', '#b9c9c4', 0.7), 'jaw/1,1': g('#f4f8f6', '#9db3aa', 0.7), 'arm/1,1': g('#f4f8f6', '#a3b8b0', 0.7), 'leg/1,1': g('#f4f8f6', '#a3b8b0', 0.7), 'body/1,1': g('#8dff6a', '#1fae2a', 0.6, 0, 0.9), 'eyes/': lit('#7dff5a', 1.7), 'cape/': g('#1f8f3a', '#0a3a22', 0.85), 'body/2,0': g('#0b2a12', '#041008'),
+      'arm/3,0': g('#6f867a', '#2c3b34', 0.35, 0.6), 'body/3,0': g('#7b9386', '#30413a', 0.35, 0.6), 'leg/3,0': g('#6f867a', '#2c3b34', 0.35, 0.6), 'arm/6,0': g('#39ff14', '#12a82a', 0.5, 0, 1.3), 'leg/6,0': g('#39ff14', '#12a82a', 0.5, 0, 1.3), 'body/6,0': g('#39ff14', '#12a82a', 0.5, 0, 1.0), 'body/7,0': g('#22382c', '#0d1812'), 'leg/7,0': g('#22382c', '#0d1812'),
+      'helmet/7,0': g('#3f5e4d', '#1c3026', 0.6), 'helmet/6,2': g('#3f5e4d', '#1c3026', 0.6), 'helmet/3,0': g('#86a093', '#3a4e45', 0.32, 0.65), 'helmet/1,1': g('#ffffff', '#8dff6a', 0.6, 0, 0, 0.7), 'helmet/4,0': g('#1d2a23', '#0a120e'), 'helmet/2,2': g('#39ff14', '#12a82a', 0.5, 0, 1.6),
     }, beat: 'breathe',
     extra(k) { // a second horn in place of the broken one would be a lie: the stump burns instead
       if (!k.hat) k.s.on('head').at().flame([-0.58, 2.20, -0.02], [-0.55, 0.85, -0.1], 0.30, 0.55, { c: '#c8ffb0', d: '#1fdc2a', cards: 3 });
@@ -140,11 +141,11 @@ export const SKIN_ART: Record<string, SkinArt> = {
   basalt_guardian: {
     hide: ['cape'], shoulders: true,
     paint: {
-      'helmet/3,0': g('#6b6663', '#25211f', 0.9), 'helmet/7,0': g('#ff9a3a', '#f0480c', 0.6, 0, 1.6), 'visor/3,0': g('#7c7672', '#2a2523', 0.9), 'arm/3,0': g('#5e5956', '#211d1b', 0.9), 'body/3,0': g('#66605c', '#231f1d', 0.9), 'leg/3,0': g('#5a5552', '#1d1a18', 0.9), 'arm/7,0': g('#48423f', '#1a1715', 0.9), 'body/7,0': g('#ff9a3a', '#f0480c', 0.6, 0, 2.0), 'leg/7,0': g('#48423f', '#1a1715', 0.9),
-      'arm/4,0': g('#241f1d', '#100d0c'), 'body/7,1': g('#2a2422', '#110e0d'), 'leg/7,1': g('#ff8a2a', '#e0400a', 0.6, 0, 1.0), 'body/6,0': g('#3a302b', '#191412'), 'arm/6,0': g('#ff8a2a', '#e0400a', 0.6, 0, 1.2), 'leg/6,0': g('#3a302b', '#191412'), 'body/2,1': g('#ff9a3a', '#f0480c', 0.6, 0, 1.8), 'body/0,1': DROP, 'body/1,1': DROP, 'head/1,0': g('#3a302b', '#191412'),
+      'helmet/3,0': g('#8d8783', '#3b3633', 0.9), 'helmet/7,0': g('#ff9a3a', '#f0480c', 0.6, 0, 1.6), 'visor/3,0': g('#a09994', '#443e3a', 0.9), 'arm/3,0': g('#827c78', '#383330', 0.9), 'body/3,0': g('#8a8480', '#3a3532', 0.9), 'leg/3,0': g('#7c7672', '#332e2b', 0.9), 'arm/7,0': g('#5f5854', '#2a2522', 0.9), 'body/7,0': g('#ff9a3a', '#f0480c', 0.6, 0, 1.3), 'leg/7,0': g('#5f5854', '#2a2522', 0.9),
+      'arm/4,0': g('#241f1d', '#100d0c'), 'body/7,1': g('#2a2422', '#110e0d'), 'leg/7,1': g('#ff8a2a', '#e0400a', 0.6, 0, 1.0), 'body/6,0': g('#3a302b', '#191412'), 'arm/6,0': g('#ff8a2a', '#e0400a', 0.6, 0, 1.2), 'leg/6,0': g('#3a302b', '#191412'), 'body/2,1': g('#c9beb4', '#6a605a', 0.5, 0.4), 'body/0,1': DROP, 'body/1,1': DROP, 'head/1,0': g('#3a302b', '#191412'),
     }, beat: 'cracks',
     extra(k) {
-      const { s } = k, stone = '#5e5a5a'; s.on('chest').at(0, 1.03, -0.36); hotRock(s, 0.36, 0.30, 0.18, 21, stone, '#ff6a1a', 2.0, 9); s.at(0, 1.02, 0.30); hotRock(s, 0.30, 0.17, 0.12, 31, stone, '#ff6a1a', 2.2, 8);
+      const { s } = k, stone = '#817c7a'; s.on('chest').at(0, 1.03, -0.36); hotRock(s, 0.36, 0.30, 0.18, 21, stone, '#ff6a1a', 2.0, 9); s.at(0, 1.02, 0.30); hotRock(s, 0.30, 0.17, 0.12, 31, stone, '#ff6a1a', 2.2, 8);
       s.both((q) => { s.on('lowerarml', 'wristl', 0.4).at(0.62, 1.13, 0, 0, 0, 0); hotRock(s, 0.17, 0.165, 0.18, q > 0 ? 41 : 47, stone, '#ff6a1a', 2.0, 8); s.on('lowerlegl').at(0.17, 0.25, 0.05); hotRock(s, 0.15, 0.12, 0.15, q > 0 ? 51 : 55, stone, '#ff6a1a', 1.8, 7); });
       if (!k.hat) { s.on('head'); for (let i = 0; i < 6; i++) { const t = i / 5; s.at(0, 2.43 - t * t * 0.42, -0.02 - t * 0.52, -0.1 - t * 1.0).lathe([[0.10, 0], [0.105 - t * 0.02, 0.17 - t * 0.03], [0.075, 0.21 - t * 0.03], [0.001, 0.21 - t * 0.03]], { c: shade(stone, 0.12 - t * 0.1), d: shade(stone, -0.4), rough: 0.88, crease: 14 }, { seg: 6 }); } }
       const j = s.joint('stones', 'root', [0, 1.1, 0]); s.on(j); k.motion.push({ k: 'orbit', joint: 'stones', speed: 0.75, bob: 0.07 }); // stones that will not leave him
@@ -193,7 +194,7 @@ export const SKIN_ART: Record<string, SkinArt> = {
     }, beat: 'cracks',
     extra(k) {
       const { s } = k; const j = s.joint('stones', 'root', [0, 1.0, 0]); s.on(j); k.motion.push({ k: 'orbit', joint: 'stones', speed: -0.6, bob: 0.06 });
-      for (let i = 0; i < 3; i++) { const p = around(i * 120, 0.80 + i * 0.28, 1.05); s.at(p[0], p[1], p[2], i, i * 2, 0.4); hotRock(s, 0.13, 0.12, 0.13, 71 + i * 3, '#5a4a42', '#ffb020', 2.4, 7); s.mote('mote', p, [0, 0.6, 0], 0.05, '#ffa02a', 0.7, i / 3); }
+      for (let i = 0; i < 3; i++) { const p = around(i * 120, 0.80 + i * 0.28, 1.05); s.at(p[0], p[1], p[2], i, i * 2, 0.4); hotRock(s, 0.13, 0.12, 0.13, 71 + i * 3, '#7a655a', '#ffb020', 2.4, 7); s.mote('mote', p, [0, 0.6, 0], 0.05, '#ffa02a', 0.7, i / 3); }
       s.on('chest').at(0, 1.0, 0.40, -0.05).plate(Array.from({ length: 8 }, (_, i): [number, number] => [Math.cos((i / 8) * Math.PI * 2) * 0.12, Math.sin((i / 8) * Math.PI * 2) * 0.12]), 0.07, { c: '#6a5148', d: '#33211c', rough: 0.9 }, { bevel: 0.02 }); s.at(0, 1.0, 0.44, -0.05).plate(Array.from({ length: 6 }, (_, i): [number, number] => [Math.cos((i / 6) * Math.PI * 2) * 0.07, Math.sin((i / 6) * Math.PI * 2) * 0.07]), 0.05, { c: '#ffd23a', d: '#ff6a10', glow: 2.4, beat: 'cracks' }, { bevel: 0.015 });
     },
   },
@@ -208,19 +209,19 @@ export const SKIN_ART: Record<string, SkinArt> = {
       const { s } = k; s.on('chest'); s.both(() => { s.on('upperarml', 'chest', 0.45); [0, 1, 2].forEach((i) => s.at(0.34 + i * 0.07, 1.25 - i * 0.03, 0, 0, 0, -0.35 - i * 0.28).plate([[-0.13, -0.12], [0.10, -0.12], [0.24, 0], [0.10, 0.12], [-0.13, 0.12]].map(([x, y]) => [x, y] as [number, number]), 0.045, { c: i % 2 ? '#8a1c12' : '#4a1210', d: '#180505', rough: 0.3, metal: 0.55 }, { bevel: 0.018, warp: (p) => { const y = p.y; p.y = p.z + 0.06 - y * y * 2.2; p.z = -y * 1.15; } })); });
       s.on('chest').at(0, 1.07, 0.37, -0.1).plate([[0, -0.15], [0.10, 0.01], [0, 0.12], [-0.10, 0.01]], 0.07, { c: '#ffe05a', d: '#ff4a0a', glow: 2.6, beat: 'breathe' }, { bevel: 0.028 });
       // three tail feathers of fire
-      [[0, 1.25, 0], [0.2, 1.02, 1.2], [-0.2, 1.02, 2.4]].forEach(([x, len, ph], i) => { cloth(k, { name: `plume${i}`, on: 'hips', at: [x * 0.5, 0.62, -0.40], len, w0: 0.07, w1: 0.17, joints: 4, nu: 2, nv: 9, thick: 0.03, paint: { c: '#c81c0c', d: '#ffc62a', glow: 0.5, glowTo: 1.7, beat: 'breathe' }, lift: 1.0, flutter: 0.9, rest: 0.62 + i * 0.03, min: 0.5, spread: x * 1.6, phase: ph, jag: 0.05 }); s.on(`plume${i}3`).at().flame([x * 0.5, 0.62 - len * 0.9, -0.40], [0, -1, 0], 0.26, 0.50, { phase: ph * 0.3, power: 0.9 }); });
+      [[0, 1.05, 0], [0.2, 0.90, 1.2], [-0.2, 0.90, 2.4]].forEach(([x, len, ph], i) => { cloth(k, { name: `plume${i}`, on: 'hips', at: [x * 0.5, 0.62, -0.40], len, w0: 0.08, w1: 0.20, joints: 4, nu: 4, nv: 9, curl: -0.05, thick: 0.03, paint: { c: '#c81c0c', d: '#ffc62a', glow: 0.5, glowTo: 1.7, beat: 'breathe' }, lift: 1.0, flutter: 0.9, rest: 1.15 + i * 0.03, min: 0.95, spread: x * 1.6, phase: ph, jag: 0.07 }); s.on(`plume${i}3`).at().flame([x * 0.5, 0.62 - len * 0.9, -0.40], [0, -1, 0], 0.26, 0.50, { phase: ph * 0.3, power: 0.9 }); });
     },
   },
   // Ice over deep blue.
   abyss_champion: {
     hide: ['hat'], shoulders: true,
     paint: {
-      'head/1,0': g('#f2fbff', '#7fb8ee', 0.7), 'head/2,0': lit('#8fe0ff', 2.6), 'head/0,0': g('#cfe0f5', '#8aa6d6', 0.75), 'arm/0,0': g('#cfe0f5', '#8aa6d6', 0.75), 'body/0,0': g('#cfe0f5', '#8aa6d6', 0.75),
+      'head/1,0': g('#f2fbff', '#7fb8ee', 0.7), 'head/2,0': lit('#8fe0ff', 2.6), 'head/0,0': g('#a9c4ee', '#5f83c8', 0.75), 'arm/0,0': g('#a9c4ee', '#5f83c8', 0.75), 'body/0,0': g('#a9c4ee', '#5f83c8', 0.75),
       'body/7,0': g('#ffffff', '#a9c8ea', 0.95), 'body/6,1': g('#1d3f8f', '#0b1b4a', 0.4, 0.3), 'body/6,0': g('#2563eb', '#112a78', 0.3, 0.5), 'body/2,1': g('#c8f2ff', '#38a8f0', 0.15, 0.1, 0.9), 'body/1,3': g('#dff6ff', '#7fc0f0', 0.2, 0, 0.5), 'body/3,0': g('#9ae6ff', '#38bdf8', 0.2, 0, 1.9), 'body/7,1': g('#1b3a86', '#0a1740'),
       'arm/6,0': g('#2f66d8', '#12286e', 0.28, 0.6), 'arm/5,1': g('#1d3f8f', '#0b1b4a', 0.4, 0.4), 'arm/7,2': g('#24489c', '#0f2258', 0.45, 0.3), 'arm/2,1': g('#ffffff', '#a9c8ea', 0.9), 'arm/3,0': g('#9ae6ff', '#38bdf8', 0.2, 0, 1.8), 'leg/3,2': g('#2f66d8', '#12286e', 0.35, 0.45), 'leg/7,1': g('#1b3a86', '#0a1740'), 'leg/6,1': g('#1d3f8f', '#0b1b4a', 0.4, 0.3), 'leg/2,1': g('#ffffff', '#a9c8ea', 0.9), 'leg/3,1': g('#9ae6ff', '#38bdf8', 0.2, 0, 1.6),
     }, beat: 'breathe',
     extra(k) {
-      const { s } = k, ice: Paint = { c: '#eafbff', d: '#3f9fe8', rough: 0.08, metal: 0.1, glow: 0.5, glowTo: 0.25 };
+      const { s } = k, ice: Paint = { c: '#c4f1ff', d: '#1473dc', rough: 0.08, metal: 0.1, glow: 0.42, glowTo: 0.25 };
       s.both((q) => { s.on('upperarml', 'chest', 0.5).at(0.38, 1.22, 0, 0, 0, -0.2).rock(0.20, 0.13, 0.22, q > 0 ? 5 : 9, { c: '#2f66d8', d: '#12286e', rough: 0.25, metal: 0.5 }, 16); [[0.30, 1.28, 0.02, 0.44, 0.11, -0.25], [0.42, 1.26, 0.12, 0.34, 0.09, -0.62], [0.42, 1.26, -0.12, 0.36, 0.09, -0.58], [0.52, 1.20, 0.0, 0.32, 0.085, -1.05]].forEach(([x, y, z, h, r, tilt]) => s.at(x, y - 0.02, z, z * 1.8, 0, tilt).gem(r, h, ice, 5, 0.28)); s.on('lowerarml'); for (let i = 0; i < 3; i++) s.at(0.52 + i * 0.085, 1.20, 0, 0, 0, 0.5).gem(0.045, 0.17 - i * 0.02, ice, 5, 0.3); });
       s.on('hips'); for (let i = 0; i < 9; i++) { const p = around(i * 40, 0.4 + (i % 3) * 0.6, 0.75 + (i % 2) * 0.2); s.mote('flake', p, [Math.sin(i * 2) * 0.35, -0.7, Math.cos(i * 2) * 0.35], 0.055 + (i % 3) * 0.015, '#dff6ff', 0.22 + (i % 4) * 0.04, i / 9); }
     },

@@ -45,7 +45,7 @@ export function band(s: Sculpt, y: number, h: number, rx: number, rz: number, th
 }
 /** Basalt broken open: glowing rock inside, dark chunks around it with gaps. */
 export function hotRock(s: Sculpt, rx: number, ry: number, rz: number, seed: number, stone: string, hot: string, glow = 2.4, chunks = 9): void {
-  s.rock(rx * 0.86, ry * 0.86, rz * 0.86, seed, { c: hot, d: shade(hot, -0.25), glow, beat: 'cracks', phase: (seed * 0.37) % 1 });
+  s.rock(rx * 0.84, ry * 0.84, rz * 0.84, seed, { c: hot, d: shade(hot, -0.25), glow, beat: 'cracks', phase: (seed * 0.37) % 1 });
   shards(s, rx, ry, rz, seed + 5, stone, chunks);
 }
 /** The dark chunks alone. */
@@ -53,8 +53,8 @@ function shards(s: Sculpt, rx: number, ry: number, rz: number, seed: number, sto
   const r = seeded(seed), dirs: V3[] = []; for (let i = 0; i < n; i++) { const y = 1 - ((i + 0.5) / n) * 1.75, a = i * 2.39996 + seed, q = Math.sqrt(Math.max(0, 1 - y * y)); dirs.push([Math.cos(a) * q, y, Math.sin(a) * q]); }
   dirs.forEach((d, i) => {
     // every chunk is the slab of a ball that lies nearest to its own direction, shrunk a little: the gaps are the cracks
-    const pts: V3[] = [], m = 26; for (let j = 0; j < m; j++) { const y = 1 - ((j + 0.5) / m) * 2, a = j * 2.39996, q = Math.sqrt(1 - y * y), p: V3 = [Math.cos(a) * q, y, Math.sin(a) * q]; let best = -1, own = p[0] * d[0] + p[1] * d[1] + p[2] * d[2]; dirs.forEach((e, z) => { if (z !== i) best = Math.max(best, p[0] * e[0] + p[1] * e[1] + p[2] * e[2]); }); if (own > best - 0.10) { const c = lerp3(p, d, 0.24), out = 0.97 + r() * 0.12; pts.push([c[0] * rx * out, c[1] * ry * out, c[2] * rz * out], [c[0] * rx * 0.8, c[1] * ry * 0.8, c[2] * rz * 0.8]); } }
-    if (pts.length > 7) s.hull(pts, { c: shade(stone, 0.08 + r() * 0.10), d: shade(stone, -0.35), rough: 0.88, metal: 0.05, crease: 14 });
+    const pts: V3[] = [], m = 60; for (let j = 0; j < m; j++) { const y = 1 - ((j + 0.5) / m) * 2, a = j * 2.39996, q = Math.sqrt(1 - y * y), p: V3 = [Math.cos(a) * q, y, Math.sin(a) * q]; let best = -1, own = p[0] * d[0] + p[1] * d[1] + p[2] * d[2]; dirs.forEach((e, z) => { if (z !== i) best = Math.max(best, p[0] * e[0] + p[1] * e[1] + p[2] * e[2]); }); if (own > best - 0.16) { const c = lerp3(p, d, 0.11), out = 0.97 + r() * 0.12; pts.push([c[0] * rx * out, c[1] * ry * out, c[2] * rz * out], [c[0] * rx * 0.8, c[1] * ry * 0.8, c[2] * rz * 0.8]); } }
+    if (pts.length > 5) s.hull(pts, { c: shade(stone, 0.08 + r() * 0.10), d: shade(stone, -0.35), rough: 0.88, metal: 0.05, crease: 14 });
   });
 }
 
@@ -65,12 +65,12 @@ export const ACCESSORIES: Record<AccessoryId, (k: Kit) => void> = {
     const { s, look } = k, c = look.emissive?.color ?? look.accent, bass = k.skin === 'basslava', z = bass ? 0.06 : 0.09, beat = bass ? 'bass' as const : 'breathe' as const;
     s.on('head');
     // glowing pane between two dark rails, swept back to the temples
-    const h = (u: number) => (bass ? 0.115 : 0.12) * (1 - 0.42 * Math.abs(u) ** 2.2), pane = (off: number, y0: number, y1: number, wide = 82) => (u: number, v: number): V3 => { const q = u * 2 - 1, a = q * wide, y = 1.645 + Math.abs(q) ** 1.6 * 0.05 + (y0 + (y1 - y0) * v) * h(q); return around(a, y, 0.515 + off, 0.52 + off, z - 0.02 * Math.abs(q)); };
-    s.at().shell(pane(0.045, -1, 1), 14, 2, 0.05, { c, d: shade(c, -0.18), glow: bass ? 1.5 : 1.7, glowTo: 1.1, beat, rough: 0.2, crease: 60 });
+    const h = (u: number) => (bass ? 0.135 : 0.12) * (1 - 0.42 * Math.abs(u) ** 2.2), pane = (off: number, y0: number, y1: number, wide = 82) => (u: number, v: number): V3 => { const q = u * 2 - 1, a = q * wide, y = 1.645 + Math.abs(q) ** 1.6 * 0.05 + (y0 + (y1 - y0) * v) * h(q); return around(a, y, 0.515 + off, 0.52 + off, z - 0.02 * Math.abs(q)); };
+    s.at().shell(pane(0.045, -1, 1), 14, 2, 0.05, bass ? { c: '#2a1f66', d: '#0f0b2c', rough: 0.12, metal: 0.5, crease: 60 } : { c, d: shade(c, -0.25), glow: 1.35, glowTo: 0.9, beat, rough: 0.2, crease: 60 });
     const dark: Paint = { c: '#2a3346', d: '#0d111c', rough: 0.35, metal: 0.6, crease: 50 };
     s.shell(pane(0.075, 0.9, 1.42, 86), 14, 1, 0.10, dark); s.shell(pane(0.075, -1.36, -0.86, 86), 14, 1, 0.10, dark);
     s.both(() => { s.at(0.545, 1.70, 0.07, 0, 0.1, 0).box(0.10, 0.24, 0.20, dark, 0.03); s.at(0.60, 1.70, 0.08, 0, 0.1, 0).box(0.03, 0.12, 0.09, { c, glow: 1.8, beat }, 0.012); });
-    if (bass) for (let i = 0; i < 9; i++) { const q = (i - 4) / 4, y = 0.35 + 0.5 * Math.abs(Math.sin(i * 1.9)); s.at().shell((u, v) => around(q * 62 + (u - 0.5) * 9, 1.645 + Math.abs(q) ** 1.6 * 0.04 + (-0.8 + v * (0.8 + y)) * h(q), 0.575, 0.58, z), 1, 1, 0.012, { c: '#f8f0ff', d: '#ff4fd8', glow: 1.6, beat: 'bass', phase: i / 9 }); }
+    if (bass) for (let i = 0; i < 13; i++) { const q = (i - 6) / 6, y = 0.12 + 0.46 * Math.abs(Math.sin(i * 1.9 + 0.6)); s.at().shell((u, v) => around(q * 66 + (u - 0.5) * 4.5, 1.645 + Math.abs(q) ** 1.6 * 0.045 + (v * 2 - 1) * y * h(q), 0.575, 0.58, z), 1, 1, 0.012, { c: i % 2 ? '#ff5fdc' : '#6ff2ff', d: i % 2 ? '#c81fae' : '#12b0e0', glow: 1.9, beat: 'bass', phase: i / 13 }); }
     else s.at().sheet('ring', Array.from({ length: 13 }, (_, i) => pane(0.055, -1, 1)(i / 12, 0)), Array.from({ length: 13 }, (_, i) => pane(0.055, -1, 1)(i / 12, 1)), { c: '#ffffff', d: '#ffffff', power: 0.8, wide: 0.5, rows: 1, edge: false });
   },
   scarf(k) {
@@ -97,9 +97,9 @@ export const ACCESSORIES: Record<AccessoryId, (k: Kit) => void> = {
   },
   headband(k) {
     const { s, look } = k, c = look.accent, d = shade(c, -0.45); s.on('head');
-    band(s, 1.90, 0.16, 0.555, 0.56, 0.05, { c, d, rough: 0.8 }, { tilt: 0.10, seg: 20, z: -0.01 });
-    s.at(0, 1.965, 0.60, -0.16).box(0.36, 0.17, 0.05, { c: '#8d97b0', d: '#3c4460', rough: 0.3, metal: 0.8 }, 0.025);
-    s.at(0, 1.965, 0.632, -0.16).plate([[-0.10, -0.035], [0.02, -0.035], [0.10, 0.035], [-0.02, 0.035]], 0.02, { c: '#ff4f86', glow: 2.2, beat: 'breathe' }, { bevel: 0.006 });
+    band(s, 1.90, 0.15, 0.515, 0.545, 0.045, { c, d, rough: 0.8 }, { tilt: 0.08, seg: 22, z: -0.01 });
+    s.at(0, 1.945, 0.575, -0.14).box(0.36, 0.17, 0.05, { c: '#8d97b0', d: '#3c4460', rough: 0.3, metal: 0.8 }, 0.025);
+    s.at(0, 1.945, 0.607, -0.14).plate([[-0.10, -0.035], [0.02, -0.035], [0.10, 0.035], [-0.02, 0.035]], 0.02, { c: '#ff4f86', glow: 2.2, beat: 'breathe' }, { bevel: 0.006 });
     s.at(0, 1.86, -0.60, 0, 0, 0.2).box(0.17, 0.15, 0.12, { c, d }, 0.045);
     cloth(k, { name: 'knota', on: 'head', at: [0.05, 1.86, -0.63], len: 1.0, w0: 0.12, w1: 0.20, joints: 4, nu: 2, nv: 9, thick: 0.028, paint: { c, d, glow: 0.25, glowTo: 0.5 }, lift: 1.35, flutter: 1.25, rest: 0.42, spread: 0.24, jag: 0.03 });
     cloth(k, { name: 'knotb', on: 'head', at: [-0.05, 1.86, -0.63], len: 0.78, w0: 0.12, w1: 0.19, joints: 3, nu: 2, nv: 7, thick: 0.028, paint: { c: shade(c, -0.1), d, glow: 0.2, glowTo: 0.4 }, lift: 1.2, flutter: 1.35, rest: 0.5, spread: -0.30, phase: 2, jag: 0.03 });
@@ -125,13 +125,13 @@ export const ACCESSORIES: Record<AccessoryId, (k: Kit) => void> = {
   },
   glow_eyes(k) {
     const { s, look } = k, c = look.emissive?.color ?? look.accent, bone = k.skin === 'skeleton', z = bone ? 0.33 : 0.52, x = bone ? 0.165 : 0.185; s.on('head');
-    s.both((q) => { for (let i = 0; i < 2; i++) s.at().flame([x + 0.02 * i, 1.62, z], [0.55, 0.9, -0.25], bone ? 0.20 : 0.12, bone ? 0.52 - i * 0.14 : 0.30 - i * 0.08, { c, d: shade(c, -0.2), phase: i * 0.4 + (q > 0 ? 0 : 0.2), power: bone ? 1.15 : 1.0, cards: 2, bend: [0.08, 0.02, -0.18] }); });
+    s.both((q) => { for (let i = 0; i < 2; i++) s.at().flame([x + 0.02 * i, 1.62, z], [0.55, 0.9, -0.25], bone ? 0.17 : 0.09, bone ? 0.44 - i * 0.12 : 0.24 - i * 0.07, { c, d: shade(c, -0.2), phase: i * 0.4 + (q > 0 ? 0 : 0.2), power: bone ? 0.85 : 0.8, cards: 2, bend: [0.08, 0.02, -0.18] }); });
   },
   wings_fire(k) { wings(k); },
   headphones(k) {
     const { s, look } = k, c = look.accent, body: Paint = { c: '#3b2a78', d: '#150f33', rough: 0.3, metal: 0.45 }; s.on('head');
-    s.at().loft(curve([[0.66, 1.72, -0.03], [0.665, 2.10, -0.04], [0.46, 2.47, -0.04], [0, 2.60, -0.04], [-0.46, 2.47, -0.04], [-0.665, 2.10, -0.04], [-0.66, 1.72, -0.03]], 17), () => [0.045, 0.105], body, { sides: 6, up: [0, 0, 1] });
-    s.loft(curve([[0.60, 2.20, -0.04], [0.42, 2.44, -0.04], [0, 2.545, -0.04], [-0.42, 2.44, -0.04], [-0.60, 2.20, -0.04]], 11), () => [0.05, 0.085], { c: '#ff4fd8', d: '#a01a9a', rough: 0.7 }, { sides: 6, up: [0, 0, 1] });
+    s.at().loft(curve([[0.65, 1.72, -0.03], [0.645, 2.06, -0.05], [0.47, 2.35, -0.07], [0, 2.47, -0.08], [-0.47, 2.35, -0.07], [-0.645, 2.06, -0.05], [-0.65, 1.72, -0.03]], 17), () => [0.045, 0.105], body, { sides: 6, up: [0, 0, 1] });
+    s.loft(curve([[0.585, 2.12, -0.06], [0.42, 2.32, -0.07], [0, 2.42, -0.08], [-0.42, 2.32, -0.07], [-0.585, 2.12, -0.06]], 11), () => [0.05, 0.085], { c: '#ff4fd8', d: '#a01a9a', rough: 0.7 }, { sides: 6, up: [0, 0, 1] });
     s.both(() => {
       s.at(0.60, 1.66, -0.02, 0, 0, -Math.PI / 2); // turned on their side: the axis points out of the ear
       s.lathe([[0.20, -0.06], [0.25, -0.02], [0.25, 0.05], [0.21, 0.09]], { c: '#1a1530', d: '#0b0918', rough: 0.9 }, { seg: 14 });
@@ -141,7 +141,7 @@ export const ACCESSORIES: Record<AccessoryId, (k: Kit) => void> = {
     });
   },
   basalt_shoulders(k) {
-    const { s } = k, crater = k.skin === 'crater_keeper', stone = crater ? '#5a4a42' : '#5e5a5a', hot = crater ? '#ffb020' : '#ff6a1a', big = crater ? 0.82 : 1;
+    const { s } = k, crater = k.skin === 'crater_keeper', stone = crater ? '#7a655a' : '#817c7a', hot = crater ? '#ffb020' : '#ff6a1a', big = crater ? 0.82 : 1;
     s.both((q) => {
       s.on('upperarml', 'chest', 0.55); s.at(0.42, 1.25, 0, 0, 0, -0.12); hotRock(s, 0.30 * big, 0.25 * big, 0.33 * big, q > 0 ? 3 : 8, stone, hot, 2.2, 10);
       // basalt columns, the way it really grows
@@ -173,8 +173,8 @@ export const ACCESSORIES: Record<AccessoryId, (k: Kit) => void> = {
     if (ice) { // a thick white fur collar
       for (let i = 0; i < 13; i++) { const a = -150 + i * 25, p = around(a + 180, 1.245 + Math.cos(a * D) * 0.05, 0.42, 0.36, -0.02); s.on('chest').at(p[0], p[1], p[2], 0.3, a, i * 0.7).rock(0.135, 0.105, 0.125, i + 2, { c: '#ffffff', d: '#a9c8ea', rough: 0.95, crease: 40 }, 12); }
     } else { // a tall split collar, violet inside
-      s.on('chest').at().shell((u, v) => { const q = u * 2 - 1, a = 180 + q * 108; return around(a, 1.12 + v * (0.50 + 0.14 * Math.abs(q) - 0.10 * Math.cos(q * 9)), 0.40 + v * 0.24, 0.40 + v * 0.22, 0.0); }, 14, 3, 0.04, { c: '#2c2350', d: '#0b0915', rough: 0.35, metal: 0.35, crease: 30 });
-      s.shell((u, v) => { const q = 1 - u * 2, a = 180 + q * 104; return around(a, 1.14 + v * (0.45 + 0.14 * Math.abs(q) - 0.10 * Math.cos(q * 9)), 0.355 + v * 0.24, 0.355 + v * 0.22, 0.0); }, 14, 3, 0.012, { c: '#a855f7', d: '#4a1690', glow: 0.7, glowTo: 0.3 });
+      s.on('chest').at().shell((u, v) => { const q = u * 2 - 1, a = 180 + q * 108; return around(a, 1.10 + v * (0.62 + 0.14 * Math.abs(q) - 0.10 * Math.cos(q * 9)), 0.50 + v * 0.22, 0.56 + v * 0.18, 0.0); }, 14, 3, 0.04, { c: '#2c2350', d: '#0b0915', rough: 0.35, metal: 0.35, crease: 30 });
+      s.shell((u, v) => { const q = 1 - u * 2, a = 180 + q * 104; return around(a, 1.12 + v * (0.57 + 0.14 * Math.abs(q) - 0.10 * Math.cos(q * 9)), 0.455 + v * 0.22, 0.515 + v * 0.18, 0.0); }, 14, 3, 0.012, { c: '#a855f7', d: '#4a1690', glow: 0.7, glowTo: 0.3 });
       s.both(() => { s.at(0.24, 1.17, 0.31, 0.2, 0.5).gem(0.075, 0.12, { c: '#e9c8ff', d: look.accent, glow: 2, beat: 'breathe' }, 6, 0.5, 0.4); });
     }
   },
@@ -194,12 +194,11 @@ export const ACCESSORIES: Record<AccessoryId, (k: Kit) => void> = {
     s.at().flame([0, 2.36, -0.12], [0, 1, -0.1], 0.36, 0.62, { phase: 0.3, cards: 3 }); for (let i = 0; i < 6; i++) s.mote('mote', [0, 2.4, -0.12], [Math.sin(i * 2.1) * 0.5, 1.1, Math.cos(i * 2.1) * 0.5], 0.045, '#ff8a1e', 0.5 + 0.09 * i, i / 6);
   },
   frost_crown(k) {
-    const { s } = k; s.on('head'); const ice: Paint = { c: '#f2fdff', d: '#4fb4f2', rough: 0.10, metal: 0.1, glow: 0.55, glowTo: 0.35 };
+    const { s } = k; s.on('head'); const ice: Paint = { c: '#c4f1ff', d: '#1473dc', rough: 0.10, metal: 0.1, glow: 0.45, glowTo: 0.30 };
     if (!k.hat) {
-      band(s, 2.00, 0.17, 0.535, 0.535, 0.07, { c: '#bfeaff', d: '#2f7fd6', rough: 0.15, metal: 0.3, glow: 0.3 }, { seg: 14, tilt: -0.10 });
+      band(s, 2.00, 0.17, 0.535, 0.535, 0.07, { c: '#4a9ef0', d: '#1246a8', rough: 0.15, metal: 0.4 }, { seg: 14, tilt: -0.10 });
       for (let i = 0; i < 11; i++) { const a = i * (360 / 11), h = i === 0 ? 0.72 : i % 2 ? 0.36 : 0.54, p = around(a, 2.02 + Math.cos(a * D) * 0.05, 0.56); s.at(p[0], p[1], p[2], Math.cos(a * D) * 0.30, a, -Math.sin(a * D) * 0.30).gem(i === 0 ? 0.13 : 0.10, h, ice, 5, 0.26); if (i % 2 === 0) s.at(p[0] * 1.05, p[1] - 0.02, p[2] * 1.05, Math.cos(a * D) * 0.75, a, -Math.sin(a * D) * 0.75).gem(0.055, 0.22, ice, 5, 0.3); }
       s.at(0, 2.08, 0.62, 0.10).plate([[0, -0.11], [0.085, 0], [0, 0.12], [-0.085, 0]], 0.07, { c: '#ffffff', d: '#38bdf8', glow: 2.4, beat: 'breathe' }, { bevel: 0.028 });
-      for (let i = 0; i < 6; i++) { const a = i * 60 + 30, w = 26; s.at().sheet('mist', [around(a - w, 2.02, 0.62), around(a, 2.02, 0.64), around(a + w, 2.02, 0.62)], [around(a - w, 1.55, 0.86), around(a, 1.50, 0.90), around(a + w, 1.55, 0.86)], { c: '#dff6ff', d: '#8fd0ff', power: 0.55, wide: 2, phase: i / 6 }); }
     }
     // frost breath
     for (let i = 0; i < 2; i++) s.at().sheet('mist', [[-0.05, 1.46 + i * 0.02, 0.56], [0, 1.44, 0.58], [0.05, 1.46 - i * 0.02, 0.56]], [[-0.24, 1.36 + i * 0.30, 1.16], [0, 1.44, 1.24], [0.24, 1.52 - i * 0.30, 1.16]], { c: '#f4fcff', d: '#9fdcff', power: 0.95, phase: 0.08 * i });
