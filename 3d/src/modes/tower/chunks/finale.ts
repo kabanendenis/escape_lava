@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { Node } from '../build';
 import * as P from '../props';
 import type { ChunkDef } from './index';
+import { basis, giantHand } from '../giant';
 
 const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
 const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v), ease = (v: number): number => { const k = clamp01(v); return k * k * (3 - 2 * k); };
@@ -12,7 +13,7 @@ export const HAND: ChunkDef = {
   build(b, E, X) {
     // Each floor is struck in turn; a struck floor is back three seconds later, so the way is never shut for good.
     const spots: [number, number, number][] = [[0.6, 1.8, 6.8], [1.2, 4, 12], [0.4, 6.2, 17], [1.2, 8.4, 22], [0.4, 10.8, 26.4]], gap = 2.3 - b.d * 0.4, turn = gap * spots.length, first = 2.6, gone = 3.1;
-    const name = 'platform_4x4x1_red', n: Node[] = [];
+    const name = 'platform_4x4x1_yellow', n: Node[] = [];
     /** seconds since the last blow on floor i (negative = until the next one) */
     const since = (i: number, t: number): number => { if (b.t0 < 0) return -99; const s = t - b.t0 - first - i * gap; if (s < 0) return s; const u = s % turn; return u > turn - 1.5 ? u - turn : u; };
     spots.forEach(([x, y, z], i) => {
@@ -21,13 +22,17 @@ export const HAND: ChunkDef = {
       let was = -99; b.kit.tick((t) => { const s = since(i, t); ring.visible = s > -1.3 && s < 0; ring.scale.setScalar(1.1 + Math.sin(t * 24) * 0.1);
         if (was < -1.3 && s >= -1.3) { b.ctx.fx.burst('debris', b.to(-2.4, y + 4, z, _w)); b.ctx.audio.sfx('crumble', { at: _w }); } if (was < 0 && s >= 0 && s < 1) { b.ctx.fx.burst('explosion', b.to(x, y, z, _w), { scale: 0.8 }); b.ctx.fx.ring(_w, { to: 7 }); b.ctx.audio.sfx('giant_slam', { at: _w }); b.ctx.engine.shake(0.75, 0.5); } was = s; });
     });
-    const hand = new P.GiantHand(1.15); b.group.add(hand.root); hand.root.visible = false;
-    b.kit.tick((t) => {
-      let k = -1, s = 0; for (let i = 0; i < n.length; i++) { const q = since(i, t); if (q > -1.4 && q < 1) { k = i; s = q; } }
-      hand.root.visible = k >= 0; if (k < 0) return;
-      const [x, y, z] = spots[k], out = s < 0 ? ease((s + 1.4) / 0.6) : 1 - ease((s - 0.45) / 0.5), lift = s < -0.16 ? 4.6 : s < 0 ? 4.6 * (1 - ((s + 0.16) / 0.16) ** 2) : 0;
-      b.to(x - 1.6 - (1 - out) * 11, y + 0.9 + lift, z, hand.root.position); hand.root.rotation.set(0, b.rot() + (b.frame.m < 0 ? Math.PI : 0), 0); hand.curl(s < -0.2 ? 0 : clamp01((s + 0.2) * 5) * 0.9);
-    });
+    // The fist comes out of the wall above the floor, hangs there while the ring glows, comes down, and is pulled back.
+    const hand = giantHand(); if (hand) {
+      const S = 0.66, arm = b.dir(1, 0, V(0, 0, 0)).normalize(), palm = V(0, -1, 0); let busy = -1, last = 0, down = false; b.group.add(hand.root); hand.root.scale.setScalar(S); hand.root.visible = false; b.onDrop(() => hand.dispose());
+      b.kit.tick((t) => {
+        const dt = t - last; last = t; let k = -1, s = 0; for (let i = 0; i < n.length; i++) { const q = since(i, t); if (q > -1.35 && q < 1.3) { k = i; s = q; if (q < 0) break; } }
+        if (k < 0) { if (busy >= 0) { busy = -1; hand.play('hidden'); hand.root.visible = false; } return; }
+        if (k !== busy) { busy = k; down = false; hand.play('hidden'); hand.play('rise', { blend: 0.001 }); hand.root.visible = true; basis(hand.root, arm, palm); }
+        if (s > 0.35 && !down) { down = true; hand.play('sink'); }
+        const [x, y, z] = spots[k], lift = s < -0.16 ? 5.2 + Math.sin(t * 9) * 0.08 : s < 0 ? 5.2 * (1 - ((s + 0.16) / 0.16) ** 2) : 0; b.to(x - 5.4, y + 1.5 + lift, z, hand.root.position); if (dt > 0) hand.update(dt);
+      });
+    }
     b.danger('hammer', 17, 0.75, (t, m, dir) => { for (let i = 0; i < n.length; i++) { const s = since(i, t); if (s < -0.06 || s > 0.3) continue; const [x, y, z] = spots[i]; b.local(m.pos, _l); if (Math.abs(_l.x - x) < 2.7 && Math.abs(_l.z - z) < 2.7 && _l.y > y - 1.5 && _l.y < y + 2) { b.dir(0.75, -0.66, dir); return true; } } return false; });
     b.link(E, n[0], { gap: 4.6 }); for (let i = 0; i + 1 < n.length; i++) { b.link(n[i], n[i + 1]); b.link(n[i + 1], n[i]); } b.link(n[4], X); b.link(n[3], X, { brave: 0.8, gap: 8, cost: 1.7 });
     for (let i = 0; i < 5; i++) b.coins(spots[i][0], spots[i][1], spots[i][2], 0, 0, 0, 1); const s = b.wood(7.4, 7, 19.4, 2, 2); b.crystal(7.4, 7, 19.4); b.link(n[2], s, { brave: 2 }); b.link(s, n[3]); b.bonus(7.4, 7, 19.4);

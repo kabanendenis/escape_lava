@@ -6,6 +6,7 @@ import { Kit } from '../../game/kit';
 import type { Runner } from './race';
 import type { Tower } from './tower';
 import * as P from './props';
+import type { Magnus } from '../../creatures/magnus';
 
 const _p = new THREE.Vector3(), _q = new THREE.Vector3(), _r = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 export const RIDE = 8.2;
@@ -13,10 +14,11 @@ const TAIL = 5.4;
 
 export class Escape {
   readonly craft: { object: THREE.Group; flame: THREE.Object3D }; readonly kit: Kit;
-  t = -1; private readonly out = new THREE.Vector3(); private readonly side = new THREE.Vector3(); private readonly hand = new P.GiantHand(3.4);
-  private readonly pos = new THREE.Vector3(); private readonly was = new THREE.Vector3(); private sway = 0; private swayV = 0; private riders: Runner[] = []; private boom = 0; private fell = -999; private swung = false; private readonly shift = new THREE.Vector3();
-  constructor(private readonly ctx: Ctx, private readonly tower: Tower, private readonly goal: THREE.Vector3, readonly kind: 'rocket' | 'balloon', private readonly rng: Rng) {
-    this.craft = kind === 'rocket' ? P.rocket() : P.balloon(); const rope = P.tail(TAIL); rope.position.y = -TAIL; this.craft.object.add(rope); ctx.scene.add(this.craft.object, this.hand.root); this.hand.root.visible = false;
+  t = -1; private readonly out = new THREE.Vector3(); private readonly side = new THREE.Vector3();
+  private readonly pos = new THREE.Vector3(); private readonly was = new THREE.Vector3(); private sway = 0; private swayV = 0; private riders: Runner[] = []; private boom = 0; private fell = -999; private act = 0; private readonly narrow: number; private readonly shift = new THREE.Vector3();
+  constructor(private readonly ctx: Ctx, private readonly tower: Tower, private readonly goal: THREE.Vector3, readonly kind: 'rocket' | 'balloon', private readonly rng: Rng, private readonly magnus: Magnus | null = null) {
+    this.narrow = tower.theme.id === 1 ? 0.4 : 1; // the cellar has walls: there the way out is straight up
+    this.craft = kind === 'rocket' ? P.rocket() : P.balloon(); const rope = P.tail(TAIL); rope.position.y = -TAIL; this.craft.object.add(rope); ctx.scene.add(this.craft.object);
     const a = rng.range(0, Math.PI * 2); this.out.set(Math.sin(a), 0, Math.cos(a)); this.side.set(this.out.z, 0, -this.out.x);
     this.kit = new Kit(ctx); this.pos.copy(goal); this.was.copy(goal);
     // Coins stand along the way in three arcs, now left, now right.
@@ -25,7 +27,7 @@ export class Escape {
   }
   /** Feet of the rider, without the swaying. */
   private path(t: number, o: THREE.Vector3): THREE.Vector3 {
-    const up = this.kind === 'rocket' ? 4.2 * t + 1.7 * t * t : 5 * t + 1.1 * t * t, k = Math.max(0, t - 0.9); return o.copy(this.goal).addScaledVector(this.out, k * k * 1.55 + k * 1.5).setY(this.goal.y + up);
+    const up = this.kind === 'rocket' ? 3.8 * t + 1.25 * t * t : 4.4 * t + 0.95 * t * t, k = Math.max(0, t - 0.9); return o.copy(this.goal).addScaledVector(this.out, (k * k * 1.3 + k * 1.5) * this.narrow).setY(this.goal.y + up);
   }
   start(riders: Runner[]): void {
     this.t = 0; this.riders = riders; for (const r of riders) { r.motor.state = 'off'; r.motor.vel.set(0, 0, 0); this.kit.bodies.push({ motor: r.motor, reach: 9, coin: (v) => { r.coins += v; } }); }
@@ -44,15 +46,21 @@ export class Escape {
     // From below the storeys lean over and go down one after another.
     const front = lava - 8 + (tower.height - lava + 24) * smooth((t - 0.5) / 5.2); if (front > this.fell) { this.fell = front; tower.collapse(front, Math.atan2(this.out.z, -this.out.x)); }
     if ((this.boom -= dt) <= 0 && t < 7) { this.boom = 0.26; const a = this.rng.range(0, 6.28); _p.set(Math.sin(a) * 15, Math.min(tower.height, front) - this.rng.range(0, 9), Math.cos(a) * 15); ctx.fx.burst(this.rng.chance(0.4) ? 'explosion' : 'debris', _p, { scale: 2.2 }); ctx.audio.sfx(this.rng.chance(0.5) ? 'explosion' : 'crumble', { at: _p, volume: 0.6 }); ctx.engine.shake(0.32, 0.4); }
-    if (t > 3.9 && !this.swung) { this.swung = true; ctx.audio.sfx('giant_slam', { volume: 0.9 }); ctx.audio.sfx('whoosh', {}); ctx.engine.shake(0.8, 0.6); }
+this.rage(dt, lava);
+  }
+  /** Magnus climbs out of the lava where his tower stood, strikes at the rider a moment too late, and roars after them. */
+  private rage(dt: number, lava: number): void {
+    const m = this.magnus, t = this.t, { ctx } = this; if (!m || t < 1.1) return;
+    if (this.act === 0) { this.act = 1; m.root.visible = true; m.root.rotation.y = Math.atan2(this.out.x, this.out.z); m.root.position.copy(this.out).multiplyScalar(-24); m.play('rise', { blend: 0.001 }); _p.copy(m.root.position).setY(lava + 1); ctx.fx.burst('explosion', _p, { scale: 5 }); ctx.audio.sfx('giant_slam', { volume: 0.8 }); }
+    if (this.act === 1 && t > 3.9) { this.act = 2; m.play('sweep', { side: this.sway > 0 ? 1 : -1 }); }
+    if (this.act === 2 && t > 5) { this.act = 3; ctx.audio.sfx('whoosh', {}); ctx.engine.shake(0.7, 0.6); }
+    if (this.act === 3 && t > 6.1) { this.act = 4; m.play('roar'); ctx.audio.sfx('giant_roar', { volume: 0.7 }); }
+    m.setLevel(lava); m.lookAt(this.pos); m.update(dt);
   }
   private pose(alpha: number): void {
     const o = this.craft.object, now = performance.now() * 0.001; _p.lerpVectors(this.was, this.pos, alpha); if (this.t < 0) _p.y += Math.sin(now * 1.6) * 0.18; o.position.copy(_p); o.position.y += 2.15 + TAIL;
     _q.copy(this.out).multiplyScalar(clamp(this.t - 0.9, 0, 3) * 0.1).addScaledVector(this.side, this.swayV * 0.016); o.quaternion.setFromUnitVectors(UP, _r.set(_q.x, 1, _q.z).normalize()); o.position.addScaledVector(_q, TAIL * 0.8);
     this.craft.flame.scale.set(1, (this.t >= 0 ? 1.25 : 0.35) + Math.sin(now * 47) * 0.12, 1);
-    // Magnus reaches up out of the ruins, and closes his fist a moment too late.
-    const t = this.t, h = this.hand.root, k = smooth((t - 2) / 1.7) * (1 - smooth((t - 4.3) / 1.4)); h.visible = k > 0.01; if (!h.visible) return;
-    this.path(Math.min(t, 4.1), _p); _p.addScaledVector(this.shift, 0.8); _p.y -= 9.5 + (1 - k) * 46; h.position.copy(_p); h.rotation.set(0, Math.atan2(-this.out.z, this.out.x), Math.PI / 2 - 0.18, 'YXZ'); this.hand.curl(smooth((t - 3.7) / 0.35) * 0.95);
   }
   update(dt: number, alpha: number): void {
     this.pose(this.t < 0 ? 0 : alpha); this.kit.update(dt); if (this.t >= 0) { _p.copy(this.craft.object.position).setY(this.craft.object.position.y - (this.kind === 'rocket' ? 2 : 0)); if (this.kind === 'rocket') this.ctx.fx.burst('smoke_puff', _p, { count: 2, scale: 1.4 }); }

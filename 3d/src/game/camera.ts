@@ -54,7 +54,7 @@ export class FollowCamera {
     // Small hops do not move the picture; climbing and falling do.
     if (motor.grounded || motor.state === 'climb') this.groundY = damp(this.groundY, _t.y, 9, dt);
     else if (_t.y < this.groundY) this.groundY = damp(this.groundY, _t.y, 16, dt);
-    else if (_t.y > this.groundY + 3.2) this.groundY = damp(this.groundY, _t.y - 3.2, 9, dt);
+    else { const lag = Math.min(3.2, this.dist * 0.32); if (_t.y > this.groundY + lag) this.groundY = damp(this.groundY, _t.y - lag, 9, dt); } // a near camera must not lose the hero over the top edge
     this.at.x = damp(this.at.x, _t.x, 20, dt); this.at.z = damp(this.at.z, _t.z, 20, dt); this.at.y = damp(this.at.y, this.groundY, 14, dt);
 
     const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);

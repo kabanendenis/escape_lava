@@ -56,6 +56,9 @@ export class Builder {
   readonly movers: Mover[] = []; private readonly colliders: RAPIER.Collider[] = [];
   /** Called when the first runner reaches the chunk. */
   readonly onEnter: ((t: number) => void)[] = [];
+  private readonly drops: (() => void)[] = [];
+  /** Called when the piece is thrown away. */
+  onDrop(f: () => void): void { this.drops.push(f); }
   /** Level time at which somebody first set foot here; -1 before. */
   t0 = -1;
   private readonly c: number; private readonly s: number;
@@ -278,7 +281,7 @@ export class Builder {
   dispose(): void {
     for (const c of this.colliders) this.outer.physics.remove(c); for (const m of this.movers) this.outer.physics.removeMover(m);
     this.colliders.length = this.movers.length = 0; this.group.removeFromParent();
-    for (const g of this.baked) g.dispose();
+    for (const g of this.baked) g.dispose(); for (const f of this.drops) f();
     this.group.traverse((o) => { if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose(); });
   }
 }

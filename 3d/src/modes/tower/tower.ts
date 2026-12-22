@@ -21,7 +21,7 @@ export class Tower {
   /** Where the race ends: the ring on the tail, or for an endless tower the highest landing so far. */
   goal!: Node; height = 0; readonly start: THREE.Vector3; readonly startYaw: number;
   private next: Builder; private entry: Node; private index = 0;
-  private readonly theme: Theme;
+  readonly theme: Theme;
 
   constructor(readonly ctx: Ctx, o: { theme: Theme['id']; rng: Rng; mirror?: boolean; bare?: boolean }) {
     this.theme = THEMES[o.theme]; this.rng = o.rng; this.bare = !!o.bare; const m = o.mirror ? -1 : 1;

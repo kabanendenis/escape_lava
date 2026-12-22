@@ -7,6 +7,8 @@ import type { LoopHandle } from '../../core/audio';
 import { readIntent } from '../../core/input';
 import { clock, getLang, num } from '../../core/i18n';
 import { clamp, damp, hashString, lerp, Rng, smooth, wrapAngle } from '../../core/math';
+import { G } from '../../core/physics';
+import type { FollowCamera } from '../../game/camera';
 import { Hero } from '../../game/hero';
 import { Combat } from '../../game/combat';
 import { botCast } from '../../game/bots';
@@ -20,6 +22,8 @@ import { today } from '../../ui/screens/setup';
 import type { PowerKind } from './build';
 import { Brain } from './bot';
 import { Escape } from './escape';
+import { giant, loadGiant } from './giant';
+import type { Magnus } from '../../creatures/magnus';
 import { daily, ENDLESS_LAVA, Endless, level as levelPlan, LEVELS, type LevelPlan } from './levels';
 import { Race, Runner } from './race';
 import { s, chapterName, levelName } from './strings';
@@ -32,6 +36,7 @@ const POWER: Record<PowerKind, { icon: IconName; model: string; tone: 'ice' | 'g
   ice: { icon: 'ice', model: 'diamond_blue', tone: 'ice', time: 7 }, boots: { icon: 'jump', model: 'spring_pad_green', tone: 'good', time: 10 }, magnet: { icon: 'magnet', model: 'power_red', tone: 'lava', time: 14 }, shield: { icon: 'shield', model: 'star_yellow', tone: 'gold', time: 14 }, jetpack: { icon: 'rocket', model: 'bomb_B_red', tone: 'lava', time: 3 },
 };
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _m = new THREE.Matrix4();
+const TILTS = [-1, 0.16, 0.55, 0.75, 0.98];
 type Phase = 'wait' | 'fly' | 'count' | 'race' | 'escape' | 'over';
 interface Hud { hearts: HeartsWidget; place: PlaceWidget; coins: CounterWidget; gems: CounterWidget | null; gauge: GaugeWidget; rings: Map<PowerKind, RingWidget>; plates: { w: PlateWidget; r: Runner }[] }
 
@@ -39,7 +44,7 @@ class TowerMode implements GameMode {
   readonly id = 'tower' as const;
   private ctx!: Ctx; private setup!: ModeSetup; private variant: 'levels' | 'endless' | 'daily' = 'levels'; private level = 1; private plan!: LevelPlan; private theme!: Theme;
   private tower!: Tower; private race!: Race; private combat!: Combat; private lava!: Lava; private rng = new Rng(1); private endless: Endless | null = null;
-  private heroes: Hero[] = []; private people: Runner[] = []; private skins: string[] = []; private escape: Escape | null = null;
+  private heroes: Hero[] = []; private people: Runner[] = []; private skins: string[] = []; private escape: Escape | null = null; private magnus: Magnus | null = null;
   private phase: Phase = 'wait'; private t = 0; private startAt = 0; private counted = false; private over = 0; private auto: SkillLevel | 0 = 0;
   private readonly fly = new THREE.PerspectiveCamera(58, 1, 0.15, 900); private hud: Hud[] = []; private timer: TimerWidget | null = null;
   private readonly smoke: number[] = []; private readonly calm: number[] = [0, 0]; private readonly eyes: THREE.Vector3[] = [];
@@ -50,7 +55,7 @@ class TowerMode implements GameMode {
   async init(ctx: Ctx, setup: ModeSetup, progress: (p: number) => void): Promise<void> {
     this.ctx = ctx; this.setup = setup; const v = setup.variant; this.variant = v === 'endless' || v === 'daily' ? v : 'levels'; this.level = clamp(Math.round(setup.level ?? 1), 1, LEVELS); this.auto = clamp(Math.round(Number(setup.auto ?? 0)), 0, 5) as SkillLevel | 0;
     const seed = this.variant === 'daily' ? setup.seed ?? hashString(today()) : setup.seed ?? (Date.now() & 0xfffffff); this.rng = new Rng(seed ^ 0x51ed);
-    await ctx.assets.load(['dungeon', 'platformer', 'nature', 'blocks', 'holiday', 'resources'], (p) => progress(p * 0.7));
+    await ctx.assets.load(['dungeon', 'platformer', 'nature', 'blocks', 'holiday', 'resources'], (p) => progress(p * 0.66)); await loadGiant();
     if (this.variant === 'endless') { this.endless = new Endless(seed); this.plan = { theme: this.endless.theme, items: Array.from({ length: 22 }, () => this.endless!.next()), lava: ENDLESS_LAVA, par: 0, mirror: false, seed, finale: false }; }
     else this.plan = this.variant === 'daily' ? daily(seed) : levelPlan(this.level);
     const { plan } = this, theme = (this.theme = THEMES[plan.theme]);
@@ -59,7 +64,7 @@ class TowerMode implements GameMode {
     this.tower.map(); if (plan.theme !== 1) this.tower.shell.rocks(30, 90);
     this.lava = ctx.fx.createLava({ ...theme.lava, ...(plan.theme === 1 ? { shape: 'rect' as const, size: 82 } : { shape: 'ocean' as const }), level: plan.lava.start });
     this.combat = new Combat(ctx); this.race = new Race(ctx, this.tower, this.combat, plan.lava, this.rng.fork(1));
-    this.cast(); this.race.register(); this.pickups(); this.lights(0); this.listen(); this.stage(); progress(1);
+    this.cast(); this.race.register(); this.pickups(); this.lights(0); this.listen(); this.stage(); if (this.variant !== 'endless') this.magnus = giant(ctx); progress(1);
   }
 
   // ---- Building the stage ----
@@ -187,7 +192,7 @@ class TowerMode implements GameMode {
       const c = race.crystals.find((q) => !q.got && q.p.distanceTo(p.motor.pos) < 11); if (c) say('secret', s('hSecret'));
     }
   }
-  private makeEscape(): void { const g = this.tower.goal.p; this.escape = new Escape(this.ctx, this.tower, g, (this.level + (this.variant === 'daily' ? this.plan.seed : 0)) % 2 ? 'rocket' : 'balloon', this.rng.fork(9)); }
+  private makeEscape(): void { const g = this.tower.goal.p; this.escape = new Escape(this.ctx, this.tower, g, (this.level + (this.variant === 'daily' ? this.plan.seed : 0)) % 2 ? 'rocket' : 'balloon', this.rng.fork(9), this.magnus); }
   /** Endless: always enough tower above, nothing left below. */
   private grow(): void {
     const { race, tower } = this; let top = 0, low = Infinity; for (const p of this.people) { top = Math.max(top, p.highest); if (p.active) low = Math.min(low, p.safe.p.y); }
@@ -234,9 +239,16 @@ class TowerMode implements GameMode {
   private look(p: Runner, dt: number, alpha: number): void {
     const h = this.heroes[p.i], c = h.camera!, input = this.ctx.input.player(p.i as 0 | 1), touched = Math.abs(input.look.x) + Math.abs(input.look.y) > 1e-4, k = p.i as 0 | 1; this.calm[k] = touched ? -1.6 : Math.min(1, this.calm[k] + dt); c.rush = clamp((Math.hypot(h.motor.vel.x, h.motor.vel.z) - 10) / 14);
     if (this.calm[k] > 0 && (p.state === 'run' || p.state === 'fly')) {
-      const n = this.ahead(p, 13); if (n) { const dx = n.x - h.motor.pos.x, dz = n.z - h.motor.pos.z; if (dx * dx + dz * dz > 6) { const d = wrapAngle(Math.atan2(dx, dz) - c.yaw), rate = (h.motor.pace > 0.2 ? 1.5 : 0.55) * Math.min(1, this.calm[k] * 1.5); c.yaw = wrapAngle(c.yaw + d * (1 - Math.exp(-rate * dt))); } const up = clamp((n.y - h.motor.pos.y) / 12); c.autoPitch = 0.36 - up * 0.2; }
+      const n = this.ahead(p, 13); if (n) { const dx = n.x - h.motor.pos.x, dz = n.z - h.motor.pos.z; if (dx * dx + dz * dz > 6) { const d = wrapAngle(Math.atan2(dx, dz) - c.yaw), rate = (h.motor.pace > 0.2 ? 1.5 : 0.55) * Math.min(1, this.calm[k] * 1.5); c.yaw = wrapAngle(c.yaw + d * (1 - Math.exp(-rate * dt))); } const up = clamp((n.y - h.motor.pos.y) / 12); c.autoPitch = 0.38 - up * 0.16; }
+      this.open(c, h.motor, dt);
     }
     c.update(dt, alpha, h.motor, input);
+  }
+  /** Floors and shelves crowd the way up: of a few tilts the camera takes the one with free air behind the hero that is nearest to the wanted one. */
+  private open(c: FollowCamera, m: Runner['motor'], dt: number): void {
+    const want = c.autoPitch ?? 0.36; let best = want, score = -99; _v.set(m.pos.x, m.pos.y + c.height, m.pos.z);
+    for (const p of TILTS) { const q = p < 0 ? want : p, k = Math.cos(q); _w.set(-Math.sin(c.yaw) * k, Math.sin(q), -Math.cos(c.yaw) * k); const hit = this.ctx.physics.sweepBall(_v, _w, 0.4, c.distance, G.WORLD), v = Math.min(8, hit ? hit.dist : c.distance) - Math.abs(q - want) * 3.2 - Math.abs(q - c.pitch) * 1.2; if (v > score) { score = v; best = q; } }
+    c.autoPitch = best; c.pitch = damp(c.pitch, best, Math.abs(best - want) > 0.05 ? 3.6 : 1.8, dt);
   }
   private readonly aim = new THREE.Vector3();
   /** A point of the way about `far` units ahead. */
@@ -284,6 +296,6 @@ class TowerMode implements GameMode {
     const { race } = this; return { phase: this.phase, t: +race.time.toFixed(1), lava: +race.lava.toFixed(1), height: this.tower.height, frozen: +race.frozen.toFixed(1), crystals: race.crystals.map((c) => ({ got: c.got, p: c.p.toArray() })), eye: this.eyes[0]?.toArray().map((v) => +v.toFixed(1)),
       runners: race.runners.map((r) => ({ name: r.name, human: r.human, rank: r.rank, state: r.state, motor: r.motor.state, p: r.motor.pos.toArray().map((v) => +v.toFixed(2)), chunk: `${r.node.chunk}:${this.tower.section(r.node.chunk)?.def.id ?? 'top'}`, node: `${this.tower.section(r.node.chunk)?.b.nodes.indexOf(r.node)}`, left: +r.node.left.toFixed(1), hearts: r.hearts, coins: r.coins, place: r.place, burns: r.burns, falls: r.falls, home: +r.finishedAt.toFixed(1) })) };
   }
-  dispose(): void { for (const l of this.loops) l.stop(0.2); this.loops = []; this.ctx.engine.post.heat = 0; for (const h of this.heroes) h.dispose(); this.ctx.ui.prompt(null, 0); this.ctx.ui.prompt(null, 1); }
+  dispose(): void { this.magnus?.dispose(); for (const l of this.loops) l.stop(0.2); this.loops = []; this.ctx.engine.post.heat = 0; for (const h of this.heroes) h.dispose(); this.ctx.ui.prompt(null, 0); this.ctx.ui.prompt(null, 1); }
 }
 export const create = (): GameMode => new TowerMode();

@@ -85,23 +85,6 @@ export function chandelier(r: number): THREE.Object3D {
 }
 export function log(len: number, r: number): THREE.Mesh { return mesh(shared(`log${len},${r}`, () => { const g = new THREE.CylinderGeometry(r, r, len, 10, 1).rotateZ(Math.PI / 2); return g.toNonIndexed() as THREE.BufferGeometry; }), 'wood'); }
 
-/** Magnus's hand, palm down, wrist at the origin, reaching along +x. A stand-in until src/creatures brings the real one. */
-export class GiantHand {
-  readonly root = new THREE.Group(); private readonly fingers: THREE.Group[] = [];
-  constructor(scale = 1) {
-    const lump = (x: number, y: number, z: number, seed: number): THREE.BufferGeometry => shared(`lump${x},${y},${z},${seed}`, () => {
-      const g = new THREE.BoxGeometry(x, y, z, 3, 2, 3), p = g.getAttribute('position'); for (let i = 0; i < p.count; i++) { const n = Math.sin(p.getX(i) * 5.1 + seed) * Math.cos(p.getZ(i) * 4.3 - seed) + Math.sin(p.getY(i) * 6.7 + seed * 2); p.setXYZ(i, p.getX(i) * (1 + n * 0.06), p.getY(i) * (1 + n * 0.09), p.getZ(i) * (1 + n * 0.06)); } g.computeVertexNormals(); return g; });
-    const arm = mesh(lump(9, 2.5, 2.7, 1), 'basalt', -4.2, 0.1, 0), palm = mesh(lump(3.6, 1.5, 4, 2), 'basalt', 1.6, 0, 0); this.root.add(arm, palm);
-    for (const [x, z, w] of [[-2, 0.6, 3.5], [-5, -0.5, 3], [1.6, 1, 2.6], [1.9, -0.9, 2.4], [0.2, 0.1, 2]] as const) { const c = mesh(box(w, 0.18, 0.2), 'glow', x, x < 0 ? 1.4 : 0.84, z); c.rotation.y = z * 0.5; this.root.add(c); }
-    for (let i = 0; i < 5; i++) {
-      const thumb = i === 4, f = new THREE.Group(), a = mesh(lump(1.7, 1, 0.92, 3 + i), 'basalt', 0.85, 0, 0), k = new THREE.Group(), b = mesh(lump(1.5, 0.86, 0.82, 9 + i), 'basalt', 0.72, 0, 0), kn = mesh(ball(0.36, 8, 6), 'glow', 0, 0.12, 0);
-      k.position.x = 1.65; k.add(b, kn); f.add(a, k); f.position.set(thumb ? 0.6 : 3.2, 0, thumb ? 2 : -1.55 + i * 1.03); if (thumb) f.rotation.y = -0.9; f.userData.k = k; this.fingers.push(f); this.root.add(f);
-    }
-    this.root.scale.setScalar(scale);
-  }
-  /** 0 open … 1 fist */
-  curl(k: number): void { for (const f of this.fingers) { f.rotation.z = -k * 0.75 + 0.12; (f.userData.k as THREE.Group).rotation.z = -k * 1.1 - 0.1; } }
-}
 export function rocket(): { object: THREE.Group; flame: THREE.Object3D } {
   const o = new THREE.Group(); o.add(mesh(cyl(1.5, 1.7, 5.4, 20), 'cloth2', 0, 2.7), mesh(shared('nose', () => new THREE.SphereGeometry(1.5, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 2, 1)), 'red', 0, 5.4), mesh(cyl(1.74, 1.74, 0.5, 20), 'red', 0, 1.1), mesh(cyl(1, 1.45, 0.9, 16), 'dark', 0, -0.4));
   for (let i = 0; i < 4; i++) { const f = mesh(shared('fin', () => new THREE.ExtrudeGeometry(new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(1.7, -1.4), new THREE.Vector2(1.7, 0.4), new THREE.Vector2(0, 2.4)]), { depth: 0.24, bevelEnabled: false }).translate(1.4, 0.4, -0.12)), 'red'); f.rotation.y = (i * Math.PI) / 2 + Math.PI / 4; o.add(f); }
