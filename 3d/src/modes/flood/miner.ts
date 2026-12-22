@@ -151,8 +151,13 @@ export class Miner {
   heal(n = 1): void { this.hearts = clamp(this.hearts + n, 0, this.maxHearts); this.game.hudDirty = true; }
   /** Followers who are far behind walk in the footsteps: the newest one within reach, or else the nearest. */
   footprint(p: THREE.Vector3, reach: number, out: THREE.Vector3): boolean {
-    const G = this.game.world.grid; let best = -1, d = Infinity; for (let k = this.trail.length - 1; k >= 0; k--) { const i = this.trail[k], q = Math.hypot((i % G.w) + 0.5 - p.x, ((i / G.sy) | 0) - p.y, (((i / G.w) | 0) % G.d) + 0.5 - p.z); if (q < reach) { best = i; break; } if (q < d) { d = q; best = i; } }
+    const G = this.game.world.grid; let best = -1, d = Infinity; for (let k = this.trail.length - 1; k >= 0; k--) { const i = this.trail[k], q = Math.hypot((i % G.w) + 0.5 - p.x, ((i / G.sy) | 0) - p.y, (((i / G.w) | 0) % G.d) + 0.5 - p.z); if (q < reach) { best = q < 1.8 ? this.trail[Math.min(this.trail.length - 1, k + 1)] : i; break; } if (q < d) { d = q; best = i; } }
     if (best < 0) return false; out.set((best % G.w) + 0.5, (best / G.sy) | 0, (((best / G.w) | 0) % G.d) + 0.5); return true;
+  }
+  /** A dry place on the trail some steps nearer to this miner than `p`. */
+  ahead(p: THREE.Vector3, out: THREE.Vector3): boolean {
+    const w = this.game.world, G = w.grid; let n = -1, d = 9; for (let k = 0; k < this.trail.length; k++) { const i = this.trail[k], q = Math.hypot((i % G.w) + 0.5 - p.x, ((i / G.sy) | 0) - p.y, (((i / G.w) | 0) % G.d) + 0.5 - p.z); if (q < d) { d = q; n = k; } }
+    if (n < 0) return false; for (let k = Math.min(this.trail.length - 1, n + 8); k > n; k--) { const i = this.trail[k], x = i % G.w, y = (i / G.sy) | 0, z = ((i / G.w) | 0) % G.d; if (standable(w, x, y, z) && y > w.seaLevel) { out.set(x + 0.5, y, z + 0.5); return true; } } return false;
   }
   /** The newest place on the trail that is dry and will stay so for a while. */
   lastSafe(): THREE.Vector3 | null {

@@ -18,7 +18,7 @@ const _v = new THREE.Vector3(), _step = new THREE.Vector3();
 
 export class Folk {
   readonly motor: VoxelMotor; readonly walker: Walker; readonly intent: MoveIntent = emptyIntent(); state: FolkState = 'wait'; readonly home = new THREE.Vector3(); readonly goal = new THREE.Vector3();
-  leader: Miner | null = null; private think = 0; private noWay = 0; private talkT = 0; private wave = 0; /** Height the balloon has carried them. */ away = 0; panic = false; hurry = 0; private slot: number;
+  leader: Miner | null = null; private think = 0; private noWay = 0; private reach = 13; private lostFor = 0; private talkT = 0; private wave = 0; /** Height the balloon has carried them. */ away = 0; panic = false; hurry = 0; private slot: number;
   constructor(readonly game: Game, readonly body: Character, readonly o: FolkOptions, readonly index: number) {
     this.motor = new VoxelMotor(game.world, o.at, { speed: 8.6 }); this.motor.yaw = this.motor.prevYaw = o.yaw ?? 0; this.walker = new Walker(game.world, this.motor); this.home.copy((o.home ?? o.at) as THREE.Vector3); this.think = index * 0.13; this.slot = index;
   }
@@ -57,7 +57,10 @@ export class Folk {
   private travel(dt: number, d: number): void {
     const { motor: m, walker: k, game: g } = this, target = this.state === 'go' ? this.goal : this.leader!.motor.pos, far = _v.copy(target).sub(m.pos).length(), keep = this.state === 'go' ? 1 : 2.2 + this.slot * 0.9;
     if ((this.think -= dt) <= 0 && (this.state === 'go' ? far > 0.8 : far > keep)) {
-      this.think = 0.55 + this.index * 0.07; _step.copy(target); if (this.state === 'follow' && far > 15) this.leader!.footprint(m.pos, 13, _step); const ok = g.pathBudget() && k.seek(_step.x, _step.y, _step.z, this.state === 'go' ? 0 : 1);
+      this.think = 0.55 + this.index * 0.07; _step.copy(target); if (this.state === 'follow' && far > 15) this.leader!.footprint(m.pos, this.reach, _step); const ok = g.pathBudget() && k.seek(_step.x, _step.y, _step.z, this.state === 'go' ? 0 : 1);
+      this.reach = ok ? Math.min(13, this.reach + 2) : this.reach > 3 ? this.reach * 0.6 : 13;
+      // Lost for good behind a ledge: a brave hop along the footsteps of the leader.
+      if (ok || far < 14) this.lostFor = 0; else if (this.state === 'follow' && (this.lostFor += this.think) > 5 && this.leader!.ahead(m.pos, _step)) { this.lostFor = 3; m.pos.copy(_step); m.prev.copy(_step); g.sfx('double_jump', m.pos); g.ctx.fx.burst('snow_puff', m.pos); }
       if (!ok && far > 6) { this.noWay += this.think; if (this.noWay > 5 && d < 26) { this.noWay = -6; this.say('noWay', true); } } else this.noWay = Math.max(0, this.noWay - 1);
     }
     if (this.state === 'follow' && far < keep) { k.stop(); this.intent.x = this.intent.z = 0; return; }
