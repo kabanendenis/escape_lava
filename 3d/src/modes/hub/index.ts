@@ -49,7 +49,8 @@ class Hub implements GameMode {
     ctx.fx.environment(env, { noVolcano: true, fog: 0.62 });
     buildTerrain(ctx, groundMaterial);
     buildSea(ctx, env === 'night' ? 1 : env === 'sunset' ? 0.5 : 0);
-    ctx.fx.createLava({ shape: 'circle', size: VOLCANO.crater * 2 + 0.8, center: [VOLCANO.x, VOLCANO.z], level: VOLCANO.floor, open: 0.6 });
+    ctx.fx.createLava({ shape: 'circle', size: VOLCANO.crater * 2 + 0.8, center: [VOLCANO.x, VOLCANO.z], level: VOLCANO.floor, open: 0.6, light: false }); // no lava light on the whole island: only the crater glows
+    const glow = new THREE.PointLight(0xff6a20, 900, 34, 1.6); glow.position.set(VOLCANO.x, VOLCANO.floor + 5, VOLCANO.z); scene.add(glow);
     // The river hugs the ground: many points, each a little above the bed, down to the waves.
     const bed: THREE.Vector3[] = []; for (let i = 0; i + 1 < RIVER.length; i++) for (let k = 0; k < 8; k++) { const x = RIVER[i].x + ((RIVER[i + 1].x - RIVER[i].x) * k) / 8, z = RIVER[i].z + ((RIVER[i + 1].z - RIVER[i].z) * k) / 8; bed.push(new THREE.Vector3(x, i === 0 ? Math.max(VOLCANO.floor - 0.1, heightAt(x, z) + 0.5) : heightAt(x, z) + 0.75, z)); }
     const wet = bed.findIndex((p) => p.y < 0.75), run = wet > 0 ? bed.slice(0, wet + 1) : bed; run[run.length - 1].y = -0.25; for (let i = 1; i < run.length; i++) run[i].y = Math.min(run[i].y, run[i - 1].y - 0.05);
