@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { RAPIER, type Mover } from '../../../core/physics';
 import type { PackId } from '../../../core/assets';
 import { smooth } from '../../../core/math';
-import { circle, gear, glow, hullPoints, join, prism, stone } from '../stone';
+import { circle, gear, glow, join, prism, stone } from '../stone';
 import { fxOf } from '../glue';
 import { Arena, face, Hazard, type ArenaDeps } from './base';
 
@@ -19,7 +19,7 @@ export class Gears extends Arena {
   private big!: Wheel; private readonly small: Wheel[] = []; private readonly presses: Press[] = []; private angle = 0; private readonly wall: { m: THREE.Object3D; s: number }[] = []; private readonly fires: { stop?(): void }[] = [];
   constructor(d: ArenaDeps) { super(d, 18.6); this.radius = 17.5; this.view = 10.8; }
   build(): void {
-    const { ctx, kit, rng } = this.d; this.base = -5; this.lava = ctx.fx.createLava({ size: 220, level: this.base } as never);
+    const { ctx, kit } = this.d; this.base = -5; this.lava = ctx.fx.createLava({ size: 220, level: this.base } as never);
     const bronze = stone('metal'), iron = stone('metal', { tint: '#a9b2c0' });
     const wheel = (r: number, teeth: number, x: number, z: number, mat: THREE.Material, phase: number): Wheel => {
       const g = new THREE.Group(), outline = gear(r, teeth, DEPTH), body = new THREE.Mesh(join([{ g: prism(outline, { height: 1.15, bevel: 0.1, uv: 0.22 }) }, { g: prism(circle(r * 0.8, 36), { top: -1.1, height: 0.7, taper: 0.8, uv: 0.2 }) }]), mat), rim = new THREE.Mesh(prism(ringOutline(r * 0.86, r * 0.92), { top: 0.045, height: 0.06, uv: 0.4 }), mat === bronze ? iron : bronze), hub = new THREE.Mesh(prism(circle(r * 0.26, 28), { top: 0.05, height: 0.08, uv: 0.4 }), mat === bronze ? iron : bronze), light = new THREE.Mesh(prism(ringOutline(r * 0.29, r * 0.335), { top: 0.04, height: 0.05 }), glow('#ff6a1a', 2));
@@ -36,7 +36,7 @@ export class Gears extends Arena {
     for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU, r = 27, x = Math.sin(a) * r, z = Math.cos(a) * r, at = (s: number, y: number, k = 0) => ({ x: x + Math.cos(a) * s + Math.sin(a) * k, y, z: z - Math.sin(a) * s + Math.cos(a) * k }); for (let y = 0; y < 4; y++) kit.put('pillar', at(7, -7 + y * 7), { rot: a, scale: 1.8, solid: false }); kit.put(i % 3 === 0 ? 'wall_arched' : i % 3 === 1 ? 'wall_archedwindow_gated' : 'wall_cracked', at(0, -7), { rot: a, scale: 3.4, solid: false }); kit.put(i % 2 ? 'wall_scaffold' : 'wall_pillar', at(0, 6.6, 0.4), { rot: a, scale: 3.4, solid: false }); if (i % 3 === 0) { const f = new THREE.Mesh(new THREE.PlaneGeometry(7, 9), glow('#ff4a0a', 1.7)); const p = at(0, -2.5, 1); f.position.set(p.x, p.y, p.z); f.rotation.y = a + Math.PI; this.add(f, false); this.fires.push(fxOf(ctx).emitter('fire', { position: new THREE.Vector3(...Object.values(at(0, -3, -1.5)) as [number, number, number]), scale: 2.6, area: 3 })); } if (i % 2) kit.put('chain_full', at(3.4, 11, -5), { scale: 1.2, solid: false }); }
     for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU + 0.35, big = 3.4 + (i % 2) * 1.6, m = new THREE.Mesh(prism(gear(big, 12, 0.9), { height: 0.8, bevel: 0.1, uv: 0.22 }), i % 2 ? bronze : iron), h = new THREE.Group(); m.rotation.x = Math.PI / 2; h.add(m); h.position.set(Math.sin(a) * 25.2, 4.5 + (i % 3) * 2.2, Math.cos(a) * 25.2); h.rotation.y = a + Math.PI; this.add(h); this.wall.push({ m, s: (i % 2 ? 1 : -1) * 2.4 / big }); }
     for (let i = 0; i < 3; i++) { const a = (i / 3) * TAU - Math.PI / 6, x = Math.sin(a) * 18.5, z = Math.cos(a) * 18.5; const rock = new THREE.Mesh(prism(circle(2.1, 11), { height: 6, bevel: 0.2, taper: 1.25, torn: 0.4, uv: 0.2, seed: i }), stone('rough')); rock.position.set(x, -1.6, z); this.add(rock); kit.put('blocks/anvil', { x, y: -1.6, z }, { rot: a + 1.2, scale: 1.1, solid: false }); kit.put('hammer_D', { x: x + 1.3, y: -0.8, z }, { rot: 1, scale: 1.6, solid: false }); }
-    kit.finish(); void hullPoints; void rng; this.reset();
+    kit.finish(); this.reset();
   }
   spawn(team: number, i: number, n: number, out: THREE.Vector3): number { return face(team, i, n, 5.4, out); }
   override reset(): void { super.reset(); this.angle = 0; for (const w of this.small) { w.drop = 0; w.warned = false; w.mover.teleport(_v.set(w.x, 0, w.z), _q.identity()); } this.big.mover.teleport(_v.set(0, 0, 0), _q.identity()); this.presses.forEach((p, i) => { p.at = 8 + i * 3.1; p.y = p.was = 9; }); this.nav.scan(); }

@@ -3,9 +3,9 @@
 // cracks in two, the stern goes down first.
 import * as THREE from 'three';
 import { RAPIER, type Mover } from '../../../core/physics';
-import { clamp, lerp, smooth } from '../../../core/math';
+import { lerp, smooth } from '../../../core/math';
 import type { Hit, Target } from '../../../game/combat';
-import { glow, hullPoints, join, prism, stone, type P2 } from '../stone';
+import { hullPoints, join, prism, stone, type P2 } from '../stone';
 import { fxOf } from '../glue';
 import { Arena, Hazard, type ArenaDeps } from './base';
 
@@ -83,9 +83,11 @@ export class Ship extends Arena {
   private deckY(x: number, z: number): number | null { const y = this.nav.floor(x, z); if (y < -900) return null; const s = z < 0 ? this.stern : this.bow, n = _n.set(0, 1, 0).applyQuaternion(s.mover.quat); return s.mover.pos.y - (n.x * (x - s.mover.pos.x) + n.z * (z - s.mover.pos.z)) / n.y; }
   private pose(h: Half, roll: number, pitch: number, y: number, z: number): void { h.mover.moveTo(_v.set(0, y + Math.sin(this.time * 1.3) * 0.12, z), _q.setFromEuler(_e.set(-pitch, 0, roll))); }
   override draw(dt: number): void {
-    super.draw(dt); const m = this.islands.instanceMatrix.array; void m;
+    super.draw(dt);
     for (let i = 0; i < this.isles.length; i++) { const o = this.isles[i]; o.z -= 3.2 * dt; if (o.z < -95) o.z += 190; _m.compose(_v.set(o.x, this.level - 1.2 * o.s, o.z), _q.setFromEuler(_e.set(0, o.r, 0)), _w.setScalar(o.s)); this.islands.setMatrixAt(i, _m); } this.islands.instanceMatrix.needsUpdate = true;
     const p = this.sail.geometry.getAttribute('position') as THREE.BufferAttribute, w = this.time; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i); p.setZ(i, (1 - (x / 5.4) ** 2) * (1.5 - y * 0.12) + Math.sin(w * 2.2 + x * 0.7 + y * 0.5) * 0.16); } p.needsUpdate = true;
+    // When the stern goes down the sail comes down with it: never between the eye and the fight.
+    this.sail.getWorldPosition(_v); this.sail.visible = !this.d.ctx.engine.views.some((e) => e.camera.position.distanceToSquared(_v) < 90);
     for (let i = 0; i < 2; i++) this.wake[i].position?.set(i ? 5.4 : -5.4, this.level + 0.1, 8 + this.bow.mover.pos.z);
   }
   override setLava(y: number): void { super.setLava(y); }
@@ -100,4 +102,4 @@ function sailTexture(): THREE.Texture {
   g.globalCompositeOperation = 'destination-out'; for (const [x, y, r] of [[70, 318, 26], [150, 322, 18], [360, 320, 30], [470, 316, 22], [420, 90, 9], [96, 200, 7]]) { g.beginPath(); g.moveTo(x - r, y); g.lineTo(x, y - r * 1.6); g.lineTo(x + r, y); g.lineTo(x, y + r); g.fill(); }
   sailTex = new THREE.CanvasTexture(c); sailTex.colorSpace = THREE.SRGBColorSpace; sailTex.anisotropy = 8; return sailTex;
 }
-void clamp; void glow;
+

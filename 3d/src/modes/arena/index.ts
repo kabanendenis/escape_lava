@@ -32,7 +32,7 @@ const count = (v: unknown, d: number, a: number, b: number): number => { const n
 class ArenaMode implements GameMode {
   readonly id = 'arena' as const;
   private ctx!: Ctx; private setup!: ModeSetup; private fight!: Fight; private view!: View; private rng!: Rng; private cup: CupState | null = null; private versus = false; private crazy = false; private sim = false; private place: ArenaId = 'ring';
-  private phase: Phase = 'intro'; private t = 0; private rule: RuleId = 'none'; private spin: ReturnType<typeof wheel> | null = null; private sayAt = -9; private time = 0; private closed = false; private humans: Man[] = []; private lens: number[] = [];
+  private phase: Phase = 'board'; /* nothing moves on before start() */ private t = 0; private rule: RuleId = 'none'; private spin: ReturnType<typeof wheel> | null = null; private sayAt = -9; private time = 0; private closed = false; private humans: Man[] = []; private lens: number[] = [];
   private stage: THREE.Group | null = null; private third: Character | null = null; private readonly sparks: { stop(): void }[] = []; private fireAt = 0;
 
   async init(ctx: Ctx, setup: ModeSetup, progress: (p: number) => void): Promise<void> {
@@ -81,7 +81,7 @@ class ArenaMode implements GameMode {
   private wire(): void {
     const { fight, view, ctx } = this, c = fight.combat, man = (f: unknown): Man | null => fight.men.find((m) => m.f === f) ?? null;
     c.onHit = (t, h, blocked) => { const v = man(t); view.hit(v, h, blocked, h.damage * (blocked ? 0.12 : 1)); if (h.heavy) fight.arena.cheer(0.35); if (v?.bot && h.heavy && !blocked) this.talk(v, v.f.hp < 40 ? 'say_low' : 'say_hurt', 0.06); if (v && v.f.juggled >= 1 && h.by?.human) view.word(h.at, s('juggle')); };
-    c.onParry = (by, foe) => { if (by.human) { view.word(by.motor.pos, s('perfect')); fight.arena.cheer(0.7); } const b = man(by); if (b?.bot) this.talk(b, 'say_guard', 0.15); void foe; };
+    c.onParry = (by) => { if (by.human) { view.word(by.motor.pos, s('perfect')); fight.arena.cheer(0.7); } const b = man(by); if (b?.bot) this.talk(b, 'say_guard', 0.15); };
     c.onDodge = (by) => { if (by.human) view.word(by.motor.pos, s('dodge')); }; c.onClash = (a, b) => { if (a.human || b.human) { view.word(_v.copy(a.motor.pos).lerp(b.motor.pos, 0.5), s('clash')); ctx.engine.post.pulse({ flash: 0.12 }); } };
     c.onArmourBreak = (f) => { if (f.human) ctx.ui.toast(s('armourGone'), { icon: 'armor', tone: 'bad' }); else if (f.lastBy?.human) view.word(f.motor.pos, s('broke')); };
     fight.onSay = (b, key) => { const m = man(b.f); if (m) this.talk(m, key, 1); }; fight.onLava = (m) => { if (m.f.human) ctx.ui.toast(s('lavaHot'), { icon: 'lava', tone: 'bad' }); };
@@ -159,7 +159,7 @@ class ArenaMode implements GameMode {
       ctx.finish({ ...base, won, title: s(got === 'next' ? 'passed' : got === 'retry' ? 'retryT' : 'cupOutT'), subtitle: got === 'next' ? `${score} · ${s(`stage${cup.stage}` as Key)}` : s(got === 'retry' ? 'retryS' : 'cupOut'), coins: won ? c.fight + kos * 3 : Math.round(c.fight / 3) + kos * 2, next: { label, mode: 'arena', setup: base.setup } }); return;
     }
     this.go('done'); const places = ARENAS.filter((x) => x !== this.place), next = { ...this.setup, arena: this.rng.pick(places), seed: undefined, rule: undefined };
-    ctx.finish({ mode: 'arena', setup: { ...this.setup, seed: undefined }, won: won || this.versus, title: this.versus ? s(won ? 'winDuel1' : 'winDuel2') : s(won ? 'win' : 'lose'), subtitle: score, coins: this.versus ? 20 : won ? 12 + diff * 9 + this.fight.setup.teams[1].length * 4 + kos * 2 : 4 + kos * 2, stars: this.versus ? undefined : won ? 3 - Math.min(2, lost) : 0, rows, next: { label: s('next'), mode: 'arena', setup: next } });
+    ctx.finish({ mode: 'arena', setup: { ...this.setup, seed: undefined }, won: won || this.versus, title: s(won || this.versus ? 'winT' : 'lose'), subtitle: this.versus ? `${s(won ? 'winDuel1' : 'winDuel2')} ${score}` : score, coins: this.versus ? 20 : won ? 12 + diff * 9 + this.fight.setup.teams[1].length * 4 + kos * 2 : 4 + kos * 2, stars: this.versus ? undefined : won ? 3 - Math.min(2, lost) : 0, rows, next: { label: s('next'), mode: 'arena', setup: next } });
   }
   private ending: { fresh: boolean; won: boolean; coins: number; score: number; rows: { label: string; value: string }[] } | null = null;
 
@@ -186,7 +186,7 @@ class ArenaMode implements GameMode {
     const cup = this.cup!, id = CUP_TROPHY[cup.cup], { ctx } = this, end = this.ending!; this.go('trophy'); ctx.audio.sfx('chest'); ctx.input.enabled = false;
     void trophyScreen(ctx.ui, cup, end.fresh).then((r) => {
       if (this.closed) return; if (r === 'wield') ctx.save.equip(id); this.go('done');
-      ctx.finish({ mode: 'arena', setup: { ...this.setup, level: cup.cup, cup: cup.cup }, won: true, title: s('champion'), subtitle: s('championS', { cup: s(`cup${cup.cup}` as Key) }), coins: end.coins, stars: cup.retried ? 2 : 3, rows: [{ label: s('wins'), value: '3' }, ...end.rows], record: { board: 'arena.cup', value: cup.cup * 1000 + end.score, better: 'high', format: 'number' }, next: cup.cup < 3 ? { label: s('nextCup'), mode: 'arena', setup: { ...this.setup, variant: 'cup', cup: cup.cup + 1, seed: undefined } } : undefined });
+      ctx.finish({ mode: 'arena', setup: { ...this.setup, level: cup.cup, cup: cup.cup }, won: true, title: s('champion'), subtitle: s('championS', { cup: s(`cup${cup.cup}` as Key) }), coins: end.coins, stars: cup.retried ? 2 : 3, rows: end.rows, record: { board: 'arena.cup', value: cup.cup * 1000 + end.score, better: 'high', format: 'number' }, next: cup.cup < 3 ? { label: s('nextCup'), mode: 'arena', setup: { ...this.setup, variant: 'cup', cup: cup.cup + 1, seed: undefined } } : undefined });
     });
   }
 

@@ -19,8 +19,8 @@ export class View {
     if (split) hud.layout([{ x: 0, y: 0, w: 0.5, h: 1 }, { x: 0.5, y: 0, w: 0.5, h: 1 }]);
     const face = (m: Man) => ({ name: m.spec.name, portrait: m.spec.skin, you: m.spec.human !== undefined }); this.teams = hud.teams({ view: split ? 'both' : 0, allies: fight.men.filter((m) => m.team === 0).map(face), enemies: fight.men.filter((m) => m.team === 1).map(face), goal });
     for (const m of humans) {
-      const view = m.spec.human as ViewId, e: Eye = { man: m, view, bar: hud.bar({ view, zone: 'bl', label: m.spec.name, max: 150, icon: 'heart', portrait: m.spec.skin, tone: 'lava' }), dash: hud.ring({ view, zone: 'br' }), combo: hud.combo({ view, zone: 'r' }), hits: 0, hitAt: -9, plates: new Map(), arrows: new Map(), still: 9, watching: null, watchAt: -9 };
-      for (const o of fight.men) if (o !== m) { e.plates.set(o, hud.plate({ view, name: o.spec.name, color: this.color(o, m) })); if (o.team !== m.team) e.arrows.set(o, hud.arrow({ view, portrait: o.spec.skin || 'golem', color: this.color(o, m) })); }
+      const view = m.spec.human as ViewId, e: Eye = { man: m, view, bar: hud.bar({ view, zone: 'bl', label: m.spec.name, max: m.f.maxHp, icon: 'heart', portrait: m.spec.skin, tone: 'lava' }), dash: hud.ring({ view, zone: 'br' }), combo: hud.combo({ view, zone: 'r' }), hits: 0, hitAt: -9, plates: new Map(), arrows: new Map(), still: 9, watching: null, watchAt: -9 };
+      for (const o of fight.men) if (o !== m) { e.plates.set(o, hud.plate({ view, name: o.spec.name, color: this.color(o, m) })); if (o.team !== m.team) e.arrows.set(o, hud.arrow({ view, portrait: o.spec.skin || 'basalt_guardian', color: this.color(o, m) })); }
       const cam = m.hero.camera!; cam.auto = 0; cam.pitch = 0.42; cam.distance = split ? fight.arena.view + 1 : fight.arena.view; cam.height = 1.7; this.eyes.push(e);
     }
     this.play();
@@ -53,7 +53,7 @@ export class View {
     if (this.mode === 'intro') { const a = 0.9 + this.t * 0.42, k = clamp(this.t / 3), r = R + 5 - k * 5; this.cine.position.set(Math.sin(a) * r, 10 - k * 4, Math.cos(a) * r); this.cine.lookAt(0, 0.5, 0); this.fov(52); }
     if (this.mode === 'podium') { const a = Math.sin(this.t * 0.22) * 0.55, r = 14 - clamp(this.t / 4) * 3; this.cine.position.set(Math.sin(a) * r, 4.3, Math.cos(a) * r); this.cine.lookAt(0, 4.05, 0); this.fov(46); }
     if (this.mode === 'fly') {
-      const o = this.flyTo!, p = o.hero.motor.pos; if (o.gone < 90) o.hero.motor.at(alpha, this.flyAt); else void p; const k = 1 - Math.exp(-(this.t < 0.02 ? 60 : 5.5) * Math.max(dt, 0.004) * 3); _c.set(this.flyAt.x + Math.sin(this.flyA) * 6.2, Math.max(this.flyAt.y + 2.4, fight.arena.level + 3), this.flyAt.z + Math.cos(this.flyA) * 6.2); this.cine.position.lerp(_c, k); _a.copy(this.flyAt); _a.y += 1; this.cine.lookAt(_a); this.fov(50);
+      const o = this.flyTo!; if (o.gone < 90) o.hero.motor.at(alpha, this.flyAt); const k = 1 - Math.exp(-(this.t < 0.02 ? 60 : 5.5) * Math.max(dt, 0.004) * 3); _c.set(this.flyAt.x + Math.sin(this.flyA) * 6.2, Math.max(this.flyAt.y + 2.4, fight.arena.level + 3), this.flyAt.z + Math.cos(this.flyA) * 6.2); this.cine.position.lerp(_c, k); _a.copy(this.flyAt); _a.y += 1; this.cine.lookAt(_a); this.fov(50);
       const sh = ctx.engine.shakeAmount; if (sh > 0.01) this.cine.rotateZ(Math.sin(performance.now() * 0.04) * 0.03 * sh * sh);
     }
     const eye = this.current(); ctx.fx.followShadow(this.mode === 'play' && this.eyes[0] ? this.subject(this.eyes[0]).hero.character.root.position : _v.set(0, 0, 0));
