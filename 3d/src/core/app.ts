@@ -61,7 +61,8 @@ export class App {
     this.applySettings();
     this.save.on(() => this.applySettings());
     this.input.onAny = () => this.audio.unlock();
-    this.input.onUnlock = () => this.pause();
+    // Esc frees the mouse, and that is a pause. A screen of the game itself (the block bag, the cup board) frees it too, and is none.
+    this.input.onUnlock = () => { if (!this.ui.screens.open) this.pause(); };
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.pause(); });
     window.addEventListener('blur', () => { if (this.session?.started && this.session.mode.id !== 'hub') this.pause(); });
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.shell.failed(this.session?.mode.id ?? 'hub', new Error('WebGL context lost')); });

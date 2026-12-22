@@ -209,6 +209,8 @@ void main() {
   float px = max(length(dx), length(dy));           // blocks per pixel
   #ifdef CUTOUT
     float lod = max(0.0, log2(px * TILE)), cover = tex.a * (1.0 + lod * 0.28);
+    // A flower right before the lens would fill the picture: plants and loose leaves thin out near the eye.
+    if (vCard > 0.5 && vProps.z > 0.0) { float e = length(cameraPosition - vPos); if (e < 2.6 && fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))) >= smoothstep(1.1, 2.6, e)) discard; }
     // Leaf blocks are full: between the leaves one sees the dark inside. Loose cards and plants are really cut out.
     bool full = kind == 4.0 && vCard < 0.5; if (cover < 0.5) { if (!full) discard; tex.rgb *= 0.5; }
   #endif

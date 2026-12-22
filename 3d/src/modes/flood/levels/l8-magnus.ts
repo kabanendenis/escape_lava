@@ -30,7 +30,7 @@ class Wrath extends Level {
   override begin(): void {
     const g = this.g, w = g.world, { x: X, y, z: Z } = PAD; w.simRate = 20; this.focus.set(X, y + 9, Z); this.view = 38; this.ark = new Airship(g.ctx, mid(X, y, Z), 1, true); this.ark.inflate = 0;
     const seat = (k: number): THREE.Vector3 => mid(X - 3 + k * 3, y, Z + 4);
-    this.folk = [g.addFolk({ hero: 'engineer', name: 'nKuzma', at: mid(38, 16, 82), home: seat(0), hello: 'l8run' }), g.addFolk({ hero: 'druid', name: 'nMira', at: mid(90, 16, 80), home: seat(1), hello: 'l8run', scale: 0.7 }), g.addFolk({ hero: 'mage', name: 'nTikhon', at: mid(64, 16, 110), home: seat(2), hello: 'l8run' })];
+    this.folk = [g.addFolk({ hero: 'engineer', name: 'nKuzma', at: mid(38, 16, 82), home: seat(0), hello: 'l8run' }), g.addFolk({ hero: 'mage', name: 'nMira', at: mid(90, 16, 80), home: seat(1), hello: 'l8run', scale: 0.7 }), g.addFolk({ hero: 'ranger', name: 'nTikhon', at: mid(64, 16, 110), home: seat(2), hello: 'l8run' })];
     g.bar = { key: 'l8ark', value: 100, max: 100, icon: 'flag' }; g.clock = { key: 'l8fly', left: LONG }; g.goal('l8roof', mid(X, y + 7, Z + 2)); g.onMeteor = (p) => { g.ctx.engine.shake(Math.max(0, 0.7 - g.distToMiner(p) / 40)); if (Math.abs(p.x - X - 0.5) < 9 && Math.abs(p.z - Z - 0.5) < 6 && p.y > y + 5.5) { w.explode(p.x, p.y, p.z, 1.5, { crumbs: 24 }); return true; } return false; };
     g.onHome = (f) => { g.sfx('win', null, 0.5); f.board(this.ark); };
     if (!HEADLESS) {

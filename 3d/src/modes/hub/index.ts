@@ -194,7 +194,7 @@ class Hub implements GameMode {
   /** Only until the first portal has been used. */
   private point(): void {
     const f = this.ctx.save.data.flags, p = PORTALS[1], to = !f.gift ? { x: TREE.x, y: 4, z: TREE.z, icon: 'gift' as const } : !f.portal ? { x: p.px, y: p.h + 4, z: p.pz, icon: 'flag' as const } : null;
-    this.pointer?.w.remove(); this.pointer = to && { w: this.ctx.ui.hud.arrow({ icon: to.icon, tone: 'gold' }), to: new THREE.Vector3(to.x, to.y, to.z) };
+    this.pointer?.w.remove(); this.pointer = to && { w: this.ctx.ui.hud.arrow({ icon: to.icon, tone: 'gold', pin: true }), to: new THREE.Vector3(to.x, to.y, to.z) };
   }
   /** One short line at a time, gone as soon as it is done. */
   private teach(dt: number): Key | null {

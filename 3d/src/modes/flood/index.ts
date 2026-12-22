@@ -52,7 +52,7 @@ class Flood implements GameMode {
       const x = spec.spawn[0] + (duo ? i * 2 - 1 : 0), z = spec.spawn[1], at = { x: x + 0.5, y: world.heightAt(x, z, spec.spawn[2]) + 0.02, z: z + 0.5 };
       const m = new Miner(g, makeBody(ctx, { skin: looks[i], decorations: i ? [] : deco }), at, i); m.motor.yaw = m.motor.prevYaw = spec.yaw; m.slots = spec.kit(); m.name = i ? '2' : ctx.save.data.name;
       const w = weaponFor(i ? 'none' : e.weapon); m.fighter = g.combat.add({ name: m.name, team: 1, motor: m.motor.asMotor, character: m.body, weapon: { ...w, model: null }, human: true }); m.motor.onEvent = (ev, p) => this.step(m, ev, p);
-      g.addMiner(m); const v = new ShoulderView(ctx.engine, world); v.snap(m.motor, spec.yaw); if (duo) v.auto = true; this.views.push(v); this.cams.push(v.camera);
+      g.addMiner(m); const v = new ShoulderView(ctx.engine, world); v.snap(m.motor, spec.yaw); if (duo) v.auto = true; if (setup.variant === 'free') v.pitch = 0.34; /* a block can be put down at once */ this.views.push(v); this.cams.push(v.camera);
     }
     this.level = g.level = spec.make(g); g.setEnv = (e) => this.sky(e); if (this.level instanceof Free) this.level.camera = this.cams[0]; await this.level.load(); this.level.begin(); world.cursor.prepare(spec.kit().map((k) => k.id).filter((k) => k < 256));
     ctx.engine.setViews(this.views.map((v) => v.camera)); this.hands = HEADLESS ? nothing<Hands>() : new Hands(ctx, g, this.views); this.hud = HEADLESS ? nothing<FloodHud>() : new FloodHud(ctx, g);

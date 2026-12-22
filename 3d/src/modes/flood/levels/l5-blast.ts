@@ -37,7 +37,7 @@ class Blast extends Level {
   private volume(): number { const w = this.g.world, L = w.lava, G = w.grid; let s = 0; for (let y = LAKE.y - 4; y < LAKE.top + 3; y++) for (let z = LAKE.z - 18; z <= LAKE.z + 18; z++) for (let x = LAKE.x - 17; x <= LAKE.x + 18; x++) s += L[G.index(x, y, z)]; return s / 240; }
   override begin(): void {
     const g = this.g; g.world.simRate = 20; this.focus.set(YARD.x, YARD.y + 7, YARD.z); this.view = 40; this.n0 = this.count(); this.full = this.volume(); for (const [x, z] of [[72, 29], [66, 28], [76, 32]]) g.world.pour(x, LAKE.y + 6, z, 7);
-    this.king = g.addFolk({ hero: 'knight', name: 'nKing', at: mid(64, 31, 60), yaw: -Math.PI / 2, scale: 1.05 }); this.king.say('l5king', true); g.addFolk({ hero: 'ranger', name: 'nMira', at: mid(YARD.x + 2, YARD.y, YARD.z - 4), yaw: Math.PI, scale: 0.7 }); g.addFolk({ hero: 'mage', name: 'nTikhon', at: mid(YARD.x - 2, YARD.y, YARD.z - 2), yaw: Math.PI });
+    this.king = g.addFolk({ hero: 'knight', name: 'nKing', at: mid(64, 31, 60), yaw: -Math.PI / 2, scale: 1.05 }); this.king.say('l5king', true); g.addFolk({ hero: 'mage', name: 'nMira', at: mid(YARD.x + 2, YARD.y, YARD.z - 4), yaw: Math.PI, scale: 0.7 }); g.addFolk({ hero: 'ranger', name: 'nTikhon', at: mid(YARD.x - 2, YARD.y, YARD.z - 2), yaw: Math.PI });
     g.goal('l5place', mid(51, LAKE.y, 40)); g.clock = { key: 'l5full', left: 95 }; g.bar = { key: 'l5lake', value: 100, max: 100, icon: 'lava', tone: 'lava' };
     const boom = g.world.on.onExplode; g.world.on.onExplode = (...a) => { this.boom++; this.since = 0; boom?.(...a); };
   }

@@ -45,7 +45,7 @@ class Dam extends Level {
   override begin(): void {
     const g = this.g, w = g.world; w.simRate = 20; this.focus.set(64, FLOOR + 3, 97); this.view = 36;
     for (const [x, z] of HUTS) { const c: number[] = []; for (let y = floor(z); y < floor(z) + 8; y++) for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) if (SOLID[w.get(x + dx, y, z + dz)]) c.push(w.grid.index(x + dx, y, z + dz)); this.cells.push(Int32Array.from(c)); }
-    this.yana = g.addFolk({ hero: 'engineer', name: 'nYana', at: mid(66, bed(56), 56), yaw: Math.PI, home: mid(78, 24, 51), hello: 'l2yana' }); g.addFolk({ hero: 'barbarian', name: 'nKuzma', at: mid(62, floor(94), 94), yaw: Math.PI }); g.addFolk({ hero: 'mage', name: 'nMira', at: mid(67, floor(95), 95), yaw: Math.PI, scale: 0.68 });
+    this.yana = g.addFolk({ hero: 'rogue', name: 'nYana', at: mid(66, bed(56), 56), yaw: Math.PI, home: mid(78, 24, 51), hello: 'l2yana' }); g.addFolk({ hero: 'engineer', name: 'nKuzma', at: mid(62, floor(94), 94), yaw: Math.PI }); g.addFolk({ hero: 'mage', name: 'nMira', at: mid(67, floor(95), 95), yaw: Math.PI, scale: 0.68 });
     g.clock = { key: 'l2soon', left: 62 }; g.goal('l2dig', mid(60, bed(50), 50)); this.yana.say('l2yana', true);
   }
   override update(dt: number): void {

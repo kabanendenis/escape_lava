@@ -25,12 +25,18 @@ function build(l: Land): void {
   l.hut(30, 34, B.wool_blue); l.hut(68, 64, B.wool_yellow); l.dress(40, 0.3, 12);
 }
 class Siege extends Level {
-  private wave = 0; private calm = 34; private alive = 0; private queue = 0; private spawnT = 0; private kos = 0; private t = 0; private carried = new Set<number>();
+  private wave = 0; private calm = 34; private alive = 0; private queue = 0; private spawnT = 0; private kos = 0; private t = 0; private carried = new Set<number>(); private lookT = 0;
   override begin(): void {
-    const g = this.g; this.focus.set(C, Y + 4, C); this.view = 26; g.addRaiders(9); g.keep.push([C - 3, Y, C - 3, C + 3, Y + 12, C + 3]); g.clock = { key: 'l6calm', left: this.calm }; g.goal('l6build', mid(C, Y + 2, C + 9)); g.bar = { key: 'l6gifts', value: 6, max: 6, icon: 'gift' }; this.lamp = 0.7;
+    const g = this.g; this.focus.set(C, Y + 4, C); this.view = 26; g.addRaiders(9); g.keep.push([C - 3, Y, C - 3, C + 3, Y + 12, C + 3]); g.clock = { key: 'l6calm', left: this.calm }; this.gaps(); g.bar = { key: 'l6gifts', value: 6, max: 6, icon: 'gift' }; this.lamp = 0.7;
     g.addFolk({ hero: 'mage', name: 'nMira', at: mid(C + 4, Y, C + 4), scale: 0.7 }); g.say(g.text('nMira'), g.text('l6mira'), 'mage');
     g.onRaid = (r) => { for (const [a, b] of GIFTS) if (g.world.get(C + a, Y, C + b) === B.gift && Math.hypot(r.motor.pos.x - C - a - 0.5, r.motor.pos.z - C - b - 0.5) < 3.6) { g.world.set(C + a, Y, C + b, 0); this.carried.add(r.index); g.sfx('ui_denied', r.motor.pos); g.say(g.text('nMira'), g.text('l6stolen'), 'mage'); this.show(); return true; } return false; };
     g.onEscape = (r) => { this.carried.delete(r.index); this.show(); };
+  }
+  /** The marker hangs over the nearest hole in the wall that is still open. */
+  private gaps(): void {
+    const g = this.g, w = g.world, m = g.miners[0].motor.pos; let best = -1, d = Infinity; this.lookT = 0.4;
+    for (let k = 0; k < 4; k++) { const x = C + (k === 2 ? -10 : k === 3 ? 10 : 0), z = C + (k === 0 ? 10 : k === 1 ? -10 : 0); let open = false; for (let a = -1; a <= 1; a++) { const X = k < 2 ? x + a : x, Z = k < 2 ? z : z + a; if (!w.isSolid(X, Y, Z) || !w.isSolid(X, Y + 1, Z)) open = true; } const e = Math.hypot(m.x - x, m.z - z); if (open && e < d) { d = e; best = k; } }
+    g.goal('l6build', best < 0 ? null : mid(C + (best === 2 ? -10 : best === 3 ? 10 : 0), Y + 1, C + (best === 0 ? 10 : best === 1 ? -10 : 0)));
   }
   private left(): number { let n = this.carried.size; for (const [a, b] of GIFTS) if (this.g.world.get(C + a, Y, C + b) === B.gift) n++; return n; }
   private show(): void { if (this.g.bar) this.g.bar.value = this.left(); this.g.hudDirty = true; }
@@ -44,10 +50,10 @@ class Siege extends Level {
       const v = WAVES[this.wave], r = g.raiders.find((q) => !q.active); this.spawnT = 1.5; if (r) { const [x, z] = CAMPS[this.queue % v.camps], X = x + (this.queue % 3) - 1; r.spawn(mid(X, w.heightAt(X, z), z), mid(C + GIFTS[this.queue % 6][0], Y, C + GIFTS[this.queue % 6][1]), v.hp, v.speed); this.queue--; this.alive++; }
     }
     if (this.calm > 0) {
-      this.calm -= dt; if (g.clock) g.clock.left = this.calm;
+      this.calm -= dt; if (g.clock) g.clock.left = this.calm; if ((this.lookT -= dt) <= 0) this.gaps();
       if (this.calm <= 0) { const v = WAVES[this.wave]; this.queue = v.n + g.difficulty - 3; this.spawnT = 0; this.t = 0; g.clock = null; g.siren(2); g.sfx('giant_roar', null, 0.5, 1.5); g.ctx.ui.banner(g.text('l6wave', { n: this.wave + 1 }), { tone: 'ice', seconds: 2 }); g.goal('l6fight', mid(C, Y + 2, C)); }
     } else if (this.queue === 0 && (n === 0 || this.t > 75)) {
-      if (++this.wave >= WAVES.length) { this.win(); return; } this.calm = 20; g.clock = { key: 'l6calm', left: 20 }; g.goal('l6build', mid(C, Y + 2, C + 9)); g.sfx('checkpoint', null, 0.8); for (const m of g.miners) { m.heal(); m.give(LAVA, 1); m.give(ICE, 2); }
+      if (++this.wave >= WAVES.length) { this.win(); return; } this.calm = 20; g.clock = { key: 'l6calm', left: 20 }; this.gaps(); g.sfx('checkpoint', null, 0.8); for (const m of g.miners) { m.heal(); m.give(LAVA, 1); m.give(ICE, 2); }
       g.tide.plan({ wait: 10, to: this.wave === 1 ? 11.6 : 13.6, speed: 0.4 });
     }
   }

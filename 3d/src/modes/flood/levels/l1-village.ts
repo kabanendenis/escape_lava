@@ -41,7 +41,7 @@ class Village extends Level {
   override begin(): void {
     const g = this.g; this.focus.set(PAD.x, PAD.y + 5, PAD.z); this.view = 30; this.ship = new Airship(g.ctx, mid(PAD.x, PAD.y, PAD.z - 4));
     const home = (k: number): { x: number; y: number; z: number } => mid(PAD.x - 3 + k * 3, PAD.y, PAD.z + 2);
-    this.folk = [g.addFolk({ hero: 'engineer', name: 'nKuzma', at: mid(64, 13, 86), yaw: 0, home: home(0) }), g.addFolk({ hero: 'druid', name: 'nMira', at: mid(40, 9, 82), home: home(1), hello: 'l1mira' }), g.addFolk({ hero: 'mage', name: 'nTikhon', at: mid(94, 14, 72), yaw: facing(94, 72, 64, 72), home: home(2), hello: 'l1tikhon' })];
+    this.folk = [g.addFolk({ hero: 'engineer', name: 'nKuzma', at: mid(64, 13, 86), yaw: 0, home: home(0) }), g.addFolk({ hero: 'mage', name: 'nMira', at: mid(40, 9, 82), home: home(1), hello: 'l1mira', scale: 0.7 }), g.addFolk({ hero: 'ranger', name: 'nTikhon', at: mid(94, 14, 72), yaw: facing(94, 72, 64, 72), home: home(2), hello: 'l1tikhon' })];
     g.world.pour(51, 12, 89, 7); g.world.pour(51, 12, 90, 7);
     g.tide.plan({ wait: 140, to: 15.6, speed: 0.35 }, { wait: 60, to: 24.6, speed: 0.4 }, { wait: 45, to: 36.5, speed: 0.4 });
     g.goal('l1dig', mid(64, 14, 96)); g.onHome = (f) => { g.sfx('win', null, 0.5); f.board(this.ship!); };
