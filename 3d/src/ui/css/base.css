@@ -69,7 +69,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0808; ove
 .banner { width: 100%; text-align: center; padding: 1.4rem 0 1.8rem; background: linear-gradient(90deg, transparent, rgb(13 8 7 / .82) 22%, rgb(13 8 7 / .82) 78%, transparent); opacity: 0; transform: scaleY(.3); transition: transform .4s var(--spring), opacity .15s; }
 .banner.in { opacity: 1; transform: none; } .banner-l { width: min(112rem, 92%); margin: auto; white-space: nowrap; display: flex; justify-content: center; }
 .banner b { position: relative; display: inline-block; font: 400 8.5rem/1.1 var(--title); transform: scale(1.35); transition: transform .5s var(--spring); } .banner.in b { transform: none; }
-.banner p { font-weight: 700; font-size: 2.4rem; color: var(--bone); text-shadow: 0 .2rem .6rem #000; }
+.banner p { position: relative; z-index: 1; margin-top: .9rem; font-weight: 700; font-size: 2.4rem; color: var(--bone); text-shadow: 0 .2rem .6rem #000; }
 /* Molten letters: the element is the dark cast body, ::before is the bright face on top of it. */
 .banner b, .countdown b, .logo b { color: #3a0f04; text-shadow: 0 .05em 0 #2a0a03, 0 .09em .02em #160502, 0 0 .3em rgb(255 100 20 / .55); }
 .banner b::before, .countdown b::before, .logo b::before { content: attr(data-t); position: absolute; inset: 0; text-shadow: none; color: transparent; background: linear-gradient(rgb(255 240 160 / .85), rgb(255 150 40 / 0) 58%, rgb(170 30 0 / .55)), var(--molten) 50% 40% / 52rem; -webkit-background-clip: text; background-clip: text; }
