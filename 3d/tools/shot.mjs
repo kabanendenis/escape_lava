@@ -50,7 +50,7 @@ try {
   await page.goto(url, { waitUntil: 'load' });
   const max = Number(opt('--ready', '25000'));
   await page.waitForFunction(() => window.__ready !== undefined, null, { timeout: Math.min(2500, max) }).catch(() => {});
-  if (await page.evaluate(() => window.__ready === false)) await page.waitForFunction(() => window.__ready === true, null, { timeout: max }).catch(() => console.log('[warn] never became ready'));
+  if (await page.evaluate(() => window.__ready === false)) await page.waitForFunction(() => window.__ready === true || window.__failed, null, { timeout: max }).catch(() => console.log('[warn] never became ready'));
   const ev = opt('--eval'); if (ev) console.log('eval:', JSON.stringify(await page.evaluate(ev)));
   const code = (k) => (/^[a-z]$/i.test(k) ? `Key${k.toUpperCase()}` : /^\d$/.test(k) ? `Digit${k}` : k);
   const shot = async (name) => { const f = `${out}/${String(++n).padStart(2, '0')}${name ? '-' + name : ''}.png`; await page.screenshot({ path: f }); console.log('shot:', f); };

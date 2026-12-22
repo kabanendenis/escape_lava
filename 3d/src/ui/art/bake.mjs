@@ -58,11 +58,11 @@ await write('rock.webp', 512, 512, (x, y) => {
   const big = cells(wx, wy, 512, 5, 5), small = cells(wx, wy, 512, 17, 40);
   const e = 1.2, f = (a, b) => fbm(a, b, 512, 16, 70, 4);
   const gx = (f(x + e, y) - f(x - e, y)) * 3.2, gy = (f(x, y + e) - f(x, y - e)) * 3.2;
-  const nx = (hash(big.id, 1, 7) - 0.5) * 0.34 + (hash(small.id, 1, 8) - 0.5) * 0.2 - gx;
-  const ny = (hash(big.id, 2, 7) - 0.5) * 0.34 + (hash(small.id, 2, 8) - 0.5) * 0.2 - gy;
+  const nx = (hash(big.id, 1, 7) - 0.5) * 0.46 + (hash(small.id, 1, 8) - 0.5) * 0.2 - gx;
+  const ny = (hash(big.id, 2, 7) - 0.5) * 0.46 + (hash(small.id, 2, 8) - 0.5) * 0.2 - gy;
   const crease = 1 - 0.34 * (1 - ss(0, 0.045, big.edge));
-  const c = lit(nx, ny, 0.142 * crease, LAVA, 0.25);
-  return [c[0] * 1.03, c[1] * 0.97, c[2] * 0.97, 1];
+  const c = lit(nx, ny, 0.185 * crease, LAVA, 0.3);
+  return [c[0] * 1.08, c[1] * 0.96, c[2] * 0.92, 1];
 }, 82);
 
 // ---- 2. Chiselled frames for border-image: slice 64, tile 256, drawn at 2x -----------------------------------------
@@ -84,7 +84,7 @@ function frame(glow, glowK, faceTint = 1) {
     const e = 1, f = (a, b) => fbm(a, b, P, 20, 170, 4);
     const gx = (f(x + e, y) - f(x - e, y)) * 2.6, gy = (f(x, y + e) - f(x, y - e)) * 2.6;
     const steep = 1.25 * (1 - ss(B - 3, B + 1, d));
-    let c = lit(ox * steep + jx * (steep > 0.2 ? 1 : 0.3) - gx, oy * steep + jy * (steep > 0.2 ? 1 : 0.3) - gy, 0.235 * faceTint, glow ?? LAVA, 0.62);
+    let c = lit(ox * steep + jx * (steep > 0.2 ? 1 : 0.3) - gx, oy * steep + jy * (steep > 0.2 ? 1 : 0.3) - gy, 0.3 * faceTint, glow ?? LAVA, 0.62);
     const rim = ss(0, 1, d) * (1 - ss(1.5, 4, d)) * (oy < -0.3 ? 0.35 : 0.08); c = c.map((v) => v + rim * 0.45);
     // carved groove between the bevel and the face
     const g = d - 27; const groove = Math.exp(-(g * g) / 7);
