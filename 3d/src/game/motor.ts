@@ -208,17 +208,18 @@ export class CharacterMotor {
   private stepUp(dx: number, dz: number, left: number): boolean {
     const t = this.tuning, ph = this.physics, max = 0.6, ahead = t.radius + 0.2;
     _p.set(this.pos.x + dx * ahead, this.pos.y + max + 0.1, this.pos.z + dz * ahead);
-    const h = ph.cast(_p, DOWN, max + 0.1, G.WORLD | G.NOCAM);
+    const h = ph.cast(_p, DOWN, max + 0.16, G.WORLD | G.NOCAM);
     if (!h || h.dist < 0.01 || h.normal.y < 0.75) return false;
     const rise = h.point.y + 0.04 - this.pos.y;
-    if (rise < 0.06 || rise > max) return false;
+    // Heels on the very lip of a floor: its corner holds the round feet back although the way is flat and free.
+    const lip = !this.rested && rise > -0.03; if ((rise < 0.06 && !lip) || rise > max) return false;
     const go = Math.max(left, 0.04);
     _p.set(this.pos.x + dx * go, this.pos.y + rise + t.radius + 0.04, this.pos.z + dz * go);
     if (ph.overlapsBall(_p, t.radius * 0.86)) return false;
     _p.y = this.pos.y + rise + t.height - t.radius;
     if (ph.overlapsBall(_p, t.radius * 0.86)) return false;
     this.pos.x += dx * go; this.pos.z += dz * go; this.pos.y += rise;
-    this.stepLift += rise; this.stepGrace = 6; this.groundTag = h.tag;
+    if (rise > 0.06) this.stepLift += rise; this.stepGrace = 6; this.groundTag = h.tag;
     return true;
   }
   /** Height climbed in one go by a step; the visual eases it out so stairs do not jerk. */

@@ -21,9 +21,9 @@ const ROWS: Row[] = [
   { t: 3, ids: 'wind bouncers lavafall movers shortcut ship boulders dash cannon rollers', d: [0.35, 0.55], lava: 1.7, par: 112 },
   { t: 3, ids: 'bouncers pillars wind crumble lavafall carousel saws pads chandeliers logs', d: [0.45, 0.7], lava: 1.8, par: 118, mirror: true },
   { t: 3, ids: 'lavafall wind pistons spikes ship bouncers boulders collapse dash', d: [0.5, 0.75], lava: 1.9, par: 122, finale: 'hand' },
-  { t: 4, ids: 'gears conveyor pistons saws elevator gauntlet carousel clock cannon rollers', d: [0.5, 0.75], lava: 1.95, par: 122 },
-  { t: 4, ids: 'conveyor logs gauntlet wheel lavafall pillars wind pistons chandeliers hammers', d: [0.6, 0.9], lava: 2.05, par: 128, mirror: true },
-  { t: 4, ids: 'gauntlet gears saws clock pistons collapse elevator spikes boulders', d: [0.7, 1], lava: 2.15, par: 140, finale: 'hand falling' },
+  { t: 4, ids: 'gears conveyor pistons saws elevator gauntlet carousel clock cannon rollers', d: [0.4, 0.65], lava: 1.85, par: 122 },
+  { t: 4, ids: 'conveyor logs gauntlet wheel lavafall pillars wind pistons chandeliers hammers', d: [0.5, 0.8], lava: 1.95, par: 128, mirror: true },
+  { t: 4, ids: 'gears saws clock gauntlet pistons collapse elevator spikes boulders', d: [0.6, 0.9], lava: 2, par: 140, finale: 'hand falling' },
 ];
 export const LEVELS = ROWS.length;
 export const chapterOf = (level: number): Theme['id'] => ROWS[level - 1].t;
@@ -47,8 +47,8 @@ export class Endless {
   private readonly rng: Rng; private readonly last: string[] = []; private n = 0; theme: Theme['id'];
   constructor(seed: number, private readonly rise = 0.035, private readonly from = 0) { this.rng = new Rng(seed); this.theme = this.rng.pick([1, 2, 3, 4] as const); }
   next(): PlanItem {
-    const i = this.n++, rng = this.rng, hard = Math.min(1, this.from + i * this.rise), top = 1.6 + hard * 3.6;
-    const list = [...CHUNKS.values()].filter((c) => !this.last.includes(c.id) && c.hard <= top && !(c.exit && i < 2)), pick = i === 0 ? chunkOf('steps') : weighted(rng, list, (c) => (c.exit ? 0.7 : 1) * (c.hard >= 1 + hard * 2 ? 1.4 : 0.8));
+    const i = this.n++, rng = this.rng, hard = Math.min(1, this.from + i * this.rise), top = 2.2 + hard * 3.2;
+    const fits = [...CHUNKS.values()].filter((c) => c.hard <= top && !(c.exit && i < 2)), fresh = fits.filter((c) => !this.last.includes(c.id)), list = fresh.length ? fresh : fits.filter((c) => c.id !== this.last[this.last.length - 1]), pick = i === 0 ? chunkOf('steps') : weighted(rng, list, (c) => (c.exit ? 0.7 : 1) * (c.hard >= 1 + hard * 2 ? 1.4 : 0.8));
     this.last.push(pick.id); if (this.last.length > 7) this.last.shift(); if (pick.exit) this.last.push('cannon', 'chandeliers');
     return { def: pick, d: hard * 0.95, bonus: i % 3 === 2 ? rng.pick(POWERS) : undefined };
   }

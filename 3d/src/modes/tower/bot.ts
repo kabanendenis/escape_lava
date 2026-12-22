@@ -152,9 +152,9 @@ export class Brain {
     for (const h of l.hazards) { if (h.hop || h === this.sure) continue; const s = along(h); if (s > -h.r * 0.4 && s < near) { near = s; first = h; } }
     if (!first || near > 6.5) return false;
     if (first !== this.seen) { this.seen = first; this.sees = this.rng.next() < 0.45 + 0.55 * this.k.dodge; this.late = this.rng.range(-1, 1) * this.k.reaction * 0.5; }
-    if (!this.sees || near < first.r * 0.35) return false;
+    if (!this.sees || near < first.r * 0.35 || this.idle > 8.5) return false; // whoever waits too long for the perfect moment just goes
     let ok = true, end = near + first.r; const test = (h: NavHazard, s: number): void => { const e0 = Math.max(0, s - h.r) / v, e1 = (s + h.r) / v; for (let e = e0; ok && e <= e1 + 0.09; e += 0.08) if (!h.clear(t + e + this.late)) ok = false; };
-    test(first, near); let grown = true; while (ok && grown) { grown = false; for (const h of l.hazards) { if (h === first || h.hop) continue; const s = along(h); if (s - h.r < end + 1.4 && s + h.r > end + 0.01) { end = s + h.r; grown = true; test(h, s); break; } } }
+    test(first, near); let grown = this.idle < 4.5; while (ok && grown) { grown = false; for (const h of l.hazards) { if (h === first || h.hop) continue; const s = along(h); if (s - h.r < end + 1.4 && s + h.r > end + 0.01) { end = s + h.r; grown = true; test(h, s); break; } } }
     if (ok) { if (near < first.r + 1.1) this.sure = first; return false; } this.mood = 'wait'; const want = near - first.r - 0.75; if (want > 0.12) { const s = Math.min(1, want * 1.1); out.x = ux * s; out.z = uz * s; } else if (want < -0.25) { out.x = -ux * 0.5; out.z = -uz * 0.5; } return true;
   }
   /** Beams and boulders: jump when they are about to arrive. */

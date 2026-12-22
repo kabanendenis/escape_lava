@@ -215,7 +215,7 @@ chunk('collapse', 12, 1, 3, (b, E, X) => {
   for (let i = 0; i < 7; i++) b.deco('strut_horizontal', -2, n[i].ly - 0.9, n[i].lz, { s: [1.2, 0.8, 0.8] });
 });
 chunk('gauntlet', 9, 4, 4, (b, E, X) => {
-  const A = b.slab(0, 1, 10.4, 2, 12), T = 2.5 - b.d * 0.3, h1 = b.hammer(0, 1, 7.4, { period: T, spikes: true }), s1 = b.saw(V(-3.6, 1, 10.6), V(5.4, 1, 10.6), T, wave(3.2, T)), h2 = b.hammer(0, 1, 13.8, { period: T, phase: wave(6.4, T), spikes: true });
+  const A = b.slab(0, 1, 10.6, 3, 12.6), T = 2.6 - b.d * 0.3, h1 = b.hammer(0, 1, 6.9, { period: T, spikes: true }), s1 = b.saw(V(-3.6, 1, 10.6), V(5.4, 1, 10.6), T, wave(3.2, T)), h2 = b.hammer(0, 1, 14.4, { period: T, phase: wave(7.5, T), spikes: true });
   const B = b.spin(`platform_4x4x1_${b.theme.ride}`, 1.4, 3, 19, 1.1), C = b.crumble('floor_wood_2x2', 3.6, 4.6, 23.2), D = b.slab(5.4, 6.8, 27, 4, 4); b.link(E, A); b.link(A, B, { hazards: [h1, s1, h2] }); b.chain(B, C, D, X); b.link(B, D, { brave: 0.6, gap: 7, cost: 1.4 }); b.link(E, A);
   b.coins(0, 1, 5.5, 0, 1, 15.5, 5); b.coins(5.4, 6.8, 27, 2, 9, 30, 3, 1); b.crystal(7.6, 3.8, 18.6); const s = b.wood(7.6, 3.6, 18.6, 2, 2); b.link(B, s, { brave: 2 }); b.link(s, C, { gap: 6 }); b.bonus(5.4, 6.8, 27);
 });

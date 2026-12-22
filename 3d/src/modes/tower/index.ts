@@ -133,7 +133,7 @@ class TowerMode implements GameMode {
   private hint(r: Runner, text: string, seconds: number): void { const h = this.hints[r.i as 0 | 1]; if (h) { h.text = text; h.until = this.t + seconds; } }
   private home(r: Runner): void {
     const { ctx } = this; ctx.audio.sfx('bell', { at: r.motor.pos }); ctx.audio.sfx('crowd_cheer', { at: r.motor.pos });
-    if (r.human) { ctx.ui.banner(s('finish'), { sub: this.race.runners.length > 1 ? (r.place === 1 ? s('place1') : s('placeN', { n: r.place })) : undefined, tone: 'gold' }); ctx.fx.burst('confetti', r.motor.pos, { count: 80 }); ctx.fx.burst('firework', _v.copy(r.motor.pos).setY(r.motor.pos.y + 5)); return; }
+    if (r.human) { ctx.ui.banner(s('finish'), { sub: this.race.runners.length > 1 ? (r.place === 1 ? s('place1') : s('placeN', { n: r.place })) : undefined, tone: 'gold' }); ctx.fx.burst('confetti', r.motor.pos, { count: 80 }); ctx.fx.burst('firework', _v.copy(r.motor.pos).setY(r.motor.pos.y + 13)); return; }
     if (this.near(r.motor.pos, 60)) ctx.ui.toast(s('rivalHome', { n: r.name }), { icon: 'flag', tone: 'info' });
     const o = this.balloons.pop(); if (o) { r.motor.state = 'off'; o.visible = true; this.bye.push({ o, r, t: 0 }); }
   }

@@ -34,13 +34,13 @@ export class Sim {
   /** Last seconds of everybody, for looking into a failure. */
   trace: ((line: string) => void) | null = null; private readonly past: string[][] = [];
   readonly ctx = stubCtx(); readonly tower: Tower; readonly race: Race; readonly report: Report; private readonly rng: Rng;
-  constructor(readonly plan: LevelPlan, ranks: SkillLevel[], seed = 1, o: { lava?: boolean } = {}) {
+  constructor(readonly plan: LevelPlan, ranks: SkillLevel[], seed = 1, o: { lava?: boolean; /** many hearts: is every place climbable at all? */ hearts?: number } = {}) {
     const rng = (this.rng = new Rng(seed)); this.tower = new Tower(this.ctx, { theme: plan.theme, rng: new Rng(plan.seed), mirror: plan.mirror, bare: true }); for (const i of plan.items) this.tower.add(i); this.tower.map();
     const combat = new Combat(this.ctx), race = (this.race = new Race(this.ctx, this.tower, combat, { ...plan.lava, speed: o.lava === false ? 0 : plan.lava.speed }, rng.fork(3)));
     ranks.forEach((rank, i) => {
       const motor = new CharacterMotor(this.ctx.physics, { x: this.tower.start.x + (i - (ranks.length - 1) / 2) * 1.1, y: 0.05, z: this.tower.start.z - 1.5 });
       const f = combat.add({ name: `b${i}`, team: i, motor, character: loose() as Character });
-      const r = new Runner(i, `b${i}`, false, motor, f, this.tower.sections[0].entry, rank); r.brain = new Brain(race, r, rng.fork(10 + i)); race.addRunner(r);
+      const r = new Runner(i, `b${i}`, i === 0 /* the lava follows the person */, motor, f, this.tower.sections[0].entry, rank); r.brain = new Brain(race, r, rng.fork(10 + i)); if (o.hearts) r.hearts = o.hearts; race.addRunner(r);
     });
     race.register(); this.report = { times: ranks.map(() => 0), ranks: [...ranks], hearts: [], out: 0, troubles: [], height: this.tower.height, coins: this.tower.sections.reduce((s, q) => s + q.b.kit.coinsTotal, 0), perChunk: ranks.map(() => []) };
     const note = (r: Runner, what: Stuck['what']): void => { const n = r.node, s = this.tower.section(n.chunk), l = r.brain!.link; this.report.troubles.push({ chunk: s?.def.id ?? '?', index: n.chunk, from: s ? `${s.b.nodes.indexOf(n)}` : '?', to: l && s ? `${s.b.nodes.indexOf(l.to as never)}${l.kind}` : '-', what, rank: r.rank, t: race.time }); if (this.trace && s) { this.trace(`--- ${s.def.id} ${what} rank ${r.rank} from ${s.b.nodes.indexOf(n)} t=${race.time.toFixed(2)}\n${(this.past[r.i] ?? []).join('\n')}`); this.past[r.i] = []; } };

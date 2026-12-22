@@ -15,11 +15,12 @@ const TAIL = 5.4;
 export class Escape {
   readonly craft: { object: THREE.Group; flame: THREE.Object3D }; readonly kit: Kit;
   t = -1; private readonly out = new THREE.Vector3(); private readonly side = new THREE.Vector3();
-  private readonly pos = new THREE.Vector3(); private readonly was = new THREE.Vector3(); private sway = 0; private swayV = 0; private riders: Runner[] = []; private boom = 0; private fell = -999; private act = 0; private readonly narrow: number; private readonly shift = new THREE.Vector3();
+  private readonly pos = new THREE.Vector3(); private readonly was = new THREE.Vector3(); private sway = 0; private swayV = 0; private riders: Runner[] = []; private boom = 0.7; private fell = -999; private act = 0; private readonly narrow: number; private readonly shift = new THREE.Vector3();
   constructor(private readonly ctx: Ctx, private readonly tower: Tower, private readonly goal: THREE.Vector3, readonly kind: 'rocket' | 'balloon', private readonly rng: Rng, private readonly magnus: Magnus | null = null) {
     this.narrow = tower.theme.id === 1 ? 0.4 : 1; // the cellar has walls: there the way out is straight up
     this.craft = kind === 'rocket' ? P.rocket() : P.balloon(); const rope = P.tail(TAIL); rope.position.y = -TAIL; this.craft.object.add(rope); ctx.scene.add(this.craft.object);
-    const a = rng.range(0, Math.PI * 2); this.out.set(Math.sin(a), 0, Math.cos(a)); this.side.set(this.out.z, 0, -this.out.x);
+    tower.sections[tower.sections.length - 1].b.dir(1, 0, this.out).normalize().applyAxisAngle(UP, -1.65); // past the finish sign, not through it
+    this.side.set(this.out.z, 0, -this.out.x);
     this.kit = new Kit(ctx); this.pos.copy(goal); this.was.copy(goal);
     // Coins stand along the way in three arcs, now left, now right.
     for (let g = 0; g < 3; g++) for (let i = 0; i < 6; i++) { const t = 2 + g * 1.75 + i * 0.2; this.path(t, _p); _p.addScaledVector(this.side, [5, -5.5, 3][g] * Math.sin(((i + 1) / 7) * Math.PI) + [2, -2, 0][g]); this.kit.coin({ x: _p.x, y: _p.y + 1, z: _p.z }); }
@@ -46,7 +47,7 @@ export class Escape {
     this.kit.touch(dt);
     // From below the storeys lean over and go down one after another.
     const front = lava - 8 + (tower.height - lava + 24) * smooth((t - 0.5) / 5.2); if (front > this.fell) { this.fell = front; tower.collapse(front, Math.atan2(this.out.z, -this.out.x)); }
-    if ((this.boom -= dt) <= 0 && t < 7) { this.boom = 0.26; const a = this.rng.range(0, 6.28); _p.set(Math.sin(a) * 15, Math.min(tower.height, front) - this.rng.range(0, 9), Math.cos(a) * 15); ctx.fx.burst(this.rng.chance(0.4) ? 'explosion' : 'debris', _p, { scale: 2.2 }); ctx.audio.sfx(this.rng.chance(0.5) ? 'explosion' : 'crumble', { at: _p, volume: 0.6 }); ctx.engine.shake(0.32, 0.4); }
+    if ((this.boom -= dt) <= 0 && t < 7) { this.boom = 0.26; const a = this.rng.range(0, 6.28); _p.set(Math.sin(a) * 15, Math.min(tower.height, front) - this.rng.range(0, 9), Math.cos(a) * 15); ctx.fx.burst(this.rng.chance(0.4) && t > 1.6 ? 'explosion' : 'debris', _p, { scale: 2.2 }); ctx.audio.sfx(this.rng.chance(0.5) ? 'explosion' : 'crumble', { at: _p, volume: 0.6 }); ctx.engine.shake(0.32, 0.4); }
 this.rage(dt, lava);
   }
   /** Magnus climbs out of the lava where his tower stood, strikes at the rider a moment too late, and roars after them. */
