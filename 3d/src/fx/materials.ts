@@ -21,6 +21,11 @@ const patched = new WeakSet<THREE.Material>();
 interface HitUniforms { elHit: { value: THREE.Vector4 }; elHitB: { value: THREE.Vector2 } }
 const hits = new WeakMap<THREE.Material, HitUniforms>();
 const WHITE = new THREE.Color(1, 1, 1);
+// `discard` anywhere in a shader turns off early depth rejection (2.3 ms per frame on the island at 1080p), so only
+// materials that really can burn away have it: skinned ones, instanceHits(), and any other from its first dissolve on.
+const melts = new WeakSet<THREE.Material>();
+/** Compile the burning variant now, while the loading screen is up. Otherwise the first dissolve does it. */
+export function canDissolve(m: THREE.Material): void { if (!melts.has(m)) { melts.add(m); m.needsUpdate = true; } }
 
 /** Gives every mesh under `root` one common HitState. Works with shared materials and with skinned meshes. */
 export function hitState(root: THREE.Object3D): HitState {
@@ -35,7 +40,7 @@ export function instanceHits(mesh: THREE.InstancedMesh): { set(i: number, flash:
   g.setIndex(src.index); g.boundingBox = src.boundingBox; g.boundingSphere = src.boundingSphere;
   for (const s of src.groups) g.addGroup(s.start, s.count, s.materialIndex);
   const a = new THREE.InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count * 2), 2).setUsage(THREE.DynamicDrawUsage);
-  g.setAttribute('elInst', a); mesh.geometry = g;
+  g.setAttribute('elInst', a); mesh.geometry = g; for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) canDissolve(m);
   return { set(i, flash, dissolve = 0) { a.setXY(i, flash, dissolve); a.needsUpdate = true; } };
 }
 
@@ -78,14 +83,16 @@ const FRAG_COLOR = /* glsl */`
   #ifdef EL_INST
   elH.a = max(elH.a, vElInst.x); elDis = max(elDis, vElInst.y);
   #endif
+  #ifdef EL_DIS
   if (elDis > 0.001) {
     float dn = texture2D(elNoise, vElW.xy * 0.13 + vElW.zz * 0.09).a * 0.65 + texture2D(elNoise, vElW.zy * 0.31).g * 0.35;
     float cut = elDis * 1.25 - 0.12; if (dn < cut) discard;
     elBurn = 1.0 - smoothstep(0.0, 0.11, dn - cut);
-  }`;
+  }
+  #endif`;
 const FRAG_ROCK_COLOR = /* glsl */`
   #ifdef EL_ROCK
-  vec3 elGN = normalize(cross(dFdx(vElW), dFdy(vElW)));
+  vec3 elGN = normalize(cross(dFdx(vElW), dFdy(vElW)) + vec3(0.0, 1e-9, 0.0));
   #ifndef FLAT_SHADED
   elGN = normalize(vElNw);
   #endif
@@ -96,7 +103,7 @@ const FRAG_ROCK_COLOR = /* glsl */`
   vec3 elMac = texture2D(elNoise, vElW.xz * 0.009 + vElW.y * 0.006).rgb;
   float elLay = texture2D(elNoise, vec2(vElW.y * 0.05 + elMac.r * 0.7, 0.3)).g; // strata
   float elCav = mix(1.0, smoothstep(0.0, 0.14, elR.g), 0.10 + 0.55 * smoothstep(0.45, 0.62, elMac.g)) * (0.45 + 0.55 * smoothstep(0.0, 0.10, elR.r));
-  diffuseColor.rgb *= mix(elRockA, elRockB, clamp(elR.a * 0.45 + (elLay - 0.5) * 1.7 + (elMac.b - 0.4) * 0.9 + 0.12, 0.0, 1.0)) * (0.45 + 0.55 * elCav);
+  diffuseColor.rgb *= mix(elRockA, elRockB, clamp(elR.a * 0.40 + (elLay - 0.5) * 0.8 + (elMac.b - 0.4) * 0.6 + 0.26, 0.0, 1.0)) * (0.45 + 0.55 * elCav);
   {
     // cracks glow where the lava is close underneath
     float hh = vElW.y - elLavaLevel; float heat = elLavaNear() * exp(-max(hh, 0.0) / elRockP.x) * elRockP.y * (1.0 - 0.7 * smoothstep(0.75, 0.97, elGN.y));
@@ -140,21 +147,23 @@ const FRAG_LIGHT = /* glsl */`
       outgoingLight += diffuseColor.rgb * l * (wrap * 2.6);
       // the lava mirrored in smooth faces
       float mir = smoothstep(0.1, -0.6, reflect(-elVd, elN).y) * (1.0 - roughnessFactor * 0.75);
-      outgoingLight += l * mir * (0.10 + 0.5 * pow(1.0 - max(dot(elN, elVd), 0.0), 3.0));
+      outgoingLight += l * mir * (0.10 + 0.5 * pow(max(1.0 - max(dot(elN, elVd), 0.0), 0.0), 3.0));
       // the hot waterline
       float hn = texture2D(elNoise, vec2(vElW.x + vElW.z, vElW.y) * 0.16 + elTime * 0.01).r;
-      float line = exp(-max(hh - 0.10, 0.0) * 5.5 / (0.35 + hn)) * step(-1.5, hh);
+      float line = exp(-max(hh - 0.10, 0.0) * mix(5.0, 20.0, clamp(elN.y, 0.0, 1.0)) / (0.35 + hn)) * step(-1.5, hh); // narrow on beaches, tall on walls
       outgoingLight = mix(outgoingLight, outgoingLight * 0.25, clamp(line * 1.4, 0.0, 0.85) * min(near, 1.0));
       outgoingLight += elHeat(0.22 + 0.42 * line * (0.5 + hn)) * line * line * min(near, 1.0) * 0.9;
     }
-    float rimF = pow(1.0 - max(dot(elN, elVd), 0.0), 3.5) * (0.35 + 0.65 * smoothstep(-0.4, 0.7, elN.y));
+    float rimF = pow(max(1.0 - max(dot(elN, elVd), 0.0), 0.0), 3.5) * (0.35 + 0.65 * smoothstep(-0.4, 0.7, elN.y));
     #ifdef EL_ROCK
     rimF *= 0.3;
     #endif
     outgoingLight += elRim * rimF * (0.25 + diffuseColor.rgb);
     outgoingLight += elGlow;
     outgoingLight = mix(outgoingLight, elH.rgb * 1.7, clamp(elH.a, 0.0, 1.0) * (0.72 + 0.28 * rimF));
+    #ifdef EL_DIS
     outgoingLight += elHeat(0.35 + 0.5 * elBurn) * elBurn;
+    #endif
     outgoingLight = elFog(outgoingLight, elTo);
   }
   #include <opaque_fragment>`;
@@ -196,9 +205,9 @@ export function patchMaterial<T extends THREE.Material>(mat: T, o: PatchOptions 
     }
     // three defines USE_INSTANCING and USE_SKINNING for the vertex shader only
     const sp = s as unknown as { instancing?: boolean; skinning?: boolean };
-    s.fragmentShader = `${sp.instancing ? '#define EL_INST\n' : ''}${snow && !sp.skinning ? '#define EL_SNOW\n' : ''}${f}`;
+    s.fragmentShader = `${sp.instancing ? '#define EL_INST\n' : ''}${sp.skinning || melts.has(mat) ? '#define EL_DIS\n' : ''}${snow && !sp.skinning ? '#define EL_SNOW\n' : ''}${f}`;
   };
-  mat.customProgramCacheKey = () => `el3d|${snow ? 1 : 0}${rock ? 1 : 0}|${key}`;
+  mat.customProgramCacheKey = () => `el3d|${snow ? 1 : 0}${rock ? 1 : 0}${melts.has(mat) ? 'd' : ''}|${key}`;
   // Several objects can share this material and still flash one by one: three only re-sends uniforms when the
   // program changes, so dropping the bound program just before a changed object is drawn is enough.
   mat.onBeforeRender = (r, _scene, _cam, _geo, object) => {
@@ -208,6 +217,7 @@ export function patchMaterial<T extends THREE.Material>(mat: T, o: PatchOptions 
     if (fl === 0 && di === 0 && v.w === 0 && b.x === 0) return;
     const c = ud.hit?.color ?? ud.flashColor ?? WHITE;
     v.set(c.r, c.g, c.b, fl); b.x = di;
+    if (di > 0 && !(object as THREE.SkinnedMesh).isSkinnedMesh) canDissolve(mat);
     (r.state as unknown as { useProgram(p: null): void }).useProgram(null);
   };
   mat.needsUpdate = true;
