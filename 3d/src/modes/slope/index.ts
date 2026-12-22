@@ -81,7 +81,7 @@ class Slope implements GameMode {
   fixedUpdate(dt: number): void {
     const { sim } = this; this.t += dt;
     if (this.phase === 'wait') return;
-    if (this.phase === 'intro') { let skip = false; for (const x of this.seats) if (this.ctx.input.player(x.view).pressed('jump')) skip = true; if (this.t < INTRO && !(skip && this.t > 0.4)) return; this.phase = 'race'; this.ctx.ui.hud.show(true); void this.ctx.ui.countdown(); }
+    if (this.phase === 'intro') { let skip = false; for (const x of this.seats) if (this.ctx.input.player(x.view).pressed('jump')) skip = true; if (this.t < INTRO && !(skip && this.t > 0.4)) return; this.phase = 'race'; this.ctx.ui.hud.show(true); void this.ctx.ui.countdown(s('go')); }
     for (const x of this.seats) { const p = this.ctx.input.player(x.view), c = x.me.ctl; if (x.me.done || x.me.auto) continue; c.steer = p.move.x; c.tuck = p.move.y > 0.5; c.brake = p.move.y < -0.5; c.jump = p.held('jump'); c.press = p.pressed('jump'); c.drift = p.held('dash') || p.held('block'); c.back = p.move.y < -0.4; const use = p.pressed('use'), item = p.pressed('item'), hit = p.pressed('attack'); c.use = use || item || hit; }
     sim.step(dt); for (let i = 0; i < sim.evN; i++) this.event(sim.ev[i]);
     if (this.phase === 'race') { let left = 0; for (const x of this.seats) if (!x.me.done && x.me.mode !== 'out') left++; if (!left) { this.phase = 'over'; this.after = 0; } }

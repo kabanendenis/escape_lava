@@ -100,7 +100,7 @@ class ArenaMode implements GameMode {
   }
   private present(): void { this.go('intro'); this.view.intro(); this.ctx.ui.banner(s(this.place).toUpperCase(), { sub: s(`${this.place}S` as Key), seconds: 2.4, tone: this.place === 'frost' ? 'ice' : 'lava' }); }
   private countIn(): void {
-    this.go('count'); this.view.play(); this.view.snap(); this.ctx.input.flush(); const { score, round } = this.fight, last = score[0] === GOAL - 1 && score[1] === GOAL - 1; this.ctx.ui.banner(last ? s('final') : s('round', { n: round }), { seconds: 0.9, tone: 'gold' }); void this.ctx.ui.countdown();
+    this.go('count'); this.view.play(); this.view.snap(); this.ctx.input.flush(); const { score, round } = this.fight, last = score[0] === GOAL - 1 && score[1] === GOAL - 1; this.ctx.ui.banner(last ? s('final') : s('round', { n: round }), { seconds: 0.9, tone: 'gold' }); void this.ctx.ui.countdown(s('fight'));
   }
 
   fixedUpdate(dt: number): void {

@@ -22,5 +22,5 @@ export interface HudLike {
   combo?(o: object): { set(n: number, left?: number): void; remove(): void }; ring?(o: object): { set(v: number): void; remove(): void }; show?(on: boolean): void; layout?(v: unknown): void; timer?(o: object): { set(ms: number): void; remove(): void };
 }
 export const hudOf = (ctx: Ctx): HudLike => ctx.ui.hud as unknown as HudLike;
-export interface UiLike { banner(text: string, o?: { sub?: string; tone?: 'lava' | 'ice' | 'gold'; seconds?: number }): void; toast(text: string, o?: { icon?: string; tone?: string }): void; say(name: string, text: string, o?: { portrait?: string; seconds?: number }): void; prompt(t: string | null, view?: 0 | 1): void; countdown(): Promise<void>; sound?(n: string): void; readonly el?: HTMLElement }
+export interface UiLike { banner(text: string, o?: { sub?: string; tone?: 'lava' | 'ice' | 'gold'; seconds?: number }): void; toast(text: string, o?: { icon?: string; tone?: string }): void; say(name: string, text: string, o?: { portrait?: string; seconds?: number }): void; prompt(t: string | null, view?: 0 | 1): void; countdown(last?: string): Promise<void>; sound?(n: string): void; readonly el?: HTMLElement }
 export const uiOf = (ctx: Ctx): UiLike => ctx.ui as unknown as UiLike;

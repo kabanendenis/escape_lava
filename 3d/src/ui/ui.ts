@@ -80,9 +80,9 @@ export class Ui {
     this.bannerT = setTimeout(() => { e.classList.remove('in'); setTimeout(() => e.remove(), 300); }, (o.seconds ?? 2.2) * 1000) as unknown as number;
   }
   /** 3 · 2 · 1 · RUN! Resolves on RUN. Waits while a screen (pause) is open. clear() cancels it and it never resolves. */
-  countdown(): Promise<void> {
+  countdown(last = t('go')): Promise<void> {
     if (this.instant) return Promise.resolve();
-    const id = ++this.countId, words = ['3', '2', '1', t('go')];
+    const id = ++this.countId, words = ['3', '2', '1', last];
     return new Promise((ok) => {
       let i = -1, left = 0, last = performance.now();
       const loop = (now: number): void => {
