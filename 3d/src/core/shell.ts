@@ -30,7 +30,7 @@ const s = defineStrings({
 interface Stage { scene: THREE.Scene; camera: THREE.PerspectiveCamera; show(w: { skin: string; decorations: string[]; weapon: string; board: string; armour: number }): void; focus(k: 'skin' | 'decoration' | 'weapon' | 'board' | 'armour'): void; spin(dx: number): void; update(dt: number): void; dispose(): void }
 const stages = import.meta.glob<{ Showroom: new (app: Pick<App, 'assets' | 'engine' | 'audio'>) => Stage }>('../game/showroom.ts');
 
-const SOUND: Partial<Record<UiSound, SfxName>> = { move: 'ui_move', ok: 'ui_ok', back: 'ui_back', tab: 'ui_move', deny: 'ui_error', buy: 'buy', equip: 'equip', coin: 'coin', crystal: 'crystal', record: 'fanfare', open: 'ui_open', tick: 'countdown', go: 'go', roll: 'ui_move', toast: 'ui_toast', say: 'ui_talk', gift: 'gift' } as Partial<Record<UiSound, SfxName>>;
+const SOUND: Partial<Record<UiSound, SfxName>> = { move: 'ui_move', ok: 'ui_click', back: 'ui_back', tab: 'ui_move', deny: 'ui_denied', buy: 'ui_buy', equip: 'item_pickup', coin: 'coin', crystal: 'crystal', record: 'win', open: 'ui_click', tick: 'countdown', go: 'go', roll: 'ui_move', toast: 'ui_move', say: 'npc_voice', gift: 'chest' };
 
 /** Record boards are named `<mode>.<what>`: tower.l3, tower.endless, tower.daily, slope.t2, slope.endless, arena.cup, flood.l1, flood.endless, dragon.hunt … */
 const format = (board: string, v: number): string => /endless/.test(board) && !/flood/.test(board) ? `${num(v)} ${s('m')}` : /daily|\.l\d|\.t\d|hunt|magnus|fly|flood\.endless/.test(board) ? clock(v) : num(v);
@@ -38,6 +38,8 @@ const format = (board: string, v: number): string => /endless/.test(board) && !/
 export function createShell(app: App): Shell & { begin(): Promise<void> } {
   const { ui, save } = app, data = save.data;
   ui.onSound = (n) => { const name = SOUND[n]; if (name) app.audio.sfx(name); };
+  // A screen that is open keeps key presses to itself, so the sound is woken up here and not through the game's input.
+  for (const e of ['pointerdown', 'keydown', 'touchend']) window.addEventListener(e, () => app.audio.unlock(), { capture: true, passive: true });
   ui.onPause = () => app.pause();
   app.input.touch = ui.touch.state;
 
