@@ -11,6 +11,8 @@ import { Kit } from '../../game/kit';
 import { Combat } from '../../game/combat';
 import { separate, type CharacterMotor } from '../../game/motor';
 import { weaponFor } from '../../game/loadout';
+import { makeBoard } from '../../game/boards';
+import { BOARDS } from '../../core/catalog';
 import type { EnvPreset } from '../../fx/sky';
 import { groundMaterial } from './ground';
 import { buildSea, buildTerrain, heightAt } from './terrain';
@@ -89,8 +91,17 @@ class Hub implements GameMode {
     this.label(p.id, `${p.id}Sub` as Key, p.color, p.px, p.h + 9, p.pz, 9.5);
   }
 
+  /** The six hoverboards hang on both sides of the way to the slope: something to want before the first race. */
+  private readonly boards: THREE.Object3D[] = [];
+  private boardAlley(): void {
+    const p = PORTALS.find((g) => g.id === 'slope')!, c = Math.cos(p.yaw), s = Math.sin(p.yaw);
+    BOARDS.forEach((b, i) => {
+      const dx = (i % 2 ? 1 : -1) * 3.7, dz = 5.2 + Math.floor(i / 2) * 2.5, x = p.x + c * dx + s * dz, z = p.z - s * dx + c * dz, o = new THREE.Group(), m = makeBoard(b.id);
+      m.rotation.x = -1.32; o.add(m); o.position.set(x, heightAt(x, z) + 1.75, z); o.userData.y = o.position.y; o.rotation.y = p.yaw + (i % 2 ? -0.9 : 0.9); this.ctx.scene.add(o); this.boards.push(o);
+    });
+  }
   private toys(): void {
-    const { assets, scene, physics } = this.ctx;
+    const { assets, scene, physics } = this.ctx; this.boardAlley();
     for (const [n, x, z, r] of [['football', FIELD.x, FIELD.z, 0.75], ['basketball', -9, -6, 0.72]] as const) {
       const o = new THREE.Group(), m = assets.model(n), part = assets.part(n); m.scale.setScalar((r * 2) / part.size.x); o.add(m); m.castShadow = true; o.traverse((c) => { c.castShadow = true; });
       const home = new THREE.Vector3(x, heightAt(x, z) + 1.5, z); o.position.copy(home); scene.add(o);
@@ -238,6 +249,7 @@ class Hub implements GameMode {
     this.kit.update(dt); tickDiscs(now); fx.followShadow(this.me.character.root.position);
     for (const g of this.gates) { g.near = damp(g.near, clamp(1 - (this.me.motor.pos.distanceTo(g.pos) - 3) / 9), 5, dt); g.disc.material.uniforms.power.value = g.near; const k = 1 + g.near * 0.05 + Math.sin(now * 2 + g.pos.x) * 0.012; g.disc.scale.set(k, k, 1); }
     for (const l of this.signs) { const d = l.sprite.position.distanceTo(this.eye); l.sprite.position.y = l.at.y + Math.sin(now * 1.3 + l.at.x) * 0.18; l.sprite.scale.set(l.width, l.sprite.scale.y * (l.width / l.sprite.scale.x), 1).multiplyScalar(clamp(d / 34, 0.72, 1.7)); (l.sprite.material as THREE.SpriteMaterial).opacity = clamp((d - 4) / 5) * (1 - this.far); }
+    for (let i = 0; i < this.boards.length; i++) { const b = this.boards[i]; b.position.y = (b.userData.y as number) + Math.sin(now * 1.7 + i) * 0.13; b.children[0].rotation.z = Math.sin(now * 0.9 + i * 1.3) * 0.12; }
     for (const c of this.cookies) if (!c.got) { c.o.rotation.y = now * 1.8 + c.i; c.o.children[0].position.y = Math.sin(now * 2.4 + c.i) * 0.14; }
     this.smoke -= dt; if (this.smoke <= 0) { this.smoke = 0.22; fx.burst('smoke_puff', this.train.chimney, { count: 1, scale: 0.8 }); }
     if (this.flight && this.flight.t > 0) fx.burst('dash', this.me.character.root.position, { count: 2 });
