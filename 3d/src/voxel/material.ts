@@ -7,6 +7,7 @@ export interface VoxelUniforms {
   tAlbedo: THREE.IUniform<THREE.DataArrayTexture | null>; tNormal: THREE.IUniform<THREE.DataArrayTexture | null>;
   tLight: THREE.IUniform<THREE.Data3DTexture | null>; tSun: THREE.IUniform<THREE.DataTexture | null>; tNoise: THREE.IUniform<THREE.DataTexture | null>;
   uDims: THREE.IUniform<THREE.Vector3>; uTime: THREE.IUniform<number>; uSea: THREE.IUniform<number>;
+  /** Warning line on the land: height of the next tide, strength 0..1. */ uTide: THREE.IUniform<THREE.Vector2>;
   /** Light from the open sky, from the ground (bounce), and the darkest a cave gets. Linear. */
   uSky: THREE.IUniform<THREE.Color>; uBounce: THREE.IUniform<THREE.Color>; uCave: THREE.IUniform<THREE.Color>;
   uFlashPos: THREE.IUniform<THREE.Vector4[]>; uFlashCol: THREE.IUniform<THREE.Vector3[]>; uFlashN: THREE.IUniform<number>;
@@ -16,7 +17,7 @@ export function createUniforms(): VoxelUniforms {
   const layers: THREE.Vector4[] = []; for (let i = 0; i < 64; i++) { const p = LAYER_PROPS[LAYERS[i]] ?? [0, 0, 0, 0.04]; layers.push(new THREE.Vector4(p[0], p[1], p[2], p[3])); }
   return {
     tAlbedo: { value: null }, tNormal: { value: null }, tLight: { value: null }, tSun: { value: null }, tNoise: { value: null },
-    uDims: { value: new THREE.Vector3(1, 1, 1) }, uTime: { value: 0 }, uSea: { value: 0 },
+    uDims: { value: new THREE.Vector3(1, 1, 1) }, uTime: { value: 0 }, uSea: { value: 0 }, uTide: { value: new THREE.Vector2(0, 0) },
     uSky: { value: new THREE.Color(0.62, 0.8, 1.05) }, uBounce: { value: new THREE.Color(0.3, 0.25, 0.18) }, uCave: { value: new THREE.Color(0.026, 0.034, 0.042) },
     uFlashPos: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }, uFlashCol: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) }, uFlashN: { value: 0 },
     uLayer: { value: layers }, uLavaLight: { value: 1 },
@@ -101,7 +102,7 @@ const LIGHT_PARS = /* glsl */`
 #include <shadowmap_pars_fragment>
 precision highp sampler3D; precision highp sampler2DArray;
 uniform sampler3D tLight; uniform sampler2D tSun; uniform sampler2D tNoise;
-uniform vec3 uDims; uniform float uTime; uniform vec3 uSky; uniform vec3 uBounce; uniform vec3 uCave; uniform float uLavaLight;
+uniform vec3 uDims; uniform float uTime; uniform vec3 uSky; uniform vec3 uBounce; uniform vec3 uCave; uniform float uLavaLight; uniform vec2 uTide;
 uniform vec4 uFlashPos[4]; uniform vec3 uFlashCol[4]; uniform int uFlashN;
 varying vec3 vPos;
 
@@ -265,6 +266,12 @@ void main() {
     float gr = min(min(fract(sp.x), fract(sp.y)), fract(sp.z)); col = col * uTint + uTint * 0.25; alpha = uOpacity * (0.8 + 0.2 * sin(uTime * 5.0));
   #endif
   if (!(col.r + col.g + col.b < 1e4)) col = alb * 0.2; // one bad pixel would turn the whole bloom black
+  #if !defined(CUBE) && !defined(GHOST)
+  if (uTide.y > 0.002) { // where the next tide will stop: a burning line, and a blush on everything below it
+    float d = vPos.y - uTide.x, w = fwidth(vPos.y) + 0.015, line = 1.0 - smoothstep(0.06, 0.06 + w, abs(d)), under = step(d, 0.02) * smoothstep(9.0, 0.0, -d) * (0.13 + 0.07 * sin(vPos.x * 0.5 + vPos.z * 0.4 - uTime * 3.0));
+    col = mix(col, vec3(2.6, 0.32, 0.05) * (0.8 + 0.2 * sin(uTime * 6.0)), clamp(line * 0.9 + under, 0.0, 0.9) * uTide.y);
+  }
+  #endif
   #ifdef BLEND
     gl_FragColor = vec4(col, alpha);
   #else

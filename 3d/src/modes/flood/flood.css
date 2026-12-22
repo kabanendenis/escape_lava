@@ -1,0 +1,27 @@
+/* Hotbar, goal line, palette and world cards of the block world. Uses the stone and type of ui/css/base.css. */
+.fl-bar { display: flex; gap: .5rem; order: 9; margin-bottom: -6.2rem; pointer-events: none; position: relative; }
+.fl-slot { position: relative; width: 5.6rem; height: 5.6rem; display: grid; place-items: center; background: rgb(18 11 10 / .74); clip-path: polygon(.9rem 0, 100% 0, 100% calc(100% - .9rem), calc(100% - .9rem) 100%, 0 100%, 0 .9rem); transition: scale .22s var(--spring), background .12s; }
+.fl-slot img { width: 4.4rem; height: 4.4rem; filter: drop-shadow(0 .2rem 0 rgb(0 0 0 / .5)); } .fl-slot .ico { width: 3.7rem; height: 3.7rem; filter: drop-shadow(0 .2rem 0 rgb(0 0 0 / .6)); }
+.fl-slot.on { background: linear-gradient(#ffb13d, #e0560c); scale: 1.2; z-index: 1; margin: 0 .5rem; } .fl-slot.none { opacity: .45; }
+.fl-slot b { position: absolute; right: .5rem; bottom: .1rem; font: 400 1.7rem/1.1 var(--title); text-shadow: 0 .2rem 0 #000, 0 0 .4rem #000; } .fl-slot i { position: absolute; left: .8rem; top: .2rem; font: 700 1.2rem/1.2 var(--text); opacity: .75; text-shadow: 0 .1rem .2rem #000; }
+.gadget.g300 { color: #8fe9ff; } .gadget.g301 { color: #ff7a1a; } .gadget.g302 { color: #ff5038; } .gadget.g303 { color: #eef8ff; }
+.fl-name { position: absolute; left: 50%; bottom: 7.6rem; translate: -50% 0; white-space: nowrap; font-weight: 800; font-size: 1.9rem; text-shadow: 0 .2rem 0 #000, 0 0 .6rem #000; opacity: 0; transition: opacity .4s; } .fl-name.in { opacity: 1; transition-duration: .08s; }
+.fl-goal { display: flex; align-items: center; gap: 1.1rem; max-width: 74rem; padding: .7rem 2.6rem .8rem 1.6rem; background: rgb(18 11 10 / .84); clip-path: polygon(0 0, 100% 0, calc(100% - 1.2rem) 100%, 1.2rem 100%); font-weight: 800; font-size: 2.2rem; line-height: 1.15; text-wrap: balance; }
+.fl-goal .ico { color: var(--ember); width: 2.8rem; height: 2.8rem; } .fl-goal.pop-a { animation: flPopA .5s var(--spring); } .fl-goal.pop-b { animation: flPopB .5s var(--spring); } .fl-goal[hidden] { display: none; }
+@keyframes flPopA { 0% { transform: translateY(-120%) scale(.8); } } @keyframes flPopB { 0% { transform: translateY(-120%) scale(.8); } }
+.split .fl-goal { font-size: 1.8rem; max-width: 46rem; } .split .fl-slot { width: 4.6rem; height: 4.6rem; } .split .fl-slot img { width: 3.6rem; height: 3.6rem; }
+.fl-skip { position: absolute; right: var(--sr); bottom: var(--sb); font-weight: 750; opacity: .85; text-shadow: 0 .2rem 0 #000; }
+.fl-fade { position: absolute; inset: 0; background: #0b0503; opacity: 0; transition: opacity .25s; pointer-events: none; } .fl-fade.on { opacity: 1; }
+.touching .fl-bar { pointer-events: auto; } .touching .fl-slot { touch-action: manipulation; }
+/* first screen of the hands: which button does what */
+.fl-keys { display: flex; gap: 2.4rem; padding: 1rem 2.4rem; background: rgb(18 11 10 / .8); font-weight: 750; font-size: 1.8rem; transition: opacity .5s; } .fl-keys.off { opacity: 0; } .fl-keys span { display: flex; align-items: center; gap: .8rem; } .fl-keys .ico { color: var(--ember); }
+/* palette */
+.s-blocks .panel { width: 98rem; max-width: 94vw; } .fl-grid { display: grid; grid-template-columns: repeat(auto-fill, 7.4rem); gap: .8rem; justify-content: center; padding: .6rem .4rem 1.4rem; }
+.fl-cell { position: relative; width: 7.4rem; height: 7.4rem; display: grid; place-items: center; background: rgb(12 8 7 / .55); clip-path: polygon(1rem 0, 100% 0, 100% calc(100% - 1rem), calc(100% - 1rem) 100%, 0 100%, 0 1rem); transition: scale .2s var(--spring), background .1s; } .fl-cell img { width: 5.8rem; height: 5.8rem; } .fl-cell .ico { width: 4.6rem; height: 4.6rem; }
+.fl-cell:focus { background: linear-gradient(#ffb13d, #e0560c); scale: 1.12; z-index: 1; } .fl-cell.on { box-shadow: inset 0 0 0 .3rem var(--ember); }
+.fl-tools { display: flex; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.4rem; } .fl-tools .slab { min-height: 5rem; font-size: 1.8rem; padding: .4rem 1.6rem; } .fl-say { text-align: center; font-weight: 800; font-size: 2.2rem; min-height: 2.8rem; margin-bottom: .8rem; }
+/* world cards */
+.s-worlds .panel { width: 98rem; max-width: 94vw; } .fl-worlds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.4rem; padding: .8rem; } .fl-world { position: relative; display: grid; gap: .5rem; text-align: left; background: rgb(12 8 7 / .55); padding: 1rem; transition: scale .2s var(--spring), background .1s; clip-path: polygon(1.2rem 0, 100% 0, 100% calc(100% - 1.2rem), calc(100% - 1.2rem) 100%, 0 100%, 0 1.2rem); }
+.fl-world:focus { background: linear-gradient(#ffb13d, #e0560c); scale: 1.03; } .fl-world .pic { height: 13rem; background: #2a1c18 center / cover; display: grid; place-items: center; } .fl-world .pic .ico { width: 5rem; height: 5rem; color: var(--ember); } .fl-world strong { font-size: 2rem; }
+/* speech and the first hints stay above the hotbar */
+.ui:has(.fl-bar) .speech { bottom: calc(var(--sb) + 13.5rem); } .ui:has(.fl-bar):has(.say) .fl-keys { opacity: 0; }
