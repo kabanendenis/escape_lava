@@ -232,7 +232,7 @@ export class Dragon {
     const breath = Math.sin(T * 1.7);
     p[P.neckBase] = 0.02 * breath; p[P.headPitch] = -0.02 * breath;
     p[P.look] = 1; p[P.heat] = 1 + 0.12 * breath + this.anger * 0.6;
-    p[P.lidT] = lerp(0.36, 0.12, tame); p[P.lidB] = lerp(0.12, 0.05, tame); p[P.lidTilt] = lerp(0.42, -0.10, tame) + this.anger * 0.2; p[P.brow] = lerp(-0.75, 0.45, tame) - this.anger * 0.4;
+    p[P.lidT] = lerp(0.36, 0.12, tame); p[P.lidB] = lerp(0.12, 0.05, tame); p[P.lidTilt] = lerp(0.42, -0.10, tame) + this.anger * 0.2; p[P.brow] = lerp(-1.0, 0.75, tame) - this.anger * 0.4;
     p[P.pupil] = lerp(0.25, 0.7, tame); p[P.frill] = lerp(0.15, 0.0, tame) + 0.04 * wobble(T * 1.3, 3); p[P.frillUp] = 0.05 * wobble(T, 5);
     p[P.wingLag] = 1;
     switch (this.base) {
@@ -260,7 +260,7 @@ export class Dragon {
       case 'dive': {
         const shake = 0.012 * Math.sin(T * 41) + 0.01 * Math.sin(T * 29);
         const inT = ramp(t, 0, 0.5);
-        p[P.bodyPitch] = this.pitch * 0.95 - 0.12; p[P.neckBase] = -0.62; p[P.neckTop] = 0.18; p[P.headPitch] = 0.18;
+        p[P.bodyPitch] = this.pitch * 0.95 - 0.12; p[P.neckBase] = -0.66; p[P.neckTop] = 0.36; p[P.headPitch] = 0.42;
         p[P.foldL] = p[P.foldR] = 0.50 * inT; p[P.sweepL] = p[P.sweepR] = 0.42; p[P.flapL] = 0.20 + shake; p[P.flapR] = 0.20 - shake; p[P.fanL] = p[P.fanR] = 0.1;
         p[P.tailPitch] = 0.08; p[P.lidT] += 0.12; p[P.lidB] += 0.1; p[P.frill] = -0.55; p[P.frillUp] = -0.3;
         this.tuck(1);
@@ -269,7 +269,7 @@ export class Dragon {
       case 'takeoff': {
         const k = DRAGON_TIMING.takeoff.hit;
         const crouch = hump(t, 0, k * 0.75, k * 0.85, k + 0.05), up = snapIn(t, k * 0.9, k + 0.35);
-        p[P.bodyY] = -0.75 * crouch + 0.5 * hump(t, k * 0.85, k + 0.15, k + 0.25, 1); p[P.bodyPitch] = -0.10 * crouch + 0.62 * up;
+        p[P.bodyY] = -0.55 * crouch + 0.5 * hump(t, k * 0.85, k + 0.15, k + 0.25, 1); p[P.bodyPitch] = -0.10 * crouch + 0.62 * up;
         p[P.neckBase] = 0.25 * crouch - 0.30 * up; p[P.headPitch] = -0.1 * crouch + 0.05 * up; p[P.tailPitch] = 0.25 * crouch - 0.40 * up; p[P.tailCurl] = 0.05 + 0.08 * up;
         // both wings swing up during the crouch and slam down with the jump
         const beat = 1.15 * ramp(t, 0.03, k * 0.85) - 1.85 * fall(t, k * 0.8, k + 0.24) + 0.9 * ramp(t, k + 0.24, DRAGON_TIMING.takeoff.total);
@@ -285,7 +285,7 @@ export class Dragon {
         this.air(dt, 1.1 * air, 1.9);
         const hit = ring(t, k, 9, 5.5);
         for (let i = P.flapL; i <= P.flexR; i++) p[i] *= air;
-        p[P.bodyPitch] = 0.62 * air - 0.10 * hit; p[P.bodyY] = -0.95 * hit; p[P.chestPitch] = -0.10 * hit;
+        p[P.bodyPitch] = 0.62 * air - 0.10 * hit; p[P.bodyY] = -0.80 * hit; p[P.chestPitch] = -0.10 * hit;
         p[P.neckBase] = -0.35 * air - 0.30 * hit; p[P.neckTop] = 0.25 * hit; p[P.headPitch] = -0.10 * air + 0.12 * hit; p[P.tailPitch] = -0.40 * air + 0.3 * hit;
         const fold = ramp(t, k + 0.05, DRAGON_TIMING.land.total);
         this.foldWings(fold, 0); p[P.flapL] += 0.45 * hump(t, k - 0.05, k + 0.1, k + 0.15, 1.3); p[P.flapR] += 0.45 * hump(t, k - 0.05, k + 0.1, k + 0.15, 1.3);
@@ -324,7 +324,7 @@ export class Dragon {
       case 'stunned': {
         const c = T * 3.1;
         p[P.bodyY] = -0.55 + 0.04 * Math.sin(c); p[P.bodyRoll] = 0.06 * Math.sin(c * 0.5); p[P.chestPitch] = -0.10;
-        p[P.neckBase] = -0.55 + 0.12 * Math.sin(c); p[P.neckTop] = -0.10; p[P.neckYaw] = 0.30 * Math.cos(c); p[P.headRoll] = 0.34 * Math.sin(c + 0.8); p[P.headPitch] = 0.10 + 0.08 * Math.cos(c);
+        p[P.neckBase] = -0.55 + 0.12 * Math.sin(c); p[P.neckTop] = -0.10; p[P.neckYaw] = 0.30 * Math.cos(c); p[P.headRoll] = 0.34 * Math.sin(c + 0.8); p[P.headPitch] = 0.52 + 0.08 * Math.cos(c);
         p[P.jaw] = 0.34; p[P.tongue] = 0.8; p[P.lidT] = 0.62; p[P.lidB] = 0.18; p[P.lidTilt] = -0.30; p[P.brow] = 0.5; p[P.pupil] = 0.0; p[P.heat] = 0.35; p[P.frill] = -0.35; p[P.frillUp] = -0.5; p[P.look] = 0;
         this.foldWings(0.72, 0); p[P.flapL] += -0.30; p[P.flapR] += -0.38; p[P.tailPitch] = -0.26; p[P.tailCurl] = 0.055; p[P.tailWag] = 0.05;
         p[P.flX] = 0.28; p[P.frX] = -0.28; p[P.hlX] = 0.2; p[P.hrX] = -0.2; p[P.flZ] = 0.35; p[P.frZ] = 0.15;
@@ -332,12 +332,12 @@ export class Dragon {
       }
       case 'sleep': {
         const b = Math.sin(T * 1.05), k = ramp(t, 0, 1.6);
-        p[P.bodyY] = -1.52 + 0.07 * b; p[P.bodyRoll] = 0.05; p[P.chestPitch] = 0.02 * b;
-        p[P.neckBase] = -0.62 + 0.02 * b; p[P.neckTop] = -0.52; p[P.neckYaw] = 1.55 * k; p[P.headPitch] = 1.05; p[P.headYaw] = 0.55; p[P.headRoll] = -0.1;
+        p[P.bodyY] = -1.42 + 0.07 * b; p[P.bodyRoll] = 0.05; p[P.chestPitch] = 0.02 * b;
+        p[P.neckBase] = -1.12 + 0.02 * b; p[P.neckTop] = -0.02; p[P.neckYaw] = 0.62 * k; p[P.headPitch] = 0.98; p[P.headYaw] = 0.28; p[P.headRoll] = -0.10;
         p[P.lidT] = 0.93; p[P.lidB] = 0.5; p[P.lidTilt] = -0.12; p[P.brow] = 0.25; p[P.jaw] = 0.03 + 0.05 * Math.max(0, b); p[P.heat] = 0.45 + 0.25 * b; p[P.look] = 0; p[P.frill] = -0.3; p[P.frillUp] = -0.35 + 0.05 * b;
         this.foldWings(1, b * 1.4); p[P.flapL] -= 0.06; p[P.flapR] -= 0.06;
         p[P.tailPitch] = -0.12; p[P.tailCurl] = 0.045; p[P.tailYaw] = 0.35 * k; p[P.tailCurlYaw] = 0.22 * k;
-        p[P.flZ] = 0.75; p[P.frZ] = 0.75; p[P.flX] = 0.12; p[P.frX] = -0.12; p[P.hlZ] = 0.85; p[P.hrZ] = 0.85; p[P.hlX] = 0.35; p[P.hrX] = -0.35;
+        p[P.flZ] = 1.35; p[P.frZ] = 1.15; p[P.flX] = 0.10; p[P.frX] = -0.10; p[P.hlZ] = 0.85; p[P.hrZ] = 0.85; p[P.hlX] = 0.35; p[P.hrX] = -0.35;
         const c = Math.floor((T * 1.05 + 1.5) / (Math.PI * 2)); if (c !== this.lastWing) { this.lastWing = c; if (t > 1) this.emit('snore', this.mouth); }
         break;
       }
@@ -354,7 +354,7 @@ export class Dragon {
     if (this.phase < before && work > 0.12) this.emit('wing', this.root);
     const f = this.phase, w = f + 0.42 * Math.sin(f);
     const beat = Math.cos(w), vel = -Math.sin(w);                       // +1 top … -1 bottom; vel < 0 on the way down
-    const down = clamp(-vel), up = clamp(vel), amp = 0.86 * Math.min(work, 1.15), g = 1 - Math.min(work, 1);
+    const down = clamp(-vel), up = clamp(vel), amp = 1.02 * Math.min(work, 1.15), g = 1 - Math.min(work, 1);
     const T = this.time;
     const roll = this.bank.x;
     for (let i = 0; i < 2; i++) {
@@ -379,7 +379,7 @@ export class Dragon {
     for (let i = 0; i < 4; i++) {
       const c = FEET[i], s = i % 2 ? -1 : 1, sway = 0.05 * wobble(this.time * 1.4, i);
       p[c + 4] = k;
-      if (i < 2) { p[c] = -0.12 * s; p[c + 1] = 1.02 + sway; p[c + 2] = -0.15 + sway; p[c + 3] = 1.25 * k; } else { p[c] = -0.25 * s; p[c + 1] = 1.35 + sway; p[c + 2] = -1.75 + sway; p[c + 3] = 1.9 * k; }
+      if (i < 2) { p[c] = -0.22 * s; p[c + 1] = 1.30 + sway; p[c + 2] = 0.35 + sway; p[c + 3] = 1.35 * k; } else { p[c] = -0.30 * s; p[c + 1] = 1.72 + sway; p[c + 2] = -2.35 + sway; p[c + 3] = 1.95 * k; }
     }
   }
 
@@ -430,7 +430,7 @@ export class Dragon {
         const lift = clamp(wind + hit * (1 - ramp(t, k + 0.12, k + 0.45)));
         p[c + 4] *= 1 - lift;
         const g0 = p[c], g1 = p[c + 1], g2 = p[c + 2];
-        p[c] = lerp(g0, s * (1.05 * wind - 2.0 * st), lift); p[c + 1] = lerp(g1, 2.5 * wind + 0.75 * st + 0.35 * Math.sin(Math.PI * hit), lift); p[c + 2] = lerp(g2, -0.1 * wind + 2.15 * st + 0.9 * Math.sin(Math.PI * hit), lift); p[c + 3] = lerp(p[c + 3], -1.05 * wind + 0.55 * st, lift);
+        p[c] = lerp(g0, s * (1.35 * wind - 2.0 * st), lift); p[c + 1] = lerp(g1, 3.1 * wind + 0.75 * st + 0.35 * Math.sin(Math.PI * hit), lift); p[c + 2] = lerp(g2, -0.1 * wind + 2.15 * st + 0.9 * Math.sin(Math.PI * hit), lift); p[c + 3] = lerp(p[c + 3], -1.05 * wind + 0.55 * st, lift);
         p[P.bodyRoll] += s * (0.22 * wind - 0.20 * st - 0.05 * over); p[P.chestYaw] += s * (0.30 * wind - 0.42 * st); p[P.bodyY] += (0.12 * wind - 0.22 * st) * ground; p[P.bodyX] += -s * 0.30 * wind * ground; p[P.bodyZ] += (-0.30 * wind + 0.55 * st) * ground; p[P.bodyPitch] += 0.12 * wind - 0.10 * st;
         p[P.neckYaw] += s * (-0.10 * wind + 0.12 * st); p[P.neckBase] += 0.22 * wind - 0.25 * st; p[P.headPitch] += -0.12 * wind + 0.08 * st; p[P.headRoll] += s * -0.15 * wind;
         p[P.jaw] = Math.max(p[P.jaw], 0.22 * wind + 0.45 * st); p[P.lidTilt] += 0.25 * (wind + st); p[P.brow] -= 0.4 * (wind + st); p[P.lidT] += 0.1 * wind; p[P.frill] += 0.35 * (wind + st); p[P.tailYaw] += s * (0.35 * wind - 0.30 * st); p[P.heat] += 0.5 * (wind + st);
@@ -461,9 +461,9 @@ export class Dragon {
         const on = hump(t, 0, 0.18, total - 0.35, total), w = t * Math.PI * 2 * 1.75, hop = Math.abs(Math.sin(w * 0.5)), land = 1 - hop;
         p[P.bodyY] += (0.34 * hop - 0.16 * land) * on * ground; p[P.bodyPitch] += 0.07 * Math.sin(w) * on; p[P.bodyRoll] += 0.09 * Math.sin(w * 0.5) * on;
         const step = Math.sin(w * 0.5) * on * ground; p[P.flY] += Math.max(0, step) * 0.62; p[P.frY] += Math.max(0, -step) * 0.62; p[P.flP] += Math.max(0, step) * 0.8; p[P.frP] += Math.max(0, -step) * 0.8;
-        p[P.neckBase] += (0.10 + 0.10 * Math.cos(w)) * on; p[P.headPitch] += 0.10 * on; p[P.headRoll] += 0.32 * Math.sin(w * 0.5) * on; p[P.jaw] = Math.max(p[P.jaw], (0.34 + 0.08 * Math.sin(w)) * on); p[P.tongue] = Math.max(p[P.tongue], 0.55 * on);
+        p[P.neckBase] += (0.10 + 0.10 * Math.cos(w)) * on; p[P.headPitch] += 0.10 * on; p[P.headRoll] += 0.32 * Math.sin(w * 0.5) * on; p[P.jaw] = Math.max(p[P.jaw], (0.24 + 0.08 * Math.sin(w)) * on); p[P.tongue] = Math.max(p[P.tongue], 0.55 * on);
         // smiling eyes: the lower lid comes up, brows high
-        p[P.lidB] = lerp(p[P.lidB], 0.72, on); p[P.lidT] = lerp(p[P.lidT], 0.06, on); p[P.lidTilt] = lerp(p[P.lidTilt], -0.18, on); p[P.brow] = lerp(p[P.brow], 0.8, on); p[P.pupil] = lerp(p[P.pupil], 1, on); p[P.frill] += (0.35 + 0.15 * Math.sin(w * 2)) * on; p[P.frillUp] += 0.55 * on;
+        p[P.lidB] = lerp(p[P.lidB], 0.42, on); p[P.lidT] = lerp(p[P.lidT], 0.06, on); p[P.lidTilt] = lerp(p[P.lidTilt], -0.18, on); p[P.brow] = lerp(p[P.brow], 0.8, on); p[P.pupil] = lerp(p[P.pupil], 1, on); p[P.frill] += (0.35 + 0.15 * Math.sin(w * 2)) * on; p[P.frillUp] += 0.55 * on;
         p[P.tailPitch] += 0.28 * on; p[P.tailYaw] += 0.42 * Math.sin(w * 1.5) * on; p[P.tailCurl] += 0.03 * on;
         for (let i = 0; i < 2; i++) { p[P.foldL + i] += -0.42 * on * ground; p[P.flapL + i] += (0.42 + 0.30 * Math.cos(w)) * on * ground; }
         if (t > 0.1) this.once(1, 'chirp', this.mouth);
@@ -534,7 +534,7 @@ export class Dragon {
     for (let i = 0; i < 2; i++) {
       const w = this.wings[i], s = w.s, fold = p[P.foldL + i], f = clamp(fold, -0.1, 1.05), tuckRoll = smooth((f - 0.45) / 0.55);
       const flap = p[P.flapL + i];
-      turnZYX(w.u, p[P.twistL + i] + tuckRoll * -0.42, s * (p[P.sweepL + i] + f * 0.80), s * (flap - tuckRoll * 0.10));
+      turnZYX(w.u, p[P.twistL + i] + tuckRoll * -0.16, s * (p[P.sweepL + i] + f * 0.80), s * (flap - tuckRoll * 0.10));
       turnZYX(w.f, 0, s * -f * 1.92, s * -p[P.flexL + i] * 0.12);
       turnZYX(w.h, 0, s * f * 1.30, s * (-p[P.flexL + i] * 0.10 + tuckRoll * 0.75));
       const flexV = this.wingV[i].step(p[P.flexL + i], dt);
@@ -556,15 +556,16 @@ export class Dragon {
       tmpV.set(r.x + p[c], r.y + p[c + 1], r.z + p[c + 2]);
       tmpA.copy(tmpV).applyMatrix4(this.root.matrixWorld);
       if (tuck > 0) { tmpV.sub(ft.anchorRest).applyMatrix4(ft.anchor.matrixWorld); tmpA.lerp(tmpV, tuck); }
+      tmpP.set(i % 2 ? -0.25 : 0.25, 0, i < 2 ? -1 : 1);
       // foot orientation: flat on the ground, or carried
       tmpQ.copy(this.root.quaternion);
       if (tuck > 0) { tmpM.extractRotation(ft.anchor.matrixWorld); tmpQ2.setFromRotationMatrix(tmpM); tmpQ.slerp(tmpQ2, tuck); }
+      tmpP.applyQuaternion(tmpQ);
       tmpQ2.setFromAxisAngle(XAXIS, p[c + 3]); tmpQ.multiply(tmpQ2);
       const ws = this.root.scale.x;
       if (ft.toes) {   // hind leg: the solver aims at the ankle, which hangs behind the ball of the foot
         tmpV.copy(this.footLocal[i]).multiplyScalar(ws).applyQuaternion(tmpQ); tmpA.add(tmpV);
       }
-      tmpP.set(i % 2 ? -0.25 : 0.25, 0, i < 2 ? -1 : 1).applyQuaternion(this.root.quaternion);
       this.limbs[i].solve(tmpA, tmpP);
       this.limbs[i].upper.updateMatrixWorld(true);
       worldRotation(ft.paw, tmpQ);
@@ -580,10 +581,10 @@ export class Dragon {
       tmpQ.setFromAxisAngle(l.axis, -1.02 + lt * 1.50); tmpQ2.setFromAxisAngle(l.fwd, l.s * -p[P.lidTilt] * (0.55 + 0.45 * (1 - lt)) * -1); l.t.quaternion.multiplyQuaternions(tmpQ2, tmpQ);
       tmpQ.setFromAxisAngle(l.axis, 1.02 - lb * 0.92); tmpQ2.setFromAxisAngle(l.fwd, l.s * p[P.lidTilt] * 0.2); l.b.quaternion.multiplyQuaternions(tmpQ2, tmpQ);
       const br = p[P.brow];
-      turn(l.brow, 0, 0, l.s * -br * 0.40); l.brow.position.y = this.browY + br * 0.13; l.brow.position.x = l.s * (this.browX + Math.min(br, 0) * 0.05);
+      turn(l.brow, 0, 0, l.s * -br * 0.32); l.brow.position.y = this.browY + br * 0.055; l.brow.position.x = l.s * (this.browX + Math.min(br, 0) * 0.05);
       turnZYX(l.frill, 0, l.s * -p[P.frill] * 0.62, l.s * p[P.frillUp] * 0.6);
     }
-    const g = u.uGaze.value; g.set(this.gazeX, this.gazeY, -this.gazeX, this.gazeY);
+    const g = u.uGaze.value; g.set(this.gazeX - 0.17, this.gazeY, -this.gazeX - 0.17, this.gazeY);
 
     // --- shader values
     if (this.lookT !== this.lookTo) this.lookT = this.lookT < this.lookTo ? Math.min(this.lookTo, this.lookT + dt * this.lookRate) : Math.max(this.lookTo, this.lookT - dt * this.lookRate);

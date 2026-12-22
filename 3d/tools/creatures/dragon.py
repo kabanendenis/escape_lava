@@ -65,7 +65,7 @@ def mouth_y(z, x):
 
 
 CORNER = 0.14
-BROW = [(0.19, 0.56, 0.96), (0.52, 0.69, 0.72), (0.89, 0.69, 0.14), (0.98, 0.68, -0.32)]
+BROW = [(0.20, 0.63, 0.92), (0.53, 0.72, 0.72), (0.89, 0.68, 0.14), (0.98, 0.66, -0.32)]
 
 
 def head_solid(q):
@@ -89,7 +89,7 @@ def head_solid(q):
     e = v(*(EYE - HEADO)) / HS
     d = smin(d, sphere(q, e + EYE_F * -0.10, 0.47), 0.10)
     d = smax(d, -sphere(q, e + EYE_F * 0.06, 0.385), 0.05)
-    d = smin(d, tube(q, BROW, [0.11, 0.17, 0.17, 0.07], 0.1), 0.09)
+    d = smin(d, tube(q, BROW, [0.09, 0.135, 0.13, 0.05], 0.1), 0.15)
     d = smin(d, tube(q, [(0.52, -0.05, 0.98), (0.82, -0.09, 0.62), (0.98, 0.05, 0.2)], [0.07, 0.10, 0.07], 0.1), 0.10)  # cheek bone under the eye
     d = smax(d, -ell(q, (0.36, 0.10, 1.83), (0.075, 0.055, 0.12), rot(0, 28, 25)), 0.05)  # nostril
     return d
@@ -199,9 +199,9 @@ def skin(P):
         W[:] = W * (1 - m)[:, None]
         for i, b in enumerate(bones):
             W[:, bi(b)] += w[:, i] * m
-    limb(fl, ax, FL + [(1.24, 0.2, 2.3)], ['armU', 'armF', 'paw', 'paw'], [0, 0.28, 0.22, 0.1], 0.34)
-    limb(hl, ax, HL + [(1.27, 0.2, -0.5)], ['legU', 'legF', 'foot', 'toes'], [0, 0.32, 0.22, 0.18], 0.36)
-    limb(wg, ax, [SH, EL, WR, (5, 4.1, 1.2)], ['wingU', 'wingF', 'hand'], [0, 0.3, 0.16], 0.26)
+    limb(fl, np.minimum(ax, hl), FL + [(1.24, 0.2, 2.3)], ['armU', 'armF', 'paw', 'paw'], [0, 0.28, 0.22, 0.1], 0.34)
+    limb(hl, np.minimum(ax, fl), HL + [(1.27, 0.2, -0.5)], ['legU', 'legF', 'foot', 'toes'], [0, 0.32, 0.22, 0.18], 0.36)
+    limb(wg, np.minimum(ax, np.minimum(fl, hl)), [SH, EL, WR, (5, 4.1, 1.2)], ['wingU', 'wingF', 'hand'], [0, 0.3, 0.16], 0.26)
     # below the wrist and ankle everything belongs to the paw / foot
     near = fl < np.minimum(hl, ax)
     g = smooth(0.78, 0.46, P[:, 1]) * near
@@ -463,6 +463,13 @@ N = chunked(lambda p: grad(body, p, 0.02), V)
 N[V[:, 0] == 0, 0] = 0
 N = unit(N)
 W = skin(V)
+# relax the weights over the surface so joints bend softly; the face stays crisp
+E = np.unique(np.sort(np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]), 1), axis=0)
+free = np.clip(smooth(0.05, 0.35, parts(V)[4]), 0, 1)[:, None] * 0.6
+deg = np.bincount(E.ravel(), minlength=len(V))[:, None]
+for _ in range(9):
+    A = np.zeros_like(W); np.add.at(A, E[:, 0], W[E[:, 1]]); np.add.at(A, E[:, 1], W[E[:, 0]])
+    W = W * (1 - free) + A / np.maximum(deg, 1) * free
 log('skin mesh', len(V), len(T))
 # unwrap regions: seams run where these change, hidden on inner sides and under the chin
 def region(P, Nf):
@@ -617,6 +624,8 @@ def paint_skin(P, Ng):
     tame = mix(tame, np.broadcast_to(C['t_back'], P.shape), smooth(1.0, 0.45, P[:, 1]) * onlimb * smooth(0.4, -0.4, wg - 9))
     tame = mix(tame, np.broadcast_to(C['t_back'], P.shape), np.clip(smooth(0.75, 0.30, P[:, 1]) * onlimb, 0, 1) * 0.9)
     tame = mix(tame, np.broadcast_to(C['t_finger'], P.shape), smooth(0.05, -0.1, wg - ax) * smooth(1.2, 2.4, P[:, 0]))
+    bw = smooth(0.16, 0.05, tube(q, BROW, [0.10, 0.145, 0.14, 0.06], 0.1)) * face
+    tame = mix(tame, np.broadcast_to(C['t_mid'], P.shape), bw * 0.9)
     pt = mix(C['t_plate2'], C['t_plate'], smooth(0.0, 0.30, f))
     # cream chin and lips
     chin = face * smooth(-0.30, -0.42, q[:, 1]) 
@@ -626,7 +635,7 @@ def paint_skin(P, Ng):
     # ---- lava
     cr, halo = cracks(P)
     low = smooth(0.80, 0.35, hgt) * (1 - 0.65 * face)
-    cr = cr * low * (1 - m) * smooth(0.6, 1.4, s + onlimb * 9) * (1 - 0.45 * onlimb) * (1 - 0.35 * face)
+    cr = cr * low * (1 - m) * smooth(0.6, 1.4, s + onlimb * 9) * (1 - 0.62 * onlimb) * (1 - 0.4 * face)
     seam = m * smooth(0.10, 0.02, np.minimum(f, 1 - f) * 0.46) * smooth(-0.55, -0.80, c)
     seam = np.maximum(seam, m * smooth(0.42, 0.0, np.minimum(f, 1 - f)) * 0.22 * smooth(-0.5, -0.95, c))
     glow = np.maximum(cr, seam)

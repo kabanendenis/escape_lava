@@ -127,7 +127,7 @@ function frame(v: string, aspect: number): void {
   else if (v === 'ride') { subject.root.updateWorldMatrix(true, true); const r = subject.root.children[0] ?? subject.root; cp.set(0, 8.5, -13).applyMatrix4(r.matrixWorld); camera.position.copy(cp); cp.set(0, 4.5, 8).applyMatrix4(r.matrixWorld); camera.lookAt(cp); camera.fov = 62; }
   else if (v.startsWith('face')) { const r = subject.face(cp, cd); const s = v === 'faceside' ? 1.25 : v === 'facefront' ? 0 : 0.62; const b = Math.atan2(cd.x, cd.z) + s; camera.position.set(cp.x + Math.sin(b) * r * 2.4 * k, cp.y + r * 0.25, cp.z + Math.cos(b) * r * 2.4 * k); camera.lookAt(cp); }
   else if (v === 'path') { camera.position.set(0, 46, 92); camera.lookAt(0, 12, 0); }
-  else if (v === 'low') put(0.55, -0.10, 0.8, 0.85);
+  else if (v === 'low') put(0.55, -0.06, 0.8, 0.95); else if (v === 'under') put(0.8, -0.35, 0.3, 0.5); else if (v === 'close') put(0.75, 0.2, 0.6, 0.5);
   else put(0.72, 0.16, 0.72, 0.92);
   camera.aspect = aspect; camera.updateProjectionMatrix();
   sun.target.position.copy(c0); rim.target.position.copy(c0);
@@ -140,21 +140,27 @@ function size(w: number, h: number): void { if (w === W && h === H) return; W = 
 let cpu = 0, calls = 0, tris = 0, frames = 0;
 function draw(dt: number): void { renderer.info.reset(); composer.render(dt); calls = renderer.info.render.calls; tris = renderer.info.render.triangles; }
 
-interface ShotOpts { who?: string; state?: string; look?: number; mood?: string; view?: string; times?: number[]; cols?: number; hero?: boolean; ride?: boolean; angle?: number; w?: number; h?: number }
+interface ShotOpts { who?: string; state?: string; look?: number; mood?: string; view?: string; times?: number[]; cols?: number; hero?: boolean; ride?: boolean; angle?: number; w?: number; h?: number; rows?: ShotOpts[]; cam?: number[] }
 async function pick(w: string): Promise<void> { if (subject) scene.remove(subject.root); who = w; await makers[w].load(); subject = makers[w].make(); scene.add(subject.root); subject.look(look); subject.reset(); hero.position.set(subject.size * 0.42, 0, subject.size * 0.42); }
 let look = parseLook(q.get('look')), paused = false;
 
 function sheet(o: ShotOpts): void {
   paused = true; sheetEl.style.display = 'block'; document.body.classList.add('bare');
   const times = o.times ?? [0, 0.2, 0.4, 0.6, 0.8, 1, 1.3, 1.6], cols = o.cols ?? 4, rows = Math.ceil(times.length / cols);
-  sheetEl.width = innerWidth; sheetEl.height = innerHeight; const w = o.w ?? Math.floor(innerWidth / cols), h = o.h ?? Math.floor(innerHeight / rows), g = sheetEl.getContext('2d')!;
+  sheetEl.width = innerWidth; sheetEl.height = innerHeight; const h = o.h ?? Math.floor(innerHeight / rows);
+  if (o.rows) { sheetEl.width = innerWidth; o.rows.forEach((r, i) => strip({ ...o, ...r }, i, r.times!.length, w0(o))); return; }
+  strip(o, 0, cols, h);
+}
+const w0 = (o: ShotOpts): number => Math.floor(innerHeight / o.rows!.length);
+function strip(o: ShotOpts, row: number, cols: number, h: number): void {
+  const times = o.times ?? [0, 0.2, 0.4, 0.6, 0.8, 1, 1.3, 1.6], w = Math.floor(innerWidth / cols), g = sheetEl.getContext('2d')!;
   look = o.look ?? look; state = o.state ?? state; setMood(o.mood ?? mood); angle = o.angle ?? 0; hero.visible = o.hero ?? false; rider.visible = o.ride ?? false;
   subject.look(look); subject.reset(); subject.play(state); size(w, h);
   let t = 0; g.font = '600 13px system-ui';
   times.forEach((to, i) => {
     while (t < to - 1e-4) { subject.update(1 / 60); t += 1 / 60; }
-    const v = (o.view ?? view).split(','); frame(v[i % v.length], w / h); draw(1 / 60);
-    const x = (i % cols) * w, y = Math.floor(i / cols) * h; g.drawImage(canvas, x, y, w, h); g.fillStyle = '#fff'; g.fillText(`${state} ${to.toFixed(2)}s`, x + 6, y + 16);
+    const v = (o.view ?? view).split(','); frame(v[i % v.length], w / h); if (o.cam) { const k = o.cam; camera.up.set(0, 1, 0); camera.position.set(k[0], k[1], k[2]); camera.lookAt(k[3], k[4], k[5]); } draw(1 / 60);
+    const x = (i % cols) * w, y = (row + Math.floor(i / cols)) * h; g.drawImage(canvas, x, y, w, h); g.fillStyle = '#fff'; g.fillText(`${state} ${to.toFixed(2)}s`, x + 6, y + 16);
   });
 }
 

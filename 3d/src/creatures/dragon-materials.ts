@@ -159,7 +159,7 @@ export function eyeMaterial(u: DragonUniforms): THREE.MeshStandardMaterial {
       float hl = 1.0 - smoothstep(0.115, 0.14, length(p - vec2(-0.17 * vGaze.z, 0.24)));
       hl += (1.0 - smoothstep(0.05, 0.07, length(p - vec2(0.18 * vGaze.z, -0.20)))) * 0.6;
       diffuseColor.rgb = mix(col, vec3(1.0), saturate(hl));
-      vec3 eGlow = ic * iris * (1.0 - pupil) * (1.0 - dLook) * 1.5 * (0.55 + 0.45 * uHeat) + vec3(1.0, 0.95, 0.85) * saturate(hl) * 0.9 + col * dLook * 0.12;`);
+      vec3 eGlow = ic * iris * (1.0 - pupil) * (1.0 - dLook) * 0.85 * (0.55 + 0.45 * uHeat) + vec3(1.0, 0.95, 0.85) * saturate(hl) * 0.9 + col * dLook * 0.12;`);
     f = after(f, 'emissivemap_fragment', 'totalEmissiveRadiance += eGlow * (0.5 + 0.5 * shade) + vec3(1.0, 0.92, 0.8) * uFlash;');
     s.fragmentShader = f;
   });
