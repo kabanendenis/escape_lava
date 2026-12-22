@@ -66,7 +66,7 @@ export const ROOF: ChunkDef = {
     const R = b.node(-16, 5, 16, S - 0.6, S - 0.6, { safe: true }), G = b.node(-16, 5, 16, 1.6, 1.6, { safe: true }); b.chain(E, a, c, R); b.link(R, G, { kind: 'walk', cost: 1.6 });
     for (const [x, z, r] of [[-16, S / 2 + 16 - 0.6, 0], [-16, 16 - S / 2 + 0.6, 0], [-16 - S / 2 + 0.6, 16, Math.PI / 2]] as const) for (let i = -3; i <= 3; i++) b.deco('barrier_column', x + (r ? 0 : i * 3.7), 5, z + (r ? i * 3.7 : 0), { rot: r, s: [0.95, 1.2, 1.2] });
     for (const z of [16 - S / 2 + 1.6, 16 + S / 2 - 1.6]) for (const x of [-16 - S / 2 + 1.6, -4.6]) { b.deco('pillar_decorated', x, 5, z, { s: 1.1 }); b.torches.push(b.to(x, 9.8, z)); b.deco('torch_lit', x, 9.6, z, { s: 1.6 }); }
-    b.deco('signage_finish_wide', -5, 5, 13, { rot: Math.PI / 2 }); b.coins(-5, 5, 13, -13.5, 5, 15.6, 5);
+    b.deco('signage_finish_wide', -4.6, 5, 16, { rot: Math.PI / 2, s: 1.9 }); b.coins(-5, 5, 13, -13.5, 5, 15.6, 5);
     for (let i = 0; i < 12; i++) { const q = (i / 12) * Math.PI * 2; b.deco('plaque', -16 + Math.sin(q) * 3.4, 5, 16 + Math.cos(q) * 3.4, { rot: q, s: [0.9, 0.7, 0.6] }); }
   },
 };

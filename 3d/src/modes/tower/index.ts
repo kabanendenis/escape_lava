@@ -12,7 +12,7 @@ import type { FollowCamera } from '../../game/camera';
 import { Hero } from '../../game/hero';
 import { Combat } from '../../game/combat';
 import { botCast } from '../../game/bots';
-import { skinById } from '../../core/catalog';
+import { DECORATIONS, skinById } from '../../core/catalog';
 import { shieldFor, weaponFor } from '../../game/loadout';
 import type { Lava } from '../../fx/lava';
 import type { Glows } from '../../fx/glows';
@@ -49,7 +49,7 @@ class TowerMode implements GameMode {
   private readonly fly = new THREE.PerspectiveCamera(58, 1, 0.15, 900); private hud: Hud[] = []; private timer: TimerWidget | null = null;
   private readonly smoke: number[] = []; private readonly calm: number[] = [0, 0]; private readonly eyes: THREE.Vector3[] = [];
   private gems: { o: THREE.Object3D; glow: Glows; i: number }[] = []; private boxes: { o: THREE.Object3D; kind: PowerKind; i: number }[] = []; private readonly lit: { glow: Glows | null; section: number }[] = [];
-  private readonly lamps: THREE.PointLight[] = []; private loops: LoopHandle[] = []; private crust!: THREE.Mesh; private crustK = 0; private bye: { o: THREE.Object3D; r: Runner; t: number }[] = []; private readonly balloons: THREE.Object3D[] = [];
+  private readonly lamps: THREE.PointLight[] = []; private loops: LoopHandle[] = []; private crustK = 0; private iced = false; private bye: { o: THREE.Object3D; r: Runner; t: number }[] = []; private readonly balloons: THREE.Object3D[] = [];
   private hints: { text: string; until: number; view: 0 | 1 }[] = [{ text: '', until: 0, view: 0 }, { text: '', until: 0, view: 1 }]; private readonly told = new Set<string>(); private tick = 0; private nextMark = 25; private rock = 0;
 
   async init(ctx: Ctx, setup: ModeSetup, progress: (p: number) => void): Promise<void> {
@@ -73,7 +73,7 @@ class TowerMode implements GameMode {
     const mine = skinById(eq.skin).hero, pool = botCast(this.rng, 12, rank, getLang(), [eq.skin]), seen = new Set<string>([mine]), fresh = pool.filter((c) => { const h = skinById(c.skin).hero; return !seen.has(h) && !!seen.add(h); }), cast = [...fresh, ...pool.filter((c) => !fresh.includes(c))], start = tower.start, arms = ['fists', 'iron', 'axe_iron', 'fists', 'hammer_basalt'];
     for (let i = 0; i < total; i++) {
       const human = i < people, who = i === 0 ? { name: ctx.save.data.name, skin: eq.skin } : cast[i - 1];
-      const h = new Hero(ctx, { at: { x: start.x + (i - (total - 1) / 2) * 1.15, y: 0.1, z: start.z - 2.2 - (i % 2) * 1.6 }, yaw: 0, skin: who.skin, decorations: i === 0 ? [eq.hat, eq.garland, eq.trail, eq.aura].filter((x): x is string => !!x) : undefined, view: human ? (i as 0 | 1) : undefined });
+      const h = new Hero(ctx, { at: { x: start.x + (i - (total - 1) / 2) * 1.15, y: 0.1, z: start.z - 2.2 - (i % 2) * 1.6 }, yaw: 0, skin: who.skin, decorations: i === 0 ? [eq.hat, eq.garland, eq.trail, eq.aura].filter((x): x is string => !!x) : !human && this.rng.chance(rank > 3 ? 0.8 : 0.45) ? [this.rng.pick(DECORATIONS).id] : undefined, armour: human ? ctx.save.data.armour : 0, view: human ? (i as 0 | 1) : undefined });
       const f = this.combat.add({ name: who.name, team: i, motor: h.motor, character: h.character, weapon: weaponFor(human ? eq.weapon : arms[(i + this.level) % arms.length]), human, armour: human ? shieldFor(ctx.save) : 0 }); h.fighter = f;
       const r = new Runner(i, who.name, human, h.motor, f, tower.sections[0].entry, human ? this.auto || rank : rank); if (!human || this.auto) r.brain = new Brain(race, r, this.rng.fork(20 + i)); if (human) this.people.push(r);
       race.addRunner(r); this.heroes.push(h); this.skins.push(who.skin); this.smoke.push(0);
@@ -91,7 +91,6 @@ class TowerMode implements GameMode {
   private lights(from: number): void {
     const col = this.theme.id === 2 ? '#ffb066' : '#ff9a3d'; for (const q of this.tower.sections) if (q.b.index >= from) this.lit.push({ section: q.b.index, glow: q.b.torches.length ? this.ctx.fx.glows(q.b.torches, col, 1.9, { power: 1.5, twinkle: 0.35, speed: 6 }) : null });
     if (!this.lamps.length) for (let i = 0; i < 2; i++) { const l = new THREE.PointLight(0xff9440, 0, 17, 1.7); this.lamps.push(l); this.ctx.scene.add(l); }
-    if (!this.crust) { this.crust = new THREE.Mesh(shared('crust', () => new THREE.CylinderGeometry(1, 1, 0.3, 48)), mat('crust')); this.crust.visible = false; this.ctx.scene.add(this.crust); }
   }
   private stage(): void {
     const { hud } = this.ctx.ui, two = this.people.length === 2, total = this.race.runners.length, alone = total === 1;
@@ -229,8 +228,11 @@ class TowerMode implements GameMode {
     const eye = this.eyes[0]; this.rock += dt;
     for (const h of this.heroes) { const r = race.runners[h === this.heroes[0] ? 0 : this.heroes.indexOf(h)]; this.pose(r, h); h.draw(dt, alpha, eye); if ((this.smoke[r.i] -= dt) > 0 && r.state !== 'out' && Math.random() < dt * 26) ctx.fx.burst('smoke_puff', _v.copy(h.character.root.position).setY(h.character.root.position.y + 0.9), { count: 1, scale: 0.55 }); }
     for (const b of this.bye) { b.o.visible = b.t < 9; this.heroes[b.r.i].character.visible = b.t < 9; b.o.position.copy(this.heroes[b.r.i].character.root.position); b.o.position.y += 2.1; }
-    const frozen = race.frozen > 0; this.crustK = damp(this.crustK, frozen ? 1 : 0, frozen ? 5 : 3, dt); this.lava.setLevel(race.lava, 0.12); this.crust.visible = this.crustK > 0.02;
-    if (this.crust.visible) { this.crust.scale.set(this.crustK * 110, 1, this.crustK * 110); this.crust.position.set(people[0].motor.pos.x, race.lava - 0.1 + (frozen && race.frozen < 1.2 ? Math.sin(this.rock * 60) * 0.04 : 0), people[0].motor.pos.z); }
+    const frozen = race.frozen > 0; this.crustK = damp(this.crustK, frozen ? 1 : 0, frozen ? 5 : 3, dt); this.lava.setLevel(race.lava, 0.12);
+    if (this.crustK > 0.01 || this.iced) { // a frozen lake: closed dark plates with thin cracks, which light up again just before it breaks
+      const k = this.crustK, l = this.theme.lava as { open?: number; glow?: number }, warn = frozen && race.frozen < 1.4 ? 0.5 + 0.5 * Math.sin(this.rock * 22) : 0; this.iced = k > 0.01;
+      this.lava.setOpen(lerp(l.open ?? 0.3, -1.6, k)); this.lava.setGlow(lerp(l.glow ?? 1, 0.3 + warn * 0.9, k)); if (frozen && Math.random() < dt * 9) { const a = Math.random() * 6.28, r = 6 + Math.random() * 16; ctx.fx.burst('smoke_puff', _v.set(people[0].motor.pos.x + Math.sin(a) * r, race.lava + 0.2, people[0].motor.pos.z + Math.cos(a) * r), { count: 2, scale: 1.2 }); }
+    }
     tower.update(dt, this.eyes, race.lava); this.escape?.update(dt, alpha); this.spin(); this.lamp(dt, eye);
     ctx.fx.followShadow(ride ? this.escape!.craft.object.position : this.heroes[people[0].i].character.root.position);
     if (!flying) this.show(); this.sound(dt);

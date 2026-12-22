@@ -27,11 +27,12 @@ export class Escape {
   }
   /** Feet of the rider, without the swaying. */
   private path(t: number, o: THREE.Vector3): THREE.Vector3 {
+    t = t < 7 ? t : 7 + (1 - Math.exp(-(t - 7) / 2.2)) * 2.2; // up there the flight becomes a slow drift
     const up = this.kind === 'rocket' ? 3.8 * t + 1.25 * t * t : 4.4 * t + 0.95 * t * t, k = Math.max(0, t - 0.9); return o.copy(this.goal).addScaledVector(this.out, (k * k * 1.3 + k * 1.5) * this.narrow).setY(this.goal.y + up);
   }
   start(riders: Runner[]): void {
     this.t = 0; this.riders = riders; for (const r of riders) { r.motor.state = 'off'; r.motor.vel.set(0, 0, 0); this.kit.bodies.push({ motor: r.motor, reach: 9, coin: (v) => { r.coins += v; } }); }
-    this.ctx.audio.sfx(this.kind === 'rocket' ? 'board_boost' : 'whoosh', { at: this.goal }); this.ctx.audio.sfx('giant_roar', { volume: 0.9 }); this.ctx.engine.shake(0.7, 1.4); this.ctx.fx.burst('smoke_puff', this.goal, { count: 30, scale: 2 }); this.fell = -20;
+    this.ctx.audio.sfx(this.kind === 'rocket' ? 'board_boost' : 'whoosh', { at: this.goal }); this.ctx.audio.sfx('giant_roar', { volume: 0.9 }); this.ctx.engine.shake(0.7, 1.4); this.ctx.fx.burst('smoke_puff', this.goal, { count: 12, scale: 1.6 }); this.fell = -20;
   }
   get active(): boolean { return this.t >= 0; }
   get done(): boolean { return this.t >= RIDE; }
@@ -67,9 +68,10 @@ this.rage(dt, lava);
   }
   /** Looks back at the rider with the falling tower behind. */
   camera(dt: number, cam: THREE.PerspectiveCamera, first: boolean): void {
-    const t = Math.max(0, this.t), far = 9 + t * 0.55, turn = 0.75 - smooth(t / 3) * 0.55; _p.copy(this.craft.object.position).setY(this.craft.object.position.y - TAIL - 0.6);
+    const t = Math.max(0, this.t), far = 11.5 + t * 0.9, turn = 0.75 - smooth(t / 3) * 0.55; _p.copy(this.craft.object.position).setY(this.craft.object.position.y - TAIL - 0.6);
     _q.copy(this.out).applyAxisAngle(UP, turn).multiplyScalar(far).add(_p); _q.y += 2.4 + smooth((t - 1) / 3) * 2.6; if (first) cam.position.lerp(_q, 1 - Math.exp(-3.4 * dt)); else cam.position.copy(_q);
-    cam.position.x = damp(cam.position.x, _q.x, 7, dt); cam.position.y = damp(cam.position.y, _q.y, 9, dt); cam.position.z = damp(cam.position.z, _q.z, 7, dt); _r.copy(_p); _r.y -= smooth((t - 0.6) / 2.5) * 1.6; cam.lookAt(_r);
+    cam.position.x = damp(cam.position.x, _q.x, 7, dt); cam.position.y = damp(cam.position.y, _q.y, 9, dt); cam.position.z = damp(cam.position.z, _q.z, 7, dt); _r.copy(_p); _r.y += 2.6 - smooth((t - 0.6) / 2.5) * 2.2; cam.lookAt(_r);
+    const aside = smooth((t - RIDE + 1) / 1.6); if (aside > 0) { cam.rotateY(-0.42 * aside); cam.rotateX(-0.06 * aside); } // makes room for the results
     const s = this.ctx.engine.shakeAmount, k = s * s, n = performance.now() * 0.03; cam.position.x += Math.sin(n * 1.1) * 0.5 * k; cam.position.y += Math.sin(n * 1.7) * 0.5 * k; if (Math.abs(cam.fov - 64) > 0.1) { cam.fov = 64; cam.updateProjectionMatrix(); }
   }
 }

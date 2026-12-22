@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { patchMaterial } from '../../fx/materials';
 
 const cache = new Map<string, THREE.Material>();
-export type MatName = 'iron' | 'brass' | 'dark' | 'wood' | 'white' | 'red' | 'ice' | 'glow' | 'lava' | 'basalt' | 'ink' | 'cloth' | 'cloth2' | 'air' | 'warm' | 'frost' | 'mushroom' | 'dots' | 'gem' | 'crust';
+export type MatName = 'iron' | 'brass' | 'dark' | 'wood' | 'white' | 'red' | 'ice' | 'glow' | 'lava' | 'basalt' | 'ink' | 'cloth' | 'cloth2' | 'air' | 'warm' | 'frost' | 'mushroom' | 'dots' | 'gem';
 export function mat(n: MatName): THREE.Material {
   let m = cache.get(n); if (m) return m;
   const std = (color: number, roughness: number, metalness: number, o: Partial<THREE.MeshStandardMaterialParameters> = {}): THREE.Material => patchMaterial(new THREE.MeshStandardMaterial({ color, roughness, metalness, ...o }));
@@ -24,7 +24,6 @@ export function mat(n: MatName): THREE.Material {
     case 'dots': m = std(0xfff3dc, 0.7, 0); break;
     case 'basalt': m = std(0x2b2523, 0.92, 0, { flatShading: true }); break;
     case 'gem': m = std(0x45dcff, 0.12, 0.1, { emissive: 0x16a7e0, emissiveIntensity: 1.1 }); break;
-    case 'crust': m = std(0x2a2422, 0.95, 0, { emissive: 0x2a0a02, emissiveIntensity: 0.5 }); break;
     case 'warm': m = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.7, 0.8, 0.28) }); break;
     case 'glow': m = new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 1.05, 0.2) }); break;
     case 'lava': m = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 0.85, 0.12), transparent: true, opacity: 0.94, side: THREE.DoubleSide }); break;
