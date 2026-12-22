@@ -1,23 +1,26 @@
 // One Fx per scene: sky, lava, particles and the clock they share.
 import * as THREE from 'three';
 import type { QualitySettings } from '../core/types';
+import { GlowField, type GlowOptions, type Glows } from './glows';
 import { Lava, Lavafall, type LavaOptions, type LavafallOptions } from './lava';
 import { Particles, type BurstName, type BurstOptions, type DecalOptions, type Emitter, type EmitterName, type EmitterOptions, type RingOptions, type Trail, type TrailOptions } from './particles';
 import { env, lavaUniforms, resetShared, setRenderer } from './shared';
 import { Sky, type EnvOptions, type EnvPreset, type WeatherName } from './sky';
 
+export type { GlowOptions, Glows } from './glows';
 export type { Lava, Lavafall, LavaOptions, LavafallOptions } from './lava';
 export type { BurstName, BurstOptions, DecalOptions, Emitter, EmitterName, EmitterOptions, RingOptions, Trail, TrailOptions } from './particles';
 export type { EnvOptions, EnvPreset, WeatherName } from './sky';
-export { hitState, instanceHits, patchMaterial, rockMaterial, lavaUniforms, type HitState, type RockOptions } from './materials';
+export { canDissolve, hitState, instanceHits, patchMaterial, rockMaterial, lavaUniforms, type HitState, type RockOptions } from './materials';
 
 export class Fx {
   readonly sky: Sky; readonly particles: Particles;
+  private readonly glowField: GlowField;
   private readonly lavas: Lava[] = []; private readonly falls: { fall: Lavafall; foot: Emitter | null }[] = [];
   /** renderer is only needed when no Post was made before. */
   constructor(readonly scene: THREE.Scene, readonly quality: QualitySettings, renderer?: THREE.WebGLRenderer) {
     if (renderer) setRenderer(renderer);
-    resetShared(); this.sky = new Sky(scene, quality); this.particles = new Particles(scene, quality);
+    resetShared(); this.sky = new Sky(scene, quality); this.particles = new Particles(scene, quality); this.glowField = new GlowField(scene);
   }
   get sun(): THREE.DirectionalLight { return this.sky.sun; }
   /** Seconds this scene has run; stops with the game when dt is 0. */
@@ -47,6 +50,8 @@ export class Fx {
   ring(pos: THREE.Vector3, o?: RingOptions): void { this.particles.ring(pos, o); }
   decal(pos: THREE.Vector3, normal: THREE.Vector3, o?: DecalOptions): void { this.particles.decal(pos, normal, o); }
   trail(o?: TrailOptions): Trail { return this.particles.trail(o); }
+  /** Soft light spots (lanterns, fairy lights, torches). One draw call for all groups. `size` is the radius; several colours take turns. */
+  glows(points: readonly THREE.Vector3[], color: THREE.ColorRepresentation | readonly THREE.ColorRepresentation[] = '#ffb45a', size = 0.8, o?: GlowOptions): Glows { return this.glowField.add(points, color, size, o); }
 
   update(dt: number, camera: THREE.Camera): void {
     env.time.value += dt; this.sky.update(camera);
@@ -56,7 +61,7 @@ export class Fx {
   }
   dispose(): void {
     for (const l of this.lavas) l.dispose(); for (const f of this.falls) f.fall.dispose(); this.lavas.length = this.falls.length = 0;
-    this.particles.dispose(); this.sky.dispose();
+    this.glowField.dispose(); this.particles.dispose(); this.sky.dispose();
   }
 }
 const small: BurstOptions = {}; const SMALL = (scale: number): BurstOptions => { small.scale = scale; return small; };

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { Sprite } from './atlas';
 
 export type BurstName = 'dust' | 'land' | 'jump' | 'dash' | 'spark' | 'hit' | 'hit_heavy' | 'coin' | 'crystal' | 'confetti' | 'lava_splash' | 'lava_pop' | 'explosion' | 'smoke_puff'
-  | 'debris' | 'snow_puff' | 'ice' | 'heal' | 'magic' | 'ko_stars' | 'portal' | 'leaves' | 'firework' | 'block_break' | 'level_up';
+  | 'debris' | 'snow_puff' | 'ice' | 'heal' | 'magic' | 'ko_stars' | 'portal' | 'leaves' | 'firework' | 'block_break' | 'level_up' | 'water_splash';
 export type EmitterName = 'embers' | 'smoke_column' | 'fire' | 'steam' | 'snow' | 'ash' | 'fireflies' | 'board_jet' | 'dragon_fire' | 'magic_swirl' | 'waterfall_mist' | 'lava_foot' | 'ice_trail' | 'torch';
 
 export interface Layer {
@@ -29,6 +29,12 @@ const HOT = c('#ffd070', 5), ORANGE = c('#ff6a14', 3.4), RED = c('#c81e04', 1.6)
 const PARTY = ['#ff3b30', '#ffb800', '#1ec46b', '#19b5d8', '#ff7a1a', '#f4f4f0', '#ff5fa2'].map((h) => c(h, 1.1));
 
 export const BURSTS: Record<BurstName, Burst> = {
+  water_splash: { layers: [
+    { s: 'streak', n: 16, v: [5.6, 7.8], spread: 0.16, size: [0.20, 0.10], life: [0.7, 1.0], g: -11, stretch: 0.05, a: 0.85, lit: 1, r: 0.35, c0: c('#e8f8ff', 1.25), c1: c('#8fd0ee', 1.1), tint: true, floor: true },
+    { s: 'spark', n: 34, v: [3.0, 6.4], spread: 0.55, size: [0.15, 0.07], life: [0.6, 1.1], g: -11, stretch: 0.02, a: 0.95, lit: 1, r: 0.5, c0: c('#ffffff', 1.3), c1: c('#a8dcf4', 1.1), tint: true, floor: true },
+    { s: PUFF, n: 9, v: [1.4, 3.2], spread: 0.5, size: [0.5, 1.5], life: [0.4, 0.75], drag: 2.4, g: -3, a: 0.55, lit: 1, spin: 1, r: 0.4, up: 0.2, c0: c('#f4fcff', 1.15), c1: c('#cfeaf6', 1.0) },
+    { s: PUFF, n: 12, v: [2.6, 4.0], spread: 'ring', size: [0.35, 1.0], life: [0.5, 0.9], drag: 3, a: 0.5, lit: 1, r: 0.6, up: 0.08, c0: c('#ffffff', 1.1), c1: c('#d8f0fa', 1.0) }],
+    ring: { kind: 0, from: 0.4, to: 3.4, life: 0.85, c: c('#dff4ff', 1.0), a: 0.75 } },
   dust: { layers: [{ s: PUFF, n: 7, v: [0.8, 2.2], spread: 'ring', size: [0.35, 1.1], life: [0.45, 0.9], drag: 3, g: 0.5, a: 0.5, lit: 1, spin: 1, c0: DUST0, c1: DUST1, r: 0.25, up: 0.2, tint: true }] },
   land: { layers: [{ s: PUFF, n: 14, v: [3.2, 5.0], spread: 'ring', size: [0.4, 1.35], life: [0.45, 0.85], drag: 4.5, g: 0.9, a: 0.62, lit: 1, spin: 1.5, c0: DUST0, c1: DUST1, r: 0.35, up: 0.2, tint: true }, { s: 'shard', n: 6, v: [2, 4.5], spread: 0.9, size: [0.13, 0.1], life: [0.4, 0.7], g: -14, spin: 9, lit: 1, c0: c('#6e5a49'), c1: c('#5a4a3d'), floor: true }] },
   jump: { layers: [{ s: PUFF, n: 6, v: [1.2, 2.4], spread: 'ring', size: [0.25, 0.8], life: [0.3, 0.55], drag: 4, a: 0.5, lit: 1, c0: DUST0, c1: DUST1, r: 0.2, up: 0.1, tint: true }], ring: { kind: 0, from: 0.3, to: 1.5, life: 0.28, c: c('#ffffff', 0.9), a: 0.5 } },
