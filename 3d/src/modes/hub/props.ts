@@ -6,7 +6,7 @@ import type { Kit } from '../../game/kit';
 import { patchMaterial } from '../../fx/materials';
 import { heightAt, noise, pathAt, snowAt, toLine } from './terrain';
 import { lamps } from './ground';
-import { FIELD, JETTY, PADS, PLAZA, PORTALS, RAIL, RECORDS, RIVER, SHOP, TREE, VOLCANO } from './layout';
+import { FIELD, JETTY, NEST, PADS, PLAZA, PORTALS, RAIL, RECORDS, RIVER, SHOP, TREE, VOLCANO } from './layout';
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), _l = { d: 0, t: 0 };
 const loop = [...RAIL, RAIL[0]];
@@ -149,6 +149,9 @@ export function decorate(ctx: Ctx, kit: Kit, wind: { value: number }): void {
       lp('coin_stack_large', -5.6, -1, { scale: 1.3 }); lp('Gems_Pile_Large', -4.4, 0.8, { scale: 1.2, solid: false }); lp('chest_gold', -6.8, 1.2, { scale: 1.1, rot: 0.6 }); lp('Rock_3_A', 7, -2, { scale: 5, solid: 'hull' }); lp('Rock_3_F', -7.4, -3, { scale: 5, solid: 'hull' });
     }
   }
+  // The nest: a ring of rocks, open towards the square and the portal, with a dragon's savings in the corners.
+  for (let i = 0; i < 9; i++) { const a = -0.62 + i * 0.44, x = NEST.x + Math.sin(a) * 6.6, z = NEST.z + Math.cos(a) * 6.6; put(i % 2 ? 'Rock_3_F' : 'Rock_3_A', x, z, { scale: 2.6 + (i % 3) * 0.5, rot: i * 1.9, y: Math.max(NEST.h, heightAt(x, z)) - 0.3, solid: 'hull' }); }
+  for (const [n, a, k] of [['coin_stack_large', -0.3, 1.2], ['Gems_Pile_Large', 0.5, 1.1], ['coin_stack_medium', 1.5, 1.3], ['chest_gold', 2.2, 1]] as const) put(n, NEST.x + Math.sin(a) * 5, NEST.z + Math.cos(a) * 5, { scale: k, rot: a + Math.PI, y: NEST.h, solid: false });
   // Football pitch: two gates and a line of flags.
   const F = FIELD;
   for (const k of [-1, 1]) { put('flag_A_red', F.x + k * 8.4, F.z - 5.5, { scale: 1.2, solid: false }); put('flag_A_red', F.x + k * 8.4, F.z + 5.5, { scale: 1.2, solid: false }); }

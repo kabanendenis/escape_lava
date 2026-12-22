@@ -22,10 +22,12 @@ export const PLAZA: Pad = { x: 0, z: 0, r: 15, h: 2.4, soft: 10 };
 export const SHOP: Pad = { x: -17, z: -20, r: 6.5, h: 2.2, soft: 7 };
 export const RECORDS: Pad = { x: 17, z: -20, r: 6, h: 2.2, soft: 7 };
 export const FIELD: Pad = { x: 40, z: -30, r: 10, h: 1.6, soft: 7 };
+/** A ledge by the dragon's portal: where Искра sleeps once she is a friend. */
+export const NEST: Pad = { x: 10, z: 45, r: 6, h: 16, soft: 5 };
 export const JETTY = { x: 0, z: -44 };
 export const TREE = { x: 0, z: 8 };
 export const START = { x: 0, z: -15 };
-export const PADS: Pad[] = [PLAZA, SHOP, RECORDS, FIELD, ...PORTALS];
+export const PADS: Pad[] = [PLAZA, SHOP, RECORDS, FIELD, NEST, ...PORTALS];
 
 /** Footpaths: polylines, the ground is gently flattened along them. */
 export const PATHS: { x: number; z: number }[][] = [

@@ -11,6 +11,8 @@ import { Kit } from '../../game/kit';
 import { Combat } from '../../game/combat';
 import { separate, type CharacterMotor } from '../../game/motor';
 import { weaponFor } from '../../game/loadout';
+import { patchMaterial } from '../../fx/materials';
+import { iskraCameo, loadDragon, loadMagnus, magnusCameo, type IskraCameo, type MagnusCameo } from '../../creatures';
 import { makeBoard } from '../../game/boards';
 import { BOARDS } from '../../core/catalog';
 import type { EnvPreset } from '../../fx/sky';
@@ -19,7 +21,7 @@ import { buildSea, buildTerrain, heightAt } from './terrain';
 import { decorate, lights } from './props';
 import { clearDiscs, dropSign, fonts, portalDisc, sign, tickDiscs } from './portal';
 import { Train } from './train';
-import { FIELD, JETTY, PORTALS, RECORDS, RIVER, SHOP, START, TREE, VOLCANO, type PortalId } from './layout';
+import { FIELD, JETTY, NEST, PORTALS, RECORDS, RIVER, SHOP, START, TREE, VOLCANO, type PortalId } from './layout';
 import { s } from './strings';
 
 type Key = Parameters<typeof s>[0];
@@ -45,7 +47,7 @@ class Hub implements GameMode {
 
   async init(ctx: Ctx, setup: ModeSetup, progress: (p: number) => void): Promise<void> {
     this.ctx = ctx; const { assets, scene, save } = ctx;
-    await Promise.all([assets.load(['nature', 'holiday', 'dungeon', 'platformer', 'blocks', 'resources'], (p) => progress(p * 0.8)), fonts()]);
+    await Promise.all([assets.load(['nature', 'holiday', 'dungeon', 'platformer', 'blocks', 'resources'], (p) => progress(p * 0.8)), fonts(), loadDragon(), loadMagnus()]);
     // The island keeps the player's own time: mornings are bright, evenings glow, nights have stars.
     const hour = new Date().getHours(), env = (setup.env as EnvPreset) ?? (hour >= 8 && hour < 16 ? 'islandDay' : hour >= 16 && hour < 20 ? 'sunset' : 'night');
     ctx.fx.environment(env, { noVolcano: true, fog: 0.62 });
@@ -66,7 +68,7 @@ class Hub implements GameMode {
     this.spot(SHOP.x + Math.sin(f) * 3.4, SHOP.z + Math.cos(f) * 3.4, 3, 'openShop', () => this.menu('shop'));
     this.spot(RECORDS.x + Math.sin(g) * 2.4, RECORDS.z + Math.cos(g) * 2.4, 3, 'openRecords', () => this.menu('records'));
     this.spot(TREE.x, TREE.z - 3.6, 2.6, 'openGift', () => this.menu('gift'));
-    this.toys(); this.treasure(); kit.finish(); progress(0.9);
+    this.guests(); this.toys(); this.treasure(); kit.finish(); progress(0.9);
 
     const back = save.data.flags.portal as PortalId | undefined, from = PORTALS.find((p) => p.id === back);
     const at = from ? { x: from.px + Math.sin(from.yaw) * 7, z: from.pz + Math.cos(from.yaw) * 7 } : START, yaw = from ? from.yaw : 0;
@@ -99,6 +101,14 @@ class Hub implements GameMode {
       const dx = (i % 2 ? 1 : -1) * 3.7, dz = 5.2 + Math.floor(i / 2) * 2.5, x = p.x + c * dx + s * dz, z = p.z - s * dx + c * dz, o = new THREE.Group(), m = makeBoard(b.id);
       m.rotation.x = -1.32; o.add(m); o.position.set(x, heightAt(x, z) + 1.75, z); o.userData.y = o.position.y; o.rotation.y = p.yaw + (i % 2 ? -0.9 : 0.9); this.ctx.scene.add(o); this.boards.push(o);
     });
+  }
+  /** Искра circles the volcano while she is wild and sleeps in her nest once she is tame; Magnus looks out of the crater, or snores in it. */
+  private iskra!: IskraCameo; private magnus!: MagnusCameo;
+  private guests(): void {
+    const { scene, audio, save } = this.ctx, fl = save.data.flags, patch = (m: THREE.Material): void => { patchMaterial(m, { snow: false }); };
+    this.iskra = iskraCameo({ scene, audio, patch, nest: new THREE.Vector3(NEST.x, NEST.h, NEST.z), yaw: Math.atan2(-NEST.x - 8, -NEST.z), scale: 0.95, tame: () => !!fl.dragon, centre: new THREE.Vector3(VOLCANO.x, 0, VOLCANO.z - 26), radius: 58, height: 32 });
+    this.magnus = magnusCameo({ scene, audio, patch, at: new THREE.Vector3(VOLCANO.x, VOLCANO.floor, VOLCANO.z), yaw: Math.PI, scale: 0.36, peek: 0.75, every: 22, asleep: () => !!fl.magnus });
+    if (fl.dragon) this.spot(NEST.x - 1, NEST.z - 2, 7.5, 'fly', () => { this.open = true; this.ctx.ui.prompt(null); this.ctx.audio.sfx('dragon_roar', { pitch: 1.4, volume: 0.6 }); fl.portal = 'dragon'; save.commit(); this.ctx.goTo('dragon', { variant: 'fly' }); });
   }
   private toys(): void {
     const { assets, scene, physics } = this.ctx; this.boardAlley();
@@ -137,6 +147,7 @@ class Hub implements GameMode {
   private line(ax: number, az: number, bx: number, bz: number, n: number): void { for (let i = 0; i < n; i++) { const k = i / (n - 1), x = ax + (bx - ax) * k, z = az + (bz - az) * k; this.kit.coin({ x, y: heightAt(x, z) + 1.2, z }); } }
 
   private people(): void {
+    const fl0 = this.ctx.save.data.flags;
     const add = (skin: string, name: Key, lines: Key[], x: number, z: number, look: { x: number; z: number }, o: { pose?: string; wander?: number; weapon?: string } = {}): Npc => {
       const yaw = Math.atan2(look.x - x, look.z - z), hero = new Hero(this.ctx, { at: { x, y: heightAt(x, z) + 0.2, z }, yaw, skin });
       hero.fighter = this.combat.add({ name: s(name), team: 1, motor: hero.motor, character: hero.character, weapon: weaponFor(o.weapon) }); if (!o.weapon) hero.character.idle = 'Idle_A';
@@ -145,7 +156,7 @@ class Hub implements GameMode {
     const f = Math.atan2(-SHOP.x, -SHOP.z), a = PORTALS.find((p) => p.id === 'arena')!, sl = PORTALS.find((p) => p.id === 'slope')!, fl = PORTALS.find((p) => p.id === 'flood')!;
     const by = (p: { px: number; pz: number; yaw: number }, side: number, out: number): [number, number] => [p.px + Math.sin(p.yaw) * out + Math.cos(p.yaw) * side, p.pz + Math.cos(p.yaw) * out - Math.sin(p.yaw) * side];
     add('hero_skeleton_minion', 'keeper', ['k1', 'k2', 'k3', 'k4'], SHOP.x - Math.sin(f) * 0.9, SHOP.z - Math.cos(f) * 0.9, { x: 0, z: 0 });
-    add('hero_druid', 'guide', ['g1', 'g3', 'g4', 'g2'], -4.6, -7, START);
+    add('hero_druid', 'guide', [fl0.dragon ? 'g5' : 'g1', ...(fl0.magnus ? ['g6' as const] : []), 'g3', 'g4', ...(fl0.dragon ? [] : ['g2' as const])], -4.6, -7, START);
     add('hero_skeleton_warrior', 'ref', ['r1', 'r2'], ...by(a, 6.4, 3.2), { x: 0, z: 0 }, { weapon: 'axe_iron' });
     add('lava_surfer', 'rider', ['d1', 'd2'], ...by(sl, -5.6, 3.2), { x: 0, z: 0 });
     add('hero_engineer', 'digger', ['b1', 'b2'], ...by(fl, 4.6, 3.4), { x: 0, z: 0 });
@@ -246,6 +257,7 @@ class Hub implements GameMode {
     const cam = this.me.camera!, { fx } = this.ctx, now = this.t; this.wind.value = now;
     cam.update(dt, alpha, this.me.motor, this.ctx.input.player(0)); if (this.far > 0) this.circle(dt, cam.camera); cam.camera.getWorldPosition(this.eye);
     this.me.draw(dt, alpha, this.eye); for (const n of this.npcs) n.hero.draw(dt, alpha, this.eye);
+    this.iskra.update(dt, cam.camera, this.me.motor.pos); this.magnus.update(dt, cam.camera, this.me.motor.pos);
     this.kit.update(dt); tickDiscs(now); fx.followShadow(this.me.character.root.position);
     for (const g of this.gates) { g.near = damp(g.near, clamp(1 - (this.me.motor.pos.distanceTo(g.pos) - 3) / 9), 5, dt); g.disc.material.uniforms.power.value = g.near; const k = 1 + g.near * 0.05 + Math.sin(now * 2 + g.pos.x) * 0.012; g.disc.scale.set(k, k, 1); }
     for (const l of this.signs) { const d = l.sprite.position.distanceTo(this.eye); l.sprite.position.y = l.at.y + Math.sin(now * 1.3 + l.at.x) * 0.18; l.sprite.scale.set(l.width, l.sprite.scale.y * (l.width / l.sprite.scale.x), 1).multiplyScalar(clamp(d / 34, 0.72, 1.7)); (l.sprite.material as THREE.SpriteMaterial).opacity = clamp((d - 4) / 5) * (1 - this.far); }
@@ -255,6 +267,6 @@ class Hub implements GameMode {
     if (this.flight && this.flight.t > 0) fx.burst('dash', this.me.character.root.position, { count: 2 });
   }
   debugState(): Record<string, unknown> { const m = this.me.motor; return { pos: m.pos.toArray().map((v) => +v.toFixed(2)), grounded: m.grounded, state: m.state, prompt: this.current?.prompt ?? null, open: this.open, coins: this.ctx.save.data.coins, goals: this.goals, train: this.train.lead.toArray().map((v) => +v.toFixed(1)), flying: !!this.flight }; }
-  dispose(): void { this.unLang?.(); this.me?.dispose(); for (const n of this.npcs) n.hero.dispose(); for (const l of this.signs) dropSign(l.sprite); clearDiscs(); this.ctx.ui.prompt(null); }
+  dispose(): void { this.iskra?.dispose(); this.magnus?.dispose(); this.unLang?.(); this.me?.dispose(); for (const n of this.npcs) n.hero.dispose(); for (const l of this.signs) dropSign(l.sprite); clearDiscs(); this.ctx.ui.prompt(null); }
 }
 export const create = (): GameMode => new Hub();
