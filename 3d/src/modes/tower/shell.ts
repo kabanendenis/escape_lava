@@ -57,10 +57,10 @@ export class Shell {
   /** Cellar only: colossal walls all round. */
   outer(y: number): void {
     while (!this.bare && this.outerTop < y) {
-      const s = this.storey(this.outerTop, this.outerTop + 16, true), R = 32; this.outerTop += 16;
-      for (let side = 0; side < 4; side++) { const items: Placed[] = [], a = (side * Math.PI) / 2; _q.setFromAxisAngle(Y, a); for (let i = 0; i < 4; i++) { _p.set(-24 + i * 16, 0, R).applyQuaternion(_q); items.push({ name: this.rng.pick(['wall', 'wall', 'wall_pillar', 'wall_arched', 'wall_broken', 'wall_gated']), matrix: new THREE.Matrix4().compose(_p, _q, _s.set(4.02, 4, 4)) }); } this.bake(s, items, s.group, false);
-        const back = new THREE.Mesh(boxGeo(1, 1, 1), mat('dark')); back.scale.set(68, 16, 1); _p.set(0, 8, R + 2).applyQuaternion(_q); back.position.copy(_p); back.quaternion.copy(_q); s.group.add(back); }
-      for (const [x, z, w, l] of [[0, R - 0.5, 66, 3], [0, -R + 0.5, 66, 3], [R - 0.5, 0, 3, 66], [-R + 0.5, 0, 3, 66]]) s.colliders.push(this.ctx.physics.box({ x, y: s.y0 + 8, z }, { x: w, y: 16, z: l }, undefined, { surface: 'stone', noGrab: true }));
+      const s = this.storey(this.outerTop, this.outerTop + 16, true), R = 40; this.outerTop += 16;
+      for (let side = 0; side < 4; side++) { const items: Placed[] = [], a = (side * Math.PI) / 2; _q.setFromAxisAngle(Y, a); for (let i = 0; i < 5; i++) { _p.set(-32 + i * 16, 0, R).applyQuaternion(_q); items.push({ name: this.rng.pick(['wall', 'wall', 'wall_pillar', 'wall_arched', 'wall_broken', 'wall_gated']), matrix: new THREE.Matrix4().compose(_p, _q, _s.set(4.02, 4, 4)) }); } this.bake(s, items, s.group, false);
+        const back = new THREE.Mesh(boxGeo(1, 1, 1), mat('dark')); back.scale.set(84, 16, 1); _p.set(0, 8, R + 2).applyQuaternion(_q); back.position.copy(_p); back.quaternion.copy(_q); s.group.add(back); }
+      for (const [x, z, w, l] of [[0, R - 0.5, 82, 3], [0, -R + 0.5, 82, 3], [R - 0.5, 0, 3, 82], [-R + 0.5, 0, 3, 82]]) s.colliders.push(this.ctx.physics.box({ x, y: s.y0 + 8, z }, { x: w, y: 16, z: l }, undefined, { surface: 'stone', noGrab: true }));
     }
   }
   /** Towers of rock around, some higher than you can see at first. */

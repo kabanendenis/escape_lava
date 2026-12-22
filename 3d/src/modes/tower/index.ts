@@ -10,6 +10,7 @@ import { clamp, damp, hashString, lerp, Rng, smooth, wrapAngle } from '../../cor
 import { Hero } from '../../game/hero';
 import { Combat } from '../../game/combat';
 import { botCast } from '../../game/bots';
+import { skinById } from '../../core/catalog';
 import { shieldFor, weaponFor } from '../../game/loadout';
 import type { Lava } from '../../fx/lava';
 import type { Glows } from '../../fx/glows';
@@ -56,7 +57,7 @@ class TowerMode implements GameMode {
     ctx.fx.environment(theme.env, theme.envOptions); this.tower = new Tower(ctx, { theme: plan.theme, rng: new Rng(plan.seed), mirror: plan.mirror });
     for (let i = 0; i < plan.items.length; i++) { this.tower.add(plan.items[i]); if (i % 3 === 2) { progress(0.7 + (0.25 * i) / plan.items.length); await new Promise((ok) => setTimeout(ok)); } }
     this.tower.map(); if (plan.theme !== 1) this.tower.shell.rocks(30, 90);
-    this.lava = ctx.fx.createLava({ ...theme.lava, ...(plan.theme === 1 ? { shape: 'rect' as const, size: 66 } : { shape: 'ocean' as const }), level: plan.lava.start });
+    this.lava = ctx.fx.createLava({ ...theme.lava, ...(plan.theme === 1 ? { shape: 'rect' as const, size: 82 } : { shape: 'ocean' as const }), level: plan.lava.start });
     this.combat = new Combat(ctx); this.race = new Race(ctx, this.tower, this.combat, plan.lava, this.rng.fork(1));
     this.cast(); this.race.register(); this.pickups(); this.lights(0); this.listen(); this.stage(); progress(1);
   }
@@ -64,7 +65,7 @@ class TowerMode implements GameMode {
   // ---- Building the stage ----
   private cast(): void {
     const { ctx, setup, tower, race } = this, people = setup.players === 2 ? 2 : 1, rank = clamp(Math.round(setup.difficulty ?? 2), 1, 5) as SkillLevel, bots = clamp(Math.round(Number(setup.bots ?? 3)), 0, 5), eq = ctx.save.data.equipped, total = people + bots;
-    const cast = botCast(this.rng, bots + 1, rank, getLang(), [eq.skin]), start = tower.start, arms = ['fists', 'iron', 'axe_iron', 'fists', 'hammer_basalt'];
+    const mine = skinById(eq.skin).hero, pool = botCast(this.rng, 12, rank, getLang(), [eq.skin]), seen = new Set<string>([mine]), fresh = pool.filter((c) => { const h = skinById(c.skin).hero; return !seen.has(h) && !!seen.add(h); }), cast = [...fresh, ...pool.filter((c) => !fresh.includes(c))], start = tower.start, arms = ['fists', 'iron', 'axe_iron', 'fists', 'hammer_basalt'];
     for (let i = 0; i < total; i++) {
       const human = i < people, who = i === 0 ? { name: ctx.save.data.name, skin: eq.skin } : cast[i - 1];
       const h = new Hero(ctx, { at: { x: start.x + (i - (total - 1) / 2) * 1.15, y: 0.1, z: start.z - 2.2 - (i % 2) * 1.6 }, yaw: 0, skin: who.skin, decorations: i === 0 ? [eq.hat, eq.garland, eq.trail, eq.aura].filter((x): x is string => !!x) : undefined, view: human ? (i as 0 | 1) : undefined });
@@ -137,18 +138,19 @@ class TowerMode implements GameMode {
   start(): void {
     const { audio, ui } = this.ctx; this.phase = 'fly'; this.t = 0; audio.music('tower');
     const lava = audio.loop('lava_loop'), rumble = audio.loop('rumble_loop'); lava.volume(0); rumble.volume(0); this.loops = [lava, rumble];
-    const alone = this.race.runners.length === 1, par = clock(this.plan.par * 1000);
+    const alone = this.race.runners.length === 1, par = this.par;
+    audio.sfx('giant_roar', { volume: 0.6 }); ui.say(s('magnus'), s(this.variant === 'endless' ? 'mEndless' : (`m${this.plan.theme}` as 'm1')), { portrait: 'magnus', seconds: 4.4 });
     ui.banner(this.variant === 'levels' ? levelName(this.level) : s(this.variant), { sub: this.variant === 'levels' ? chapterName(this.plan.theme) : this.variant === 'daily' ? chapterName(this.plan.theme) : s('goalsEndless'), tone: this.plan.theme === 2 ? 'ice' : this.plan.theme === 3 ? 'gold' : 'lava', seconds: 2.6 });
     if (this.variant !== 'endless') this.goals = s(alone ? 'goalsAlone' : 'goals', { t: par });
   }
-  private goals = '';
+  private goals = ''; private get par(): string { const p = this.plan.par; return `${Math.floor(p / 60)}:${String(p % 60).padStart(2, '0')}`; }
   private go(): void {
-    if (this.phase === 'race') return; this.phase = 'race'; this.race.running = true; this.startAt = this.race.time; this.ctx.ui.hud.show(true); this.ctx.audio.sfx('giant_roar', { volume: 0.55 });
-    const c = this.plan.theme; this.ctx.ui.say(s('magnus'), s(this.variant === 'endless' ? 'mEndless' : (`m${c}` as 'm1')), { portrait: 'magnus' }); if (this.goals) this.ctx.ui.toast(this.goals, { icon: 'trophy', tone: 'info' });
+    if (this.phase === 'race') return; this.phase = 'race'; this.race.running = true; this.startAt = this.race.time; this.ctx.ui.hud.show(true);
+    if (this.goals) this.ctx.ui.toast(this.goals, { icon: 'trophy', tone: 'info' });
   }
   private flight(dt: number): void {
     // One look at the whole tower on the way down to the hero.
-    const c = this.fly, goal = this.heroes[0].camera!, k = clamp(this.t / 3.4), q = smooth(k), H = Math.min(this.tower.height, 130), a = 0.35 + (1 - q) * 3.1 * (this.plan.mirror ? -1 : 1), R = lerp(this.plan.theme === 1 ? 27 : 52, 24, q), y = lerp(H * 0.72, 5, q * q * (3 - 2 * q));
+    const c = this.fly, goal = this.heroes[0].camera!, k = clamp(this.t / 3.4), q = smooth(k), H = Math.min(this.tower.height, 130), a = 0.35 + (1 - q) * 3.1 * (this.plan.mirror ? -1 : 1), R = lerp(this.plan.theme === 1 ? 33 : 52, 24, q), y = lerp(H * 0.72, 5, q * q * (3 - 2 * q));
     _v.set(Math.sin(a) * R, y, -Math.cos(a) * R); goal.update(dt, 1, this.heroes[0].motor, null); const near = smooth((k - 0.72) / 0.28); c.position.lerpVectors(_v, goal.camera.position, near);
     _m.lookAt(_v, _w.set(0, y * 0.93 + 1, 0), THREE.Object3D.DEFAULT_UP); c.quaternion.setFromRotationMatrix(_m); c.quaternion.slerp(goal.camera.quaternion, near); c.fov = lerp(66, goal.camera.fov, near); c.updateProjectionMatrix();
   }
@@ -202,7 +204,7 @@ class TowerMode implements GameMode {
       const h = Math.max(0, Math.floor(best.highest)); rows.push({ label: s('climbed'), value: s('metres', { n: num(h) }) }, { label: s('time'), value: clock((race.time - this.startAt) * 1000) }); if (!alone) rows.push({ label: s('place'), value: s('placeOf', { a: best.place, b: race.runners.length }) });
       ctx.finish({ mode: 'tower', setup: again, won: h >= 60, title: s('endTitle', { n: num(h) }), subtitle: s('endSub'), coins, rows, record: { board: 'tower.endless', value: h, better: 'high', format: 'meters' } }); return;
     }
-    const stars = home ? 1 + (got === race.crystals.length ? 1 : 0) + (third ? 1 : 0) : 0, par = clock(this.plan.par * 1000);
+    const stars = home ? 1 + (got === race.crystals.length ? 1 : 0) + (third ? 1 : 0) : 0, par = this.par;
     if (home) rows.push({ label: s('time'), value: clock(ms) }); else rows.push({ label: s('climbed'), value: s('metres', { n: num(Math.max(0, Math.floor(best.highest))) }) });
     if (!alone) rows.push({ label: s('place'), value: s('placeOf', { a: best.place, b: race.runners.length }) }); rows.push({ label: s('secrets'), value: s('placeOf', { a: got, b: race.crystals.length }) }); if (home) rows.push({ label: s(alone ? 'thirdAlone' : 'third', { t: par }), value: s(third ? 'yes' : 'no') });
     const burns = people.reduce((n, p) => n + p.burns, 0); if (burns) rows.push({ label: s('falls'), value: num(burns) });

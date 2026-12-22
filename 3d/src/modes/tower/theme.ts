@@ -76,7 +76,7 @@ export const THEMES: Record<1 | 2 | 3 | 4, Theme> = {
     landing: (b) => {
       const r = b.rng; lampPost(b, 2.4, -2.3, -2.4);
       b.deco(r.pick(['snowman_A', 'snowman_B', 'present_D_red', 'christmas_tree_withoutLights', 'snowball_pile']), 2, 0, 1.9, { rot: -2.2, s: 0.8 });
-      if (r.chance(0.6)) b.deco('Tree_4_A_Color6', -2.3, 0, -2.4, { s: 0.7 });
+      if (r.chance(0.6)) b.deco('Tree_4_A', -2.4, 0, -2.5, { s: 0.55 });
     },
     dress: (b, h) => {
       spots(b, h, 2, (y, z) => b.torch(y + 1.5, z)); spots(b, h, 2, (y, z) => b.banner(y + 3, z)); spots(b, h, 1, (y, z) => b.onWall('wreath', y + 3, z, { s: 2.2, out: 0.35 }));

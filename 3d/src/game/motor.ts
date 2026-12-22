@@ -81,7 +81,7 @@ export class CharacterMotor {
     this.onEvent?.('knock', Math.hypot(x, y, z));
   }
   bounce(speed: number): void {
-    this.vel.y = speed; this.grounded = false; this.coyote = 0; this.snapOff = 0.12; this.airJumps = this.tuning.airJumps; this.airDashes = this.tuning.airDashes; this.rising = false; this.cut = false;
+    this.vel.y = speed; this.grounded = false; this.coyote = 0; this.snapOff = 0.12; this.stepGrace = 0; this.airJumps = this.tuning.airJumps; this.airDashes = this.tuning.airDashes; this.rising = false; this.cut = false;
     if (this.state === 'dash' || this.state === 'climb') this.state = 'move';
     this.onEvent?.('bounce', speed);
   }
@@ -141,7 +141,7 @@ export class CharacterMotor {
           if (amount > 0.3) { const h = Math.max(Math.hypot(this.vel.x, this.vel.z), speed * 0.8); this.vel.x = (wx / amount) * h; this.vel.z = (wz / amount) * h; }
         }
         if (this.state === 'dash') this.state = 'move';
-        this.buffer = this.coyote = 0; this.grounded = false; this.snapOff = 0.12; this.rising = true; this.cut = false; this.airTime = 0;
+        this.buffer = this.coyote = 0; this.grounded = false; this.snapOff = 0.12; this.stepGrace = 0; this.rising = true; this.cut = false; this.airTime = 0;
         this.onEvent?.(ground ? 'jump' : 'airjump', 1);
       }
     }

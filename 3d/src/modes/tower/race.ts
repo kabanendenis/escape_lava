@@ -117,7 +117,7 @@ export class Race {
   }
   private air(r: Runner, w: MoveIntent, dt: number): void {
     const m = r.motor, p = m.pos;
-    if (r.jet > 0 && w.jumpHeld) { r.jet = Math.max(0, r.jet - dt); m.vel.y = Math.min(10.5, m.vel.y + 95 * dt); w.jump = false; m.refresh(); }
+    if (r.jet > 0 && w.jumpHeld) { r.jet = Math.max(0, r.jet - dt); m.vel.y = Math.max(m.vel.y, Math.min(8.5, m.vel.y + 95 * dt)); w.jump = false; m.refresh(); }
     for (const s of this.tower.sections) {
       if (!s.awake) continue;
       for (const v of s.b.winds) { const dx = p.x - v.x, dz = p.z - v.z; if (dx * dx + dz * dz > v.r * v.r || p.y < v.y0 - 1 || p.y > v.y1 || (v.on && !v.on(this.time))) continue; const top = v.y1 - p.y; m.vel.y = Math.min(top < 1.5 ? 6 : v.up, m.vel.y + 88 * dt); m.refresh(); }
