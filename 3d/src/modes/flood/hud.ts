@@ -6,6 +6,7 @@ import { div, h, replay, span } from '../../ui/dom';
 import { icon } from '../../ui/icons';
 import type { ArrowWidget, BarWidget, CounterWidget, CrosshairWidget, HeartsWidget, TimerWidget, ViewId } from '../../ui/hud';
 import { onLang } from '../../core/i18n';
+import type { PlayerInput } from '../../core/input';
 import type { Game } from './game';
 import type { Miner } from './miner';
 import { BlockIcons } from './icons';
@@ -28,7 +29,8 @@ class Pane {
   }
   private build(): void {
     this.slots = this.m.slots.map((q, i) => { const e = div(`fl-slot${i === this.m.at ? ' on' : ''}`, this.hud.icons.element(q.id), span(''), h('b'), this.hud.g.miners.length === 1 ? h('i', null, String(i + 1)) : null); e.addEventListener('pointerdown', () => this.m.select(i)); return e; });
-    this.bar.replaceChildren(...this.slots, this.name); this.last = -1; this.hud.g.hudDirty = true;
+    const bag = this.hud.g.rules.danger ? null : div('fl-slot fl-bag', icon('bag')); bag?.addEventListener('pointerdown', () => this.hud.g.level?.item(this.m));
+    this.bar.replaceChildren(...this.slots, ...(bag ? [bag] : []), this.name); this.last = -1; this.hud.g.hudDirty = true;
   }
   remove(): void { this.bar.remove(); }
 }
@@ -44,15 +46,19 @@ export class FloodHud {
   }
   /** Mouse and keyboard at a glance, for the first seconds of the first levels. */
   help(free = false): void {
-    if (this.ctx.ui.device === 'touch') return; const duo = this.g.miners.length > 1;
+    this.helpT = this.g.miners.length > 1 ? 24 : 14; this.free = free; this.hints();
+  }
+  private free = false;
+  private hints(): void {
+    const duo = this.g.miners.length > 1, free = this.free; for (const k of this.keys) k.remove(); this.keys.length = 0;
     this.g.miners.forEach((_, i) => {
-      const pad = this.ctx.input.player(i as ViewId).device === 'pad', q = KEYS[i], e = pad ? div('fl-keys', cap('X', s('kDig')), cap('LT', s('kPlace'))) : duo ? div('fl-keys', cap(q[0], s('kDig')), cap(q[1], s('kPlace')), cap(q[2], s('kNext'))) : div('fl-keys', cap(s('mLeft'), s('kDig')), cap(s('mRight'), s('kPlace')), free ? null : cap('T', s('kView')), free ? cap('R', s('kAll')) : null, free ? cap(s('k2'), s('kFly')) : null);
-      this.ctx.ui.hud.zone('bc', i as ViewId).prepend(e); this.keys.push(e); this.helpT = duo ? 24 : 14;
+      if (this.device(i) === 'touch') return; const pad = this.device(i) === 'pad', q = KEYS[i], e = pad ? div('fl-keys', cap('X', s('kDig')), cap('LT', s('kPlace'))) : duo ? div('fl-keys', cap(q[0], s('kDig')), cap(q[1], s('kPlace')), cap(q[2], s('kNext'))) : div('fl-keys', cap(s('mLeft'), s('kDig')), cap(s('mRight'), s('kPlace')), free ? null : cap('T', s('kView')), free ? cap('R', s('kAll')) : null, free ? cap(s('k2'), s('kFly')) : null);
+      this.ctx.ui.hud.zone('bc', i as ViewId).prepend(e); this.keys.push(e); 
     });
   }
   draw(cams: readonly THREE.PerspectiveCamera[], dt: number): void {
     const g = this.g, t = g.tide; for (let i = 0; i < this.panes.length; i++) this.panes[i].draw(cams[i] ?? cams[0], dt); g.hudDirty = false; this.coins.set(g.coins);
-    let hand = ''; for (let i = 0; i < g.miners.length; i++) hand += HANDS[this.ctx.input.player(i as ViewId).device]; if (hand !== this.hand) { this.hand = hand; this.shown = -1; this.dig = this.button(0); this.put = this.button(1); }
+    let hand = ''; for (let i = 0; i < g.miners.length; i++) hand += HANDS[this.device(i)]; if (hand !== this.hand) { this.hand = hand; this.shown = -1; this.dig = this.button(0); this.put = this.button(1); if (this.helpT > 0) this.hints(); }
     if (this.shown !== g.goalId || (g.goalVars && this.vars !== String(Object.values(g.goalVars)))) { const pop = this.shown !== g.goalId; this.shown = g.goalId; this.vars = g.goalVars ? String(Object.values(g.goalVars)) : ''; this.goal.hidden = !g.goalKey; if (g.goalKey) this.goalText.textContent = s(g.goalKey, { dig: this.dig, put: this.put, ...g.goalVars }); if (pop) replay(this.goal, 'pop'); }
     if (this.helpT > 0 && (this.helpT -= dt) <= 0) for (const k of this.keys) k.classList.add('off');
     const b = g.bar; if (b) { this.bar ??= this.ctx.ui.hud.bar({ view: 0, zone: 'tl', label: s(b.key), max: b.max, icon: b.icon, tone: b.tone ?? 'good' }); this.bar.set(b.value); }
@@ -61,7 +67,8 @@ export class FloodHud {
   }
   private dig = ''; private put = '';
   /** What the button is called on the device in use; two players see both names. */
-  private button(k: 0 | 1): string { const duo = this.g.miners.length > 1, out: string[] = []; this.g.miners.forEach((_, i) => { const d = this.ctx.input.player(i as ViewId).device, n = d === 'touch' ? s(k ? 'tPut' : 'tDig') : d === 'pad' ? (k ? 'LT' : 'X') : duo ? KEYS[i][k] : s(k ? 'mRight' : 'mLeft'); if (!out.includes(n)) out.push(n); }); return out.join(' · '); }
+  private device(i: number): PlayerInput['device'] { const d = this.ctx.input.player(i as ViewId).device; return i === 0 && d === 'keys' && this.ctx.ui.device === 'touch' ? 'touch' : d; }
+  private button(k: 0 | 1): string { const duo = this.g.miners.length > 1, out: string[] = []; this.g.miners.forEach((_, i) => { const d = this.device(i), n = d === 'touch' ? s(k ? 'tPut' : 'tDig') : d === 'pad' ? (k ? 'LT' : 'X') : duo ? KEYS[i][k] : s(k ? 'mRight' : 'mLeft'); if (!out.includes(n)) out.push(n); }); return out.join(' · '); }
   blackout(on: boolean): void { this.fade.classList.toggle('on', on); }
   finale(on: boolean): void { for (const p of this.panes) { p.bar.hidden = on; p.cross.el.hidden = on; } this.skip.hidden = !on; this.skip.textContent = s('skip'); }
   dispose(): void { this.off(); for (const p of this.panes) p.remove(); this.goal.remove(); for (const k of this.keys) k.remove(); this.fade.remove(); this.skip.remove(); }
