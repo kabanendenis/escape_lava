@@ -70,7 +70,8 @@ export const ACCESSORIES: Record<AccessoryId, (k: Kit) => void> = {
     const dark: Paint = { c: '#2a3346', d: '#0d111c', rough: 0.35, metal: 0.6, crease: 50 };
     s.shell(pane(0.075, 0.9, 1.42, 86), 14, 1, 0.10, dark); s.shell(pane(0.075, -1.36, -0.86, 86), 14, 1, 0.10, dark);
     s.both(() => { s.at(0.545, 1.70, 0.07, 0, 0.1, 0).box(0.10, 0.24, 0.20, dark, 0.03); s.at(0.60, 1.70, 0.08, 0, 0.1, 0).box(0.03, 0.12, 0.09, { c, glow: 1.8, beat }, 0.012); });
-    if (bass) for (let i = 0; i < 13; i++) { const q = (i - 6) / 6, y = 0.12 + 0.46 * Math.abs(Math.sin(i * 1.9 + 0.6)); s.at().shell((u, v) => around(q * 66 + (u - 0.5) * 4.5, 1.645 + Math.abs(q) ** 1.6 * 0.045 + (v * 2 - 1) * y * h(q), 0.575, 0.58, z), 1, 1, 0.012, { c: i % 2 ? '#ff5fdc' : '#6ff2ff', d: i % 2 ? '#c81fae' : '#12b0e0', glow: 1.9, beat: 'bass', phase: i / 13 }); }
+    if (bass) for (const [c1, amp, freq, ph, r] of [['#ff4fd8', 0.62, 17, 1.2, 0.017], ['#5ff0ff', 0.80, 11, 0, 0.022]] as const) // two sound waves running across the glass
+      s.at().loft(Array.from({ length: 40 }, (_, i): V3 => { const q = (i / 39) * 2 - 1, e = Math.cos(q * 1.45); return around(q * 70, 1.645 + Math.abs(q) ** 1.6 * 0.045 + Math.sin(q * freq + ph) * amp * e * h(q), 0.585, 0.59, z); }), () => r, { c: c1, glow: 2.1, beat: 'bass', phase: ph / 4 }, { sides: 5 });
     else s.at().sheet('ring', Array.from({ length: 13 }, (_, i) => pane(0.055, -1, 1)(i / 12, 0)), Array.from({ length: 13 }, (_, i) => pane(0.055, -1, 1)(i / 12, 1)), { c: '#ffffff', d: '#ffffff', power: 0.8, wide: 0.5, rows: 1, edge: false });
   },
   scarf(k) {

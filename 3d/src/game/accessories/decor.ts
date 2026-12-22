@@ -18,7 +18,7 @@ export const HATS: Record<string, (k: Kit, d: DecorDef) => void> = {
     for (let i = 0; i < 4; i++) s.mote('mote', [0, 2.7, -0.2], [Math.sin(i * 2) * 0.25, 0.8, -0.2], 0.04, '#ff8a2a', 0.5 + i * 0.09, i / 4);
   },
   frost_hat(k, d) {
-    const { s } = k; s.on('head').at(0, 0, -0.02, -0.10); const fur: Paint = { c: '#ffffff', d: '#b5d3ee', rough: 0.95, crease: 45 };
+    const { s } = k; s.on('head').at(0, 0, -0.02, -0.10); const fur: Paint = { c: '#ffffff', d: '#e3f0ff', rough: 1, crease: 180, glow: 0.16 };
     s.lathe([[0.575, 1.98], [0.60, 2.14], [0.55, 2.34], [0.40, 2.52], [0.18, 2.62], [0.001, 2.64]], wool('#3f9be8', '#0a4f9c'), { seg: 18 });
     for (let r = 0; r < 2; r++) for (let i = 0; i < 9; i++) { const a = i * 40 + r * 20, p = around(a, 2.215 + r * 0.17 + Math.cos(a * Math.PI / 180) * 0.055, 0.60 - r * 0.07, 0.60 - r * 0.07, -0.03); s.at(p[0], p[1], p[2], -0.35 - r * 0.25, a * Math.PI / 180, Math.PI / 4).box(0.072, 0.072, 0.03, wool('#ffffff', '#cfe6fb'), 0.012); }
     for (let i = 0; i < 16; i++) { const a = i * 22.5, p = around(a, 1.99 + Math.cos(a * Math.PI / 180) * 0.055, 0.615, 0.615, -0.02); s.at(p[0], p[1], p[2], i, i * 1.3, i * 2.1).rock(0.135, 0.115, 0.125, 11 + i, fur, 14); }
@@ -132,13 +132,13 @@ function halo(k: Kit, c: string, r0: number, r1: number, beats: number): void {
 
 // ------------------------------------------------------------------------------------------- what stays behind in the world
 
-interface WakeRecipe { ribbon: { color: string; glow: number; life: number; width: number; solid?: boolean }[]; emit: { name: 'embers' | 'snow' | 'magic_swirl' | 'fireflies' | 'ice_trail' | 'torch' | 'ash'; rate: number; area?: number; scale?: number; color?: string; up?: number }[] }
+interface WakeRecipe { ribbon: { color: string; glow: number; life: number; width: number; y?: number; solid?: boolean }[]; emit: { name: 'embers' | 'snow' | 'magic_swirl' | 'fireflies' | 'ice_trail' | 'torch' | 'ash'; rate: number; area?: number; scale?: number; color?: string; up?: number }[] }
 /** Rates are for a running hero; standing still a trail goes quiet, an aura does not. */
 const WAKES: Record<string, WakeRecipe> = {
-  ember_trail: { ribbon: [{ color: '#3a0a06', glow: 0.8, life: 0.75, width: 0.40, solid: true }, { color: '#ff6a14', glow: 2.6, life: 0.45, width: 0.10 }], emit: [{ name: 'embers', rate: 1.7, area: 0.16, up: 0.35 }] },
-  snow_trail: { ribbon: [{ color: '#dff0ff', glow: 1.1, life: 0.55, width: 0.34 }], emit: [{ name: 'ice_trail', rate: 1.4, area: 0.8, up: 0.5 }] },
-  ghost_trail: { ribbon: [{ color: '#cfe0ff', glow: 1.0, life: 1.0, width: 1.25 }, { color: '#ffffff', glow: 0.8, life: 0.5, width: 0.35 }], emit: [{ name: 'magic_swirl', rate: 0.35, area: 0.5, color: '#eaf2ff', up: 0.9 }] },
-  solar_trail: { ribbon: [{ color: '#ffb52a', glow: 2.0, life: 0.65, width: 0.50 }, { color: '#fff3c0', glow: 2.6, life: 0.40, width: 0.12 }], emit: [{ name: 'magic_swirl', rate: 0.55, area: 0.4, color: '#ffd86a', up: 0.5 }] },
+  ember_trail: { ribbon: [{ color: '#ff3a08', glow: 1.5, life: 0.62, width: 0.74, y: 0.42, solid: true }, { color: '#ffb01a', glow: 2.2, life: 0.42, width: 0.34, y: 0.36, solid: true }], emit: [{ name: 'embers', rate: 3.2, area: 0.22, scale: 1.5, up: 0.35 }] },
+  snow_trail: { ribbon: [{ color: '#6fc4ff', glow: 1.1, life: 0.70, width: 0.80, y: 0.45, solid: true }, { color: '#ffffff', glow: 1.3, life: 0.50, width: 0.36, y: 0.40, solid: true }], emit: [{ name: 'ice_trail', rate: 2.4, area: 0.7, scale: 1.1, up: 0.5 }] },
+  ghost_trail: { ribbon: [{ color: '#8f9dff', glow: 1.0, life: 1.1, width: 1.7, y: 0.95, solid: true }, { color: '#e9f0ff', glow: 1.2, life: 0.75, width: 0.7, y: 1.0, solid: true }], emit: [{ name: 'magic_swirl', rate: 0.7, area: 0.5, color: '#dfe6ff', up: 0.9 }] },
+  solar_trail: { ribbon: [{ color: '#ff9a10', glow: 1.5, life: 0.85, width: 0.95, y: 0.62, solid: true }, { color: '#fff0a0', glow: 2.0, life: 0.55, width: 0.36, y: 0.62, solid: true }], emit: [{ name: 'magic_swirl', rate: 1.2, area: 0.45, color: '#ffd86a', up: 0.5 }] },
   guardian_aura: { ribbon: [], emit: [{ name: 'magic_swirl', rate: 0.30, area: 0.9, color: '#b56aff', up: 0.4 }] },
   winter_aura: { ribbon: [], emit: [{ name: 'ice_trail', rate: 0.45, area: 2.0, up: 1.7 }] },
   phantom_aura: { ribbon: [], emit: [{ name: 'magic_swirl', rate: 0.30, area: 0.9, color: '#e08aff', up: 0.6 }] },
@@ -148,19 +148,19 @@ export const hasWake = (id: string): boolean => id in WAKES;
 
 /** Ribbons and sparks a trail or an aura leaves in the world. Fx draws them all in its own three calls. */
 export class Wake {
-  private readonly ribbons: { t: Trail; w: number }[] = []; private readonly emitters: { e: Emitter; rate: number; up: number }[] = [];
+  private readonly ribbons: { t: Trail; w: number; y: number }[] = []; private readonly emitters: { e: Emitter; rate: number; up: number }[] = [];
   private readonly trail: boolean; private readonly a = new THREE.Vector3(); private readonly b = new THREE.Vector3(); private readonly last = new THREE.Vector3(); private known = false; private made = false; private flow = 0;
   constructor(private readonly fx: Fx, private readonly id: string) { this.trail = id.endsWith('_trail'); }
   /** `at` = the feet. */
   update(dt: number, at: THREE.Vector3, visible: boolean, scale: number): void {
     if (!this.made) { // on the first drawn frame, so a hero that never appears costs nothing
-      this.made = true; const r = WAKES[this.id]; for (const x of r.ribbon) this.ribbons.push({ t: this.fx.trail({ color: x.color, glow: x.glow, life: x.life, solid: x.solid }), w: x.width });
+      this.made = true; const r = WAKES[this.id]; for (const x of r.ribbon) this.ribbons.push({ t: this.fx.trail({ color: x.color, glow: x.glow, life: x.life, solid: x.solid }), w: x.width, y: x.y ?? 0.62 });
       for (const x of r.emit) { const e = this.fx.emitter(x.name, { rate: 0, area: x.area, scale: x.scale, color: x.color }); if (e?.position) this.emitters.push({ e, rate: x.rate, up: x.up ?? 0 }); }
     }
     const d = this.known ? this.last.distanceTo(at) : 0, jump = d > 4; this.known = true; this.last.copy(at);
     this.flow += ((dt > 0 && !jump ? Math.min(1, d / dt / 6) : 0) - this.flow) * Math.min(1, dt * 8);
     for (let i = 0; i < this.emitters.length; i++) { const x = this.emitters[i]; x.e.position.copy(at); x.e.position.y += x.up * scale; x.e.active = visible; x.e.rate = x.rate * (this.trail ? 0.12 + 0.88 * this.flow : 1); }
-    for (let i = 0; i < this.ribbons.length; i++) { const x = this.ribbons[i]; if (!visible || jump || this.flow < 0.12) { x.t.clear(); continue; } const y = at.y + 0.62 * scale; this.a.set(at.x, y - x.w * 0.5 * scale, at.z); this.b.set(at.x, y + x.w * 0.5 * scale, at.z); x.t.push(this.a, this.b); }
+    for (let i = 0; i < this.ribbons.length; i++) { const x = this.ribbons[i]; if (!visible || jump || this.flow < 0.12) { x.t.clear(); continue; } const y = at.y + x.y * scale; this.a.set(at.x, y - x.w * 0.5 * scale, at.z); this.b.set(at.x, y + x.w * 0.5 * scale, at.z); x.t.push(this.a, this.b); }
   }
   dispose(): void { for (const x of this.emitters) x.e.stop?.(); for (const x of this.ribbons) x.t.clear(); this.emitters.length = this.ribbons.length = 0; }
 }

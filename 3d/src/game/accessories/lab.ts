@@ -28,9 +28,11 @@ const size = () => { renderer.setSize(innerWidth, innerHeight); post.setSize(inn
 function stand(o: Outfit, x: number, y: number, z: number, turn: number, clip: string, phase: number): void {
   const h = new THREE.Group(), speed = num('speed', clip.startsWith('Running') ? 9 : 0), up = num('up', clip === 'Jump_Idle' ? 6 : 0); h.add(o.model); scene.add(h); h.rotation.y = turn;
   const m = new THREE.AnimationMixer(o.model), c = assets.clips(rigOf(o.hero)).get(clip) ?? assets.clips(rigOf(o.hero)).get('Idle_A')!; m.clipAction(c).play(); m.setTime(phase * c.duration);
-  const n = 90, dt = 1 / 60; for (let i = n; i >= 0; i--) { h.position.set(x - Math.sin(turn) * speed * i * dt, y - up * i * dt, z - Math.cos(turn) * speed * i * dt); h.updateMatrixWorld(true); o.update(dt); }
-  h.updateMatrixWorld(true); live.push({ o, m });
+  walk.push((i, dt) => { h.position.set(x - Math.sin(turn) * speed * i * dt, y - up * i * dt, z - Math.cos(turn) * speed * i * dt); h.updateMatrixWorld(true); o.update(dt); }); live.push({ o, m });
 }
+
+const walk: ((stepsLeft: number, dt: number) => void)[] = [];
+function settle(): void { for (let i = 90; i >= 0; i--) { for (const w of walk) w(i, 1 / 60); fx.update(1 / 60, camera); } walk.length = 0; }
 
 async function sheet(kind: string): Promise<void> {
   await assets.load(['heroes', 'skeletons', 'weapons']); fx.environment((q.get('env') ?? 'volcano') as EnvPreset); renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -46,13 +48,13 @@ async function sheet(kind: string): Promise<void> {
   const floor = new THREE.Mesh(new THREE.BoxGeometry(W + 3, 0.3, 2.6), patchMaterial(new THREE.MeshStandardMaterial({ color: 0x4a4340, roughness: 0.92 })));
   cells.forEach((c, i) => { const y = -Math.floor(i / cols) * row, x0 = -W / 2 + (i % cols) * per * step; if (i % cols === 0) { const f = floor.clone(); f.position.set(0, y - 0.15, 0); f.receiveShadow = true; scene.add(f); } c.turns.forEach((t, k) => stand(c.make(), x0 + (k + 0.5) * step, y, 0, t, clip, phase)); tag(c.name, new THREE.Vector3(x0 + (per * step) / 2, y - 0.12, 1.32)); });
   const cy = 1.25 - ((rows - 1) * row) / 2, tan = Math.tan((camera.fov * Math.PI) / 360), need = Math.max((rows * row * 0.5) / tan, (W * 0.5) / (tan * camera.aspect)) / num('zoom', 1), d = q.has('far') ? 15 : need; camera.position.set(0, cy + d * num('pitch', 0.10), d); camera.lookAt(0, cy, 0); if (q.has('far')) { camera.fov = 58; camera.updateProjectionMatrix(); } camera.updateMatrixWorld();
-  fx.sun.position.set(-14, 24, 26); fx.sun.target.position.set(0, cy, 0); const sc = fx.sun.shadow.camera; Object.assign(sc, { left: -W, right: W, top: W, bottom: -W }); sc.updateProjectionMatrix();
+  fx.sun.position.set(-14, 24, 26); fx.sun.target.position.set(0, cy, 0); const sc = fx.sun.shadow.camera; Object.assign(sc, { left: -W, right: W, top: W, bottom: -W }); sc.updateProjectionMatrix(); settle();
 }
 
 async function perf(n: number): Promise<void> {
   await assets.load(['heroes', 'skeletons', 'weapons']); fx.environment('volcano'); const named = SKINS.filter((s) => !s.plain), hats = ['frost_hat', 'pumpkin_hat', 'ember_beanie', 'beach_hat'], gar = ['new_year_garland', 'witch_garland', 'sun_garland'], aura = ['guardian_aura', 'winter_aura', 'phantom_aura', 'solar_aura'], t0 = performance.now();
   for (let i = 0; i < n; i++) { const o = dress(assets, { skin: named[i % 13].id, decorations: [hats[i % 4], gar[i % 3], aura[i % 4], 'ember_trail'], armour: 70, fx }); o.model.getObjectByName('handslotr')!.add(weaponModel(assets, 'sword_flame')!); stand(o, (i % 4) * 3 - 4.5, 0, -Math.floor(i / 4) * 3, 0, 'Running_A', i / n); }
-  win.__dress = Math.round(performance.now() - t0); camera.position.set(0, 4, 17); camera.lookAt(0, 1.2, 0);
+  win.__dress = Math.round(performance.now() - t0); camera.position.set(0, 4, 17); camera.lookAt(0, 1.2, 0); settle();
 }
 
 async function cellsView(ids: HeroId[]): Promise<void> {
