@@ -92,7 +92,7 @@ export class Scatter {
         else { upright(Math.atan2(q.tx, q.tz), 0); plane(q, c.X + side * 0.35, c.Y - 0.05, v); put('post', null, 1); v.y += 2.6; put('orb', one.copy(LAMP[zi]).multiplyScalar(4.5), 1); }
       }
       if (Math.abs(q.kh) > 0.0085 && step % 6 === 0 && !tube && !(q.flag & STICKY)) {
-        const side = q.kh > 0 ? -1 : 1; cross(q, side > 0 ? lipR(q) : -lipL(q), c); plane(q, c.X + side * (cave ? -0.4 : 0.5), c.Y - 0.1, v); const yaw = Math.atan2(q.tx, q.tz) + side * 0.35; upright(yaw, 0); put(side > 0 ? 'chevronL' : 'chevronR', null, 1.15);
+        const side = q.kh > 0 ? -1 : 1; cross(q, side > 0 ? lipR(q) : -lipL(q), c); plane(q, c.X + side * (cave ? 0.3 : 0.5), c.Y - 0.1, v); if (!cave) { const low = v.y - 0.9; if (groundAt(p, s, side, 3.2, w)) { v.x = w.x; v.z = w.z; v.y = Math.max(low, w.y - 0.1); } } // far enough out that the camera never meets one const yaw = Math.atan2(q.tx, q.tz) + side * 0.35; upright(yaw, 0); put(side > 0 ? 'chevronL' : 'chevronR', null, 1.15);
       }
     }
     // --- the wild
