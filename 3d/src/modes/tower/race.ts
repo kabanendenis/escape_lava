@@ -17,7 +17,7 @@ export class Runner {
   state: RunnerState = 'run'; hearts = 3; t = 0;
   node: Node; safe: Node; best = Infinity;
   coins = 0; crystals = 0; finishedAt = 0; place = 1; highest = 0; falls = 0; burns = 0; outAt = 0;
-  vy = 0; boots = 0; magnet = 0; shield = 0; jet = 0;
+  vy = 0; wedge = 0; boots = 0; magnet = 0; shield = 0; jet = 0;
   brain: Brain | null = null;
   readonly from = new THREE.Vector3(); readonly to = new THREE.Vector3(); cannon: Cannon | null = null; flyFor = 1.2;
   readonly intent: MoveIntent = emptyIntent();
@@ -134,7 +134,9 @@ export class Race {
   private check(r: Runner): void {
     const m = r.motor, p = m.pos, g = this.tower.goal;
     if (p.y < this.lava + 0.1 && this.frozen <= 0) { this.burn(r); return; }
-    if (!m.grounded && p.y < r.safe.p.y - 17) { r.falls++; this.launch(r, 'fall'); return; }
+    // Wedged somewhere between stones: falling fast without moving.
+    r.wedge = !m.grounded && m.vel.y < -15 && Math.abs(p.y - m.prev.y) < 0.01 ? r.wedge + 1 : 0;
+    if (r.wedge > 20 || (!m.grounded && p.y < r.safe.p.y - 17)) { r.falls++; r.wedge = 0; this.launch(r, 'fall'); return; }
     if (this.tower.sections[this.tower.sections.length - 1].def.id === 'roof' && p.y > g.p.y - 0.4 && p.y < g.p.y + 5 && (p.x - g.p.x) ** 2 + (p.z - g.p.z) ** 2 < 4.4) { this.home++; r.finishedAt = this.time; r.state = 'home'; r.node = g; r.best = 0; r.place = this.home; this.on.home?.(r); return; }
     if (r.human) for (let i = 0; i < this.crystals.length; i++) { const c = this.crystals[i]; if (!c.got && c.p.distanceToSquared(_v.copy(p).setY(p.y + 1.1)) < 3.4) { c.got = true; r.crystals++; this.on.crystal?.(r, i, c.p); } }
     for (const q of this.powers) { if (q.gone > this.time || q.p.distanceToSquared(_v.copy(p).setY(p.y + 1.1)) > 3) continue; q.gone = this.time + (r.human ? 25 : 6); this.give(r, q.kind); this.on.power?.(r, q.kind, q.p); }

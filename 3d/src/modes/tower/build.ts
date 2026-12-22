@@ -109,14 +109,19 @@ export class Builder {
   slab(x: number, top: number, z: number, w: number, l: number, o: { thick?: number; support?: boolean; node?: boolean; safe?: boolean; surface?: Surface; grip?: number } = {}): Node {
     const th = o.thick ?? 1.2, surface = o.surface ?? this.theme.surface;
     this.theme.slab(this, x, top, z, w, l, th);
-    this.solid(x, top - th, top, z, w, l, { surface, grip: o.grip });
+    this.solid(x, top - th, top, z, w, l, { surface, grip: o.grip }); this.fill(x, top, z, w, l);
     if (o.support !== false) this.hold(x, top - th, z, w, l);
     return this.node(x, top, z, w, l, { safe: o.safe ?? true });
+  }
+  /** A slit as wide as a hero between floor and wall would swallow children: planks close it. */
+  private fill(x: number, top: number, z: number, w: number, l: number): void {
+    const gap = x - w / 2 - WALL_X; if (gap < 0.15 || gap > 1.6) return;
+    this.solid(WALL_X + gap / 2, top - 0.6, top - 0.04, z, gap, l, { surface: 'wood' }); for (let j = 0; j < l / 2; j++) this.topped('floor_wood_2x2', WALL_X + gap / 2, top - 0.04, z - l / 2 + 1 + j * 2, { s: [gap / 2, 1, 0.98] });
   }
   /** Planks on beams. */
   wood(x: number, top: number, z: number, w: number, l: number, o: { support?: boolean; safe?: boolean } = {}): Node {
     for (let i = 0; i < w / 2; i++) for (let j = 0; j < l / 2; j++) this.topped('floor_wood_2x2', x - w / 2 + 1 + i * 2, top, z - l / 2 + 1 + j * 2, { rot: (i + j) & 1 ? HALF_PI : 0 });
-    this.solid(x, top - 0.5, top, z, w, l, { surface: 'wood' });
+    this.solid(x, top - 0.5, top, z, w, l, { surface: 'wood' }); this.fill(x, top, z, w, l);
     if (o.support !== false) this.hold(x, top - 0.5, z, w, l);
     return this.node(x, top, z, w, l, { safe: o.safe ?? true });
   }

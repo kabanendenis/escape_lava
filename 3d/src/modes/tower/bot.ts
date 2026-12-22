@@ -8,6 +8,7 @@ import type { Node } from './build';
 import { present, topOf, type NavHazard, type NavLink } from './nav';
 import type { Race, Runner } from './race';
 
+const LANES = [0, -1.9, 1.9, -3.8, 3.8, -0.95, 0.95];
 const V = 9.2, UP = 31, DOWN = 41, J1 = 13.4, J2 = 11.8;
 const _a = new THREE.Vector3(), _t = new THREE.Vector3(), _f = new THREE.Vector3(), _p = new THREE.Vector3(), _f0 = new THREE.Vector3(), _q = new THREE.Vector3();
 
@@ -23,6 +24,8 @@ const flight = (dy: number): number => { const y = Math.min(dy, H1 + H2 - 0.1); 
 const reach1 = (dy: number): number => (dy < H1 - 0.2 ? timeTo(dy, J1) * V - 0.9 : 0);
 const reach2 = (dy: number): number => (dy > H1 + H2 + 1.6 ? 0 : (J1 / UP + timeTo(Math.min(dy - H1, H2 - 0.02), J2)) * V - 1.2);
 
+/** The milder ranks look before they leap. */
+const SLOW = [0, 2.1, 1.75, 1.35, 1, 0.8];
 export type Mood = 'run' | 'wait' | 'cheer' | 'shove';
 export class Brain {
   mood: Mood = 'run'; link: NavLink | null = null;
@@ -34,25 +37,25 @@ export class Brain {
   private at: Node | null = null; private pause = 0; private repick = 0; private readonly noise = new Map<NavLink, number>();
   private jumps = 1; private dashes = 1; private hold = false; private forget = false; private left = false; private wasUp = 0;
   private aim: Node | null = null; private airFor = 0; private seen: NavHazard | null = null; /** already on the way through this one */ private sure: NavHazard | null = null; private sees = true; private armSeen = false; private armRoll = true;
-  private shoveCd = 3; private readonly err = new THREE.Vector2(); private late = 0; private lost = 0; private cheerT = 0;
+  private shoveCd = 3; private pauseDash = 0; private readonly err = new THREE.Vector2(); private late = 0; private lost = 0; private cheerT = 0;
   constructor(private readonly race: Race, readonly r: Runner, private readonly rng: Rng) { this.k = SKILL[r.rank]; }
 
   reset(): void { this.link = null; this.at = null; this.aim = null; this.pause = 0.12 + this.k.reaction; this.airFor = 0; this.lost = 0; }
 
   think(dt: number, t: number, out: MoveIntent): void {
     out.x = out.z = 0; out.jump = out.jumpHeld = out.dash = out.attack = out.attackHeld = out.block = out.use = false;
-    const { r } = this, m = r.motor; this.shoveCd -= dt; this.mood = 'run';
+    const { r } = this, m = r.motor; this.shoveCd -= dt; this.pauseDash -= dt; this.mood = 'run';
     if (r.node !== this.at) this.arrive(r.node); else this.idle += dt;
     if (m.vel.y > 12 && this.wasUp < 1) { this.jumps = 1; this.dashes = 1; } this.wasUp = m.vel.y;
     if (m.state === 'knocked' || m.state === 'climb' || m.state === 'frozen') { this.hold = false; this.aim = null; this.seen = this.sure = null; this.airFor = 0.3; return; }
     if (m.grounded) { this.jumps = this.dashes = 1; this.hold = false; this.left = false; this.airFor = 0; this.aim = null; this.lost = 0; this.ground(dt, t, out); }
     else { this.airFor += dt; this.air(dt, t, out); }
     out.x *= this.k.speed; out.z *= this.k.speed; const l = Math.hypot(out.x, out.z); if (l > 1) { out.x /= l; out.z /= l; }
-    if (m.vel.y > 0 && this.hold) out.jumpHeld = true;
+    if (out.jump || (m.vel.y > 0 && this.hold)) out.jumpHeld = true;
   }
   private arrive(n: Node): void {
     const { rng, k } = this; this.at = n; this.link = null; this.idle = 0; this.repick = 0; this.noise.clear(); this.seen = this.sure = null; this.aim = null; this.left = false;
-    this.pause = n.safe ? k.reaction * rng.range(0.1, 0.9) + (rng.next() < k.mistake * 1.6 ? rng.range(0.3, 1.1) : 0) : k.reaction * rng.range(0, 0.35);
+    this.pause = n.safe ? k.reaction * rng.range(0.2, 1.7) * SLOW[this.r.rank] + (rng.next() < k.mistake * 1.6 ? rng.range(0.3, 1.1) : 0) : k.reaction * rng.range(0, 0.35);
     this.late = rng.range(-1, 1) * k.reaction * 0.55; this.err.set(rng.range(-1, 1) * k.jumpError, rng.range(-1, 1) * k.jumpError);
     if (n.safe && this.lead > 7 && this.r.rank <= 3 && rng.next() < 0.3) this.cheerT = rng.range(1.2, 2.4);
   }
@@ -75,7 +78,8 @@ export class Brain {
   /** Could a jump that starts at time t land? */
   private open(l: NavLink, t: number): boolean {
     if (l.wait && !l.wait(t)) return false; const a = l.from, b = l.to; if (b.crumble && b.crumble.state !== 'solid' && (b.crumble.state === 'gone' || b.crumble.t > 0.2)) return false;
-    topOf(a, t, _f); topOf(b, t + 0.6, _t); const T = flight(_t.y - _f.y); topOf(b, t + T, _t);
+    topOf(a, t, _f); let T = 0.75; for (let i = 0; i < 3; i++) { topOf(b, t + T, _t); T = flight(_t.y - _f.y); } topOf(b, t + T, _t);
+    if (T > 2.4 || Math.abs(flight(_t.y - _f.y) - T) > 0.3) return false;
     if (b.there && (!b.there(t + T) || !b.there(t + T + 0.3))) return false;
     const dy = _t.y - _f.y, gx = Math.max(0, Math.abs(_t.x - _f.x) - a.hx - b.hx), gz = Math.max(0, Math.abs(_t.z - _f.z) - a.hz - b.hz), g = Math.hypot(gx, gz), far = Math.max(reach1(dy) * 0.9, reach2(dy) * 0.86);
     return g <= Math.min(l.gap * (0.95 + this.k.risk * 0.2), far) && dy < 4.9;
@@ -92,7 +96,7 @@ export class Brain {
     if (!this.link || t > this.repick) this.pick(t); const l = this.link; if (!l) return;
     // A rule-maker's trick: whoever stays too long somewhere tries something else.
     if (this.idle > 9 && rng.next() < 0.01) { this.idle = 0; this.noise.clear(); this.link = null; return; }
-    if (l.kind === 'walk') { this.near(l.to, topOf(l.to, t, _t), p, 0.7, _a); if (this.blocked(l, t, p, _a, out)) return; this.go(p, _a.x, _a.z, 1, out); return; }
+    if (l.kind === 'walk') { this.near(l.to, topOf(l.to, t, _t), p, 0.7, _a); if (this.blocked(l, t, p, _a, out)) return; this.go(p, _a.x, _a.z, 1, out); this.weave(l, t, p, out); return; }
     if (l.kind === 'pad' || l.kind === 'cannon') { const v = l.via!; if (l.kind === 'pad' && l.to.there && !this.open(l, t)) return; this.go(p, v.x, v.z, 1, out); return; }
     if (l.kind === 'wind') { const v = l.via!, s = race.tower.section(n.chunk), w = s?.b.winds.find((q) => q.x === v.x && q.z === v.z); void w; this.edge(n, topOf(n, t, _f), v.x, v.z, 0, 0, 0, p, _p); this.go(p, v.x, v.z, 1, out); if (Math.hypot(_p.x - p.x, _p.z - p.z) < 0.5) { out.jump = true; this.hold = true; this.aim = l.to as Node; } return; }
     this.jump(l, t, p, out);
@@ -105,12 +109,13 @@ export class Brain {
     // Back into the frame of the floor as it is now.
     _p.x -= _f.x - _f0.x; _p.z -= _f.z - _f0.z;
     const moving = !!(b.at || n.at || l.wait || b.there || b.crumble), hurry = n.crumble || (n.there && !n.there(t + 0.45)), ok = !moving || this.open(l, t + run + this.late * 0.5) || (hurry && this.idle > 0.35);
+    if (!ok && n.there && !n.there(t + 0.9)) for (const q of n.links) if (q !== l && q.brave <= 1 && this.open(q, t + 0.1)) { this.link = q; this.repick = t + 1.2; return; }
     if (!ok) { this.mood = 'wait'; topOf(n, t, _f); const s = n.spin ? 0.3 : 0.8; _p.x = clamp(_p.x, _f.x - n.hx * s, _f.x + n.hx * s); _p.z = clamp(_p.z, _f.z - n.hz * s, _f.z + n.hz * s); this.go(p, _p.x, _p.z, 0.5, out, true); return; }
     if (this.blocked(l, t, p, _a, out)) return;
     const dx = _p.x - p.x, dz = _p.z - p.z, d = Math.hypot(dx, dz), ex = Math.max(0, Math.abs(_t.x - p.x) - b.hx), ez = Math.max(0, Math.abs(_t.z - p.z) - b.hz), gap = Math.hypot(ex, ez), dy = _t.y - p.y;
     const fast = Math.hypot(m.vel.x, m.vel.z) > 5, easy = fast && gap < reach1(dy) * 0.72 && gap > (dy > 0.6 ? 0.85 : 0) && !n.slope;
     if (d < 0.5 || easy) { this.leap(l, out); const q = Math.hypot(_a.x - p.x, _a.z - p.z) || 1; out.x = (_a.x - p.x) / q; out.z = (_a.z - p.z) / q; }
-    else this.go(p, _p.x + dx * 0.6, _p.z + dz * 0.6, 1, out);
+    else { this.go(p, _p.x + dx * 0.6, _p.z + dz * 0.6, 1, out); if (!moving && !n.spin && !n.slope && (!l.hazards.length || l.hazards.every((h) => h === this.sure || (h.hop && !h.arm)))) this.sprint(d, out); }
   }
   private leap(l: NavLink, out: MoveIntent): void {
     out.jump = true; this.hold = true; this.aim = l.to as Node; this.forget = this.rng.next() < this.k.mistake;
@@ -132,6 +137,14 @@ export class Brain {
   private go(p: THREE.Vector3, x: number, z: number, speed: number, out: MoveIntent, stop = false): void { const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz); if (d < (stop ? 0.18 : 0.05)) return; const s = Math.min(speed, stop ? d * 1.4 : d * 4); out.x = (dx / d) * s; out.z = (dz / d) * s; }
 
   // ---- Hazards ----
+  /** Something rolls at me: run on beside its track. */
+  private weave(l: NavLink, t: number, p: THREE.Vector3, out: MoveIntent): void {
+    if (this.k.dodge < 0.2 || !l.hazards.some((h) => h.arm)) return; const L = Math.hypot(out.x, out.z) || 1, fx = out.x / L, fz = out.z / L, n = this.at!; let best = -1, side = 0;
+    for (const o of LANES) { const x = p.x + fz * o, z = p.z - fx * o; if (Math.abs(x - n.p.x) > n.hx - 0.4 || Math.abs(z - n.p.z) > n.hz + 1) continue; let a = 9; for (const h of l.hazards) if (h.arm) a = Math.min(a, h.arm(t, x, z)); a = Math.min(a, 1.1) - Math.abs(o) * 0.04; if (a > best) { best = a; side = o; } }
+    if (side) { out.x = fx * 0.75 + fz * Math.sign(side) * 0.66; out.z = fz * 0.75 - fx * Math.sign(side) * 0.66; }
+  }
+  /** Good runners dash along whatever is long and clear. */
+  private sprint(d: number, out: MoveIntent): void { const m = this.r.motor; if (this.r.rank >= 4 && d > 4.6 && m.dashReady >= 1 && this.pauseDash <= 0 && Math.hypot(m.vel.x, m.vel.z) > 7) { if (this.rng.next() < (this.r.rank === 5 ? 0.85 : 0.4)) out.dash = true; else this.pauseDash = 0.8; } }
   /** Something ahead would hit: stop in front of it. */
   private blocked(l: NavLink, t: number, p: THREE.Vector3, a: THREE.Vector3, out: MoveIntent): boolean {
     if (!l.hazards.length) return false; const dx = a.x - p.x, dz = a.z - p.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d, v = V * 0.93; let first: NavHazard | null = null, near = Infinity;
@@ -173,6 +186,7 @@ export class Brain {
     const low = lands < 0 && !(gap < 1.1 && apex > _t.y - 2.2 && apex > p.y - 0.01), short = lands >= 0 && gap > lands * V * 0.95 + 0.1;
     if ((low || short) && this.jumps > 0 && (vy < 1.6 || (short && vy < 5)) && this.airFor > 0.12) { if (!this.forget || vy < -13) this.up(out); }
     else if ((low || short) && this.jumps <= 0 && this.dashes > 0 && m.dashReady >= 1 && vy < 2 && gap > 0.8 && p.y > _t.y - 1.6) { this.dashes = 0; out.dash = true; }
+    else if (this.k.risk > 0.6 && this.dashes > 0 && m.dashReady >= 1 && this.airFor > 0.25 && gap > 2.6 && lands > 0.2 && p.y > _t.y + 0.6 && !b.at && this.pauseDash <= 0) { if (this.rng.next() < (this.r.rank === 5 ? 0.8 : 0.35)) { this.dashes = 0; out.dash = true; } else this.pauseDash = 0.7; }
     else if ((low || short) && this.jumps <= 0 && vy < -6 && ++this.lost > 6) { this.lost = 0; const s = this.rescue(t, p, vy); if (s) { this.aim = s; this.link = null; } }
     let dx = _a.x - p.x, dz = _a.z - p.z; const under = p.y + 2.2 < _t.y - 0.9 && vy > -2, R = 0.62;
     // Below the floor: rise beside it, not under it.

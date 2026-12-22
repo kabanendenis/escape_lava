@@ -14,6 +14,8 @@ export interface ChunkDef {
 }
 const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
 const frac = (x: number): number => x - Math.floor(x);
+/** Phase of a swinging thing `d` further along, so that who starts at the right moment runs through all of them in one go. */
+const wave = (d: number, period: number): number => frac(-d / 8.4 / period);
 const defs: ChunkDef[] = [];
 const chunk = (id: string, h: number, from: number, hard: number, build: ChunkDef['build'], exit?: 'across'): void => { defs.push({ id, h, from, hard, build, exit }); };
 
@@ -39,8 +41,8 @@ chunk('crumble', 8, 1, 2, (b, E, X) => {
   for (const z of [8.6, 19.4]) for (const x of [-1.5, 1.5]) b.deco('pillar_1x1x2', x, 1, z, { s: [0.7, 0.8 + (z > 10 ? 0.7 : 0), 0.7] });
 });
 chunk('hammers', 9, 1, 2, (b, E, X) => {
-  const L = b.slab(0, 1, 12, 2, 14), T = 3 - b.d * 0.8, hz = [b.hammer(0, 1, 9, { period: T }), b.hammer(0, 1, 15, { period: T, phase: 0.69 })];
-  if (b.d > 0.6) hz.splice(1, 0, b.hammer(0, 1, 12, { period: T, phase: 0.345 }));
+  const L = b.slab(0, 1, 12, 2, 14), T = 3 - b.d * 0.8, hz = [b.hammer(0, 1, 9, { period: T }), b.hammer(0, 1, 15, { period: T, phase: wave(6, T) })];
+  if (b.d > 0.6) hz.splice(1, 0, b.hammer(0, 1, 12, { period: T, phase: wave(3, T) }));
   const c = b.slab(1, 3, 22, 4, 4), e = b.slab(4.6, 5, 26, 4, 4), f = b.slab(8, 7, 30, 4, 4); b.link(E, L); b.link(L, c, { hazards: hz }); b.chain(c, e, f, X);
   b.coins(0, 1, 7, 0, 1, 17, 5); b.coins(4.6, 5, 26, 8, 7, 30, 3, 1); b.crystal(8, 7.2, 33.6); const s = b.wood(8, 7, 34, 2, 2); b.link(f, s, { brave: 2 }); b.link(s, X); b.bonus(1, 3, 22);
 });
@@ -116,7 +118,7 @@ chunk('gears', 9, 2, 3, (b, E, X) => {
 
 // ---- Danger -----------------------------------------------------------------------------------------------------
 chunk('saws', 9, 1, 3, (b, E, X) => {
-  const T = 4 - b.d * 1.1, F = b.slab(0, 1.2, 11.5, 6, 14), hz = [0, 1, 2].map((i) => b.saw(V(-4.6, 1.2, 7.6 + i * 3.9), V(5, 1.2, 7.6 + i * 3.9), T, i * 0.31));
+  const T = 4 - b.d * 1.1, F = b.slab(0, 1.2, 11.5, 6, 14), hz = [0, 1, 2].map((i) => b.saw(V(-4.6, 1.2, 7.6 + i * 3.9), V(5, 1.2, 7.6 + i * 3.9), T, wave(i * 3.9, T)));
   const c = b.slab(1, 3.2, 21.6, 4, 4), e = b.slab(4.8, 5.2, 25.6, 4, 4), f = b.slab(8, 7.1, 30, 4, 4); b.link(E, F); b.link(F, c, { hazards: hz }); b.chain(c, e, f, X); b.link(e, X, { brave: 0.6, cost: 1 });
   for (let i = 0; i < 3; i++) b.coins(-1.5, 1.2, 9.5 + i * 3.9, 1.5, 1.2, 9.5 + i * 3.9, 2); b.coins(4.8, 5.2, 26, 8, 7.1, 30, 3, 1); b.crystal(6.6, 1.4, 13.4); const s = b.wood(6.6, 1.2, 13.4, 2, 2); b.link(s, F); b.bonus(1, 3.2, 21.6);
 });
@@ -202,7 +204,7 @@ chunk('logs', 8, 2, 3, (b, E, X) => {
 });
 chunk('bouncers', 12, 2, 2, (b, E, X) => {
   const pts: [number, number, number][] = [[0, 0.9, 6.4], [2.6, 3.7, 11.6], [0, 6.5, 16.8], [2.6, 9.3, 22]], n: Node[] = [], vs: THREE.Vector3[] = [];
-  for (const [x, y, z] of pts) { n.push(b.slab(x, y - 0.1, z, 2, 2, { thick: 1 })); if (b.theme.id === 3) { const m = P.mushroom(); m.scale.set(0.9, 0.7, 0.9); b.mesh(m, x, y - 0.35, z); const at = b.to(x, y + 0.25, z); b.ctx.physics.box({ x: at.x, y: at.y, z: at.z }, { x: 2.1, y: 0.7, z: 2.1 }, undefined, { surface: 'grass', bounce: 19.5, noGrab: true, onStand: () => { b.ctx.audio.sfx('pad', { at, jitter: 0.06 }); b.ctx.fx.ring(at, {}); m.userData.k = 1; } }); b.kit.tick((_t, dt) => { const k = (m.userData.k = Math.max(0, (m.userData.k ?? 0) - dt * 2.5)); m.scale.y = 0.7 * (1 - Math.sin(k * 12) * 0.35 * k); }); vs.push(b.to(x, y, z)); } else vs.push(b.pad(x, y, z, 19.5, b.theme.pad)); }
+  for (const [x, y, z] of pts) { n.push(b.slab(x, y - 0.1, z, 2, 2, { thick: 1 })); if (b.theme.id === 3) { const m = P.mushroom(); m.scale.set(0.9, 0.7, 0.9); b.mesh(m, x, y - 0.35, z); const at = b.to(x, y + 0.25, z); b.ctx.physics.box({ x: at.x, y: at.y, z: at.z }, { x: 2.1, y: 0.7, z: 2.1 }, undefined, { surface: 'grass', bounce: 19.5, noGrab: true, onStand: () => { b.ctx.audio.sfx('pad', { at, jitter: 0.06 }); b.ctx.fx.ring(at, {}); m.userData.k = 1; } }); b.kit.tick((_t, dt) => { const k = (m.userData.k = Math.max(0, (m.userData.k ?? 0) - dt * 2.5)); m.scale.y = 0.7 * (1 - Math.sin(k * 12) * 0.35 * k); }); vs.push(b.to(x, y, z)); const top = n[n.length - 1]; top.p.y += 0.6; top.ly += 0.6; top.safe = false; } else vs.push(b.pad(x, y, z, 19.5, b.theme.pad)); }
   b.link(E, n[0], { cost: 0.6 }); for (let i = 0; i < 3; i++) b.link(n[i], n[i + 1], { kind: 'pad', via: vs[i], cost: 1 }); b.link(n[3], X, { kind: 'pad', via: vs[3], cost: 1.2 });
   for (let i = 0; i < 4; i++) { const p = pts[i], q = pts[i + 1] ?? [0, 12, 28]; b.coins((p[0] + q[0]) / 2, q[1] + 1.2, (p[2] + q[2]) / 2, 0, 0, 0, 1); b.kit.coin(b.to(p[0], p[1] + 4.4, p[2] + 0.8)); }
   const s = b.wood(7.6, 6.6, 16.4, 2, 2); b.crystal(7.6, 6.6, 16.4); b.link(s, n[3], { gap: 7 }); b.bonus(7.6, 6.6, 16.4);
@@ -213,7 +215,7 @@ chunk('collapse', 12, 1, 3, (b, E, X) => {
   for (let i = 0; i < 7; i++) b.deco('strut_horizontal', -2, n[i].ly - 0.9, n[i].lz, { s: [1.2, 0.8, 0.8] });
 });
 chunk('gauntlet', 9, 4, 4, (b, E, X) => {
-  const A = b.slab(0, 1, 10.4, 2, 12), T = 2.5 - b.d * 0.3, h1 = b.hammer(0, 1, 7.4, { period: T, spikes: true }), s1 = b.saw(V(-3.6, 1, 10.6), V(5.4, 1, 10.6), T * 1.3, 0.2), h2 = b.hammer(0, 1, 13.8, { period: T, phase: 0.4, spikes: true });
+  const A = b.slab(0, 1, 10.4, 2, 12), T = 2.5 - b.d * 0.3, h1 = b.hammer(0, 1, 7.4, { period: T, spikes: true }), s1 = b.saw(V(-3.6, 1, 10.6), V(5.4, 1, 10.6), T, wave(3.2, T)), h2 = b.hammer(0, 1, 13.8, { period: T, phase: wave(6.4, T), spikes: true });
   const B = b.spin(`platform_4x4x1_${b.theme.ride}`, 1.4, 3, 19, 1.1), C = b.crumble('floor_wood_2x2', 3.6, 4.6, 23.2), D = b.slab(5.4, 6.8, 27, 4, 4); b.link(E, A); b.link(A, B, { hazards: [h1, s1, h2] }); b.chain(B, C, D, X); b.link(B, D, { brave: 0.6, gap: 7, cost: 1.4 }); b.link(E, A);
   b.coins(0, 1, 5.5, 0, 1, 15.5, 5); b.coins(5.4, 6.8, 27, 2, 9, 30, 3, 1); b.crystal(7.6, 3.8, 18.6); const s = b.wood(7.6, 3.6, 18.6, 2, 2); b.link(B, s, { brave: 2 }); b.link(s, C, { gap: 6 }); b.bonus(5.4, 6.8, 27);
 });
