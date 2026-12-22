@@ -59,7 +59,7 @@ export class Climb {
   // ---- Beginning, going on, losing ----
   /** `from` is a place on the way: 0 the foot, 8 the shoulder, 12 the crown. */
   begin(from: number, round = 1): void {
-    this.on = true; this.stones.visible = this.runes.visible = this.crown.visible = this.coreMesh.visible = true; this.at.fill(from); this.safe.fill(from); this.marks.clear(); this.shots.clear(); this.wave = 0; this.open = false; this.top = false; this.rockT = 6; this.script = null; for (const n of this.nodes) { n.k = 0; n.dir = 0; n.wait = 0; }
+    this.on = true; this.t = 0; this.stones.visible = this.runes.visible = this.crown.visible = this.coreMesh.visible = true; this.at.fill(from); this.safe.fill(from); this.marks.clear(); this.shots.clear(); this.wave = 0; this.open = false; this.top = false; this.rockT = 6; this.script = null; for (const n of this.nodes) { n.k = 0; n.dir = 0; n.wait = 0; }
     for (const p of this.players) { p.edge = 5; p.mid.copy(toWorld(0, 0, 1.5, _a)); p.groundAt = (x, z) => this.floor(x, z); } if (from === this.nodes.length - 1) this.arrive(round);
   }
   end(): void { this.on = false; this.top = false; this.open = false; this.script = null; this.wave = 0; this.waveMesh.visible = false; this.fire.active = false; this.halo.visible = false; this.marks.clear(); this.shots.clear(); for (const a of this.arrows) a.remove(); this.arrows = []; this.giant.d.offer(0, null); this.giant.d.offer(1, null); }
@@ -144,7 +144,7 @@ export class Climb {
   view(p: Climber, out: THREE.Vector3): THREE.Vector3 {
     if (this.top) return out.copy(this.core).setY(this.core.y - 0.6); const n = this.nodes[Math.min(this.last(), this.at[p.id] + 1)]; toWorld(n.x, n.y + 1, n.z, out); _b.subVectors(out, p.pos).setY(0); const d = _b.length(); if (d > 0.5) out.addScaledVector(_b.divideScalar(d), 7); out.lerp(_c.copy(this.giant.head), 0.16); out.y = Math.min(out.y, p.pos.y + 4.5); return out;
   }
-  hint(p: Climber): string | null { if (!p.up) return null; if (this.top) return this.open ? s('coreHit', { k: key(this.ctx, p.id, 'attack') }) : null; const n = this.nodes[Math.min(this.last(), this.at[p.id] + 1)]; return n.hand >= 0 && n.k <= 0.02 ? s('grabbed') : this.at[p.id] < 2 ? s('coreRun') : null; }
+  hint(p: Climber): string | null { if (!p.up) return null; if (this.top) return this.open ? s('coreHit', { k: key(this.ctx, p.id, 'attack') }) : null; const n = this.nodes[Math.min(this.last(), this.at[p.id] + 1)]; return n.hand >= 0 && n.k <= 0.02 ? s('grabbed') : this.at[p.id] < 2 && this.t % 14 < 4 ? s('coreRun') : null; }
 
   // ---- A player made of rules, for the simulation ----
   think(p: Climber, skill: number, dt: number): void {
