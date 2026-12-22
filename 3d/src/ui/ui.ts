@@ -87,7 +87,8 @@ export class Ui {
       let i = -1, left = 0, last = performance.now();
       const loop = (now: number): void => {
         if (id !== this.countId) return; const dt = Math.min(100, now - last); last = now; if (!this.modal) left -= dt;
-        if (left <= 0) { i++; if (i > 3) { this.count.replaceChildren(); return; } const go = i === 3; this.count.replaceChildren(h('b', { class: go ? 'go' : '', 'data-t': words[i] }, words[i])); this.sound(go ? 'go' : 'tick'); left = go ? 900 : 750; if (go) ok(); }
+        if (left <= 0) { i++; if (i > 3) { this.count.replaceChildren(); return; } const go = i === 3; this.count.replaceChildren(h('b', { class: go ? 'go' : '', 'data-t': words[i] }, words[i])); const word = this.count.firstElementChild as HTMLElement, over = word.offsetWidth / (this.count.clientWidth * 0.94); if (over > 1) word.style.fontSize = `${parseFloat(getComputedStyle(word).fontSize) / over}px`; // long words on narrow screens
+          this.sound(go ? 'go' : 'tick'); left = go ? 900 : 750; if (go) ok(); }
         requestAnimationFrame(loop);
       }; requestAnimationFrame(loop);
     });

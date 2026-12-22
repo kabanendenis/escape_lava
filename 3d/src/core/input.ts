@@ -28,7 +28,7 @@ export class PlayerInput {
   readonly down = new Set<Action>();
   private readonly fresh = new Set<Action>();
   /** Last device used, so prompts can show the right button. */
-  device: 'keys' | 'pad' | 'touch' = 'keys';
+  device: 'keys' | 'pad' | 'touch' = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys';
   held(a: Action): boolean { return this.down.has(a); }
   /** True once per press. Reading it in fixedUpdate consumes it, so a press is never lost or doubled. */
   pressed(a: Action): boolean { return this.fresh.delete(a); }

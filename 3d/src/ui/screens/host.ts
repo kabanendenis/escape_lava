@@ -30,6 +30,7 @@ export class ScreenHost {
     this.el.addEventListener('pointermove', (e) => { if (e.pointerType === 'touch' || (e.clientX === this.mx && e.clientY === this.my)) return; this.mx = e.clientX; this.my = e.clientY; const f = (e.target as Element).closest<HTMLElement>('[data-f]'); if (f && f !== document.activeElement && !typing() && this.top?.el.contains(f) && !(f as HTMLButtonElement).disabled) { this.hovering = true; f.focus({ preventScroll: true }); this.hovering = false; this.ui.sound('move'); } });
     window.addEventListener('gamepadconnected', () => this.setDevice('gamepad'));
     onLang(() => this.stack.forEach((s) => s.ctx.refresh()));
+    if (matchMedia('(pointer: coarse)').matches) queueMicrotask(() => this.setDevice('touch')); // a phone knows it has no keys before the first tap
   }
   get top(): Open | undefined { return this.stack.at(-1); }
   get open(): boolean { return this.stack.length > 0; }

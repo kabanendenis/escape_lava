@@ -23,7 +23,7 @@ export class View {
       for (const o of fight.men) if (o !== m) { e.plates.set(o, hud.plate({ view, name: o.spec.name, color: this.color(o, m) })); if (o.team !== m.team) e.arrows.set(o, hud.arrow({ view, portrait: o.spec.skin || 'basalt_guardian', color: this.color(o, m) })); }
       const cam = m.hero.camera!; cam.auto = 0; cam.pitch = 0.42; cam.distance = split ? fight.arena.view + 1 : fight.arena.view; cam.height = 1.7; cam.air = fight.arena.air; this.eyes.push(e);
     }
-    this.play();
+    for (const e of this.eyes) e.dash.el.classList.add('dash-ring'); this.play();
   }
   private color(o: Man, me: Man): string { return o.team === 2 ? TEAM[2] : o.team === me.team ? TEAM[0] : TEAM[1]; }
   play(): void { this.mode = 'play'; this.ctx.ui.hud.show(true); this.ctx.engine.setViews(this.eyes.length ? this.eyes.map((e) => e.man.hero.camera!.camera) : [this.cine]); if (!this.eyes.length) this.mode = 'intro'; }
