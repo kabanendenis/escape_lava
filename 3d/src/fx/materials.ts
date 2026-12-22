@@ -96,7 +96,7 @@ const FRAG_ROCK_COLOR = /* glsl */`
   vec3 elMac = texture2D(elNoise, vElW.xz * 0.009 + vElW.y * 0.006).rgb;
   float elLay = texture2D(elNoise, vec2(vElW.y * 0.05 + elMac.r * 0.7, 0.3)).g; // strata
   float elCav = mix(1.0, smoothstep(0.0, 0.14, elR.g), 0.10 + 0.55 * smoothstep(0.45, 0.62, elMac.g)) * (0.45 + 0.55 * smoothstep(0.0, 0.10, elR.r));
-  diffuseColor.rgb *= mix(elRockA, elRockB, clamp(elR.a * 0.45 + (elLay - 0.5) * 1.7 + (elMac.b - 0.4) * 0.9 + 0.12, 0.0, 1.0)) * (0.45 + 0.55 * elCav);
+  diffuseColor.rgb *= mix(elRockA, elRockB, clamp(elR.a * 0.40 + (elLay - 0.5) * 0.8 + (elMac.b - 0.4) * 0.6 + 0.26, 0.0, 1.0)) * (0.45 + 0.55 * elCav);
   {
     // cracks glow where the lava is close underneath
     float hh = vElW.y - elLavaLevel; float heat = elLavaNear() * exp(-max(hh, 0.0) / elRockP.x) * elRockP.y * (1.0 - 0.7 * smoothstep(0.75, 0.97, elGN.y));
@@ -143,7 +143,7 @@ const FRAG_LIGHT = /* glsl */`
       outgoingLight += l * mir * (0.10 + 0.5 * pow(1.0 - max(dot(elN, elVd), 0.0), 3.0));
       // the hot waterline
       float hn = texture2D(elNoise, vec2(vElW.x + vElW.z, vElW.y) * 0.16 + elTime * 0.01).r;
-      float line = exp(-max(hh - 0.10, 0.0) * 5.5 / (0.35 + hn)) * step(-1.5, hh);
+      float line = exp(-max(hh - 0.10, 0.0) * mix(5.0, 20.0, clamp(elN.y, 0.0, 1.0)) / (0.35 + hn)) * step(-1.5, hh); // narrow on beaches, tall on walls
       outgoingLight = mix(outgoingLight, outgoingLight * 0.25, clamp(line * 1.4, 0.0, 0.85) * min(near, 1.0));
       outgoingLight += elHeat(0.22 + 0.42 * line * (0.5 + hn)) * line * line * min(near, 1.0) * 0.9;
     }

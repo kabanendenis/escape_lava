@@ -99,7 +99,7 @@ void main() {
   vec3 ro = vec3(clamp(cameraPosition.x, -uCr.x * 0.6, uCr.x * 0.6), cameraPosition.y, clamp(cameraPosition.z, -uCr.x * 0.6, uCr.x * 0.6));
   float a = dot(d.xz, d.xz), b = dot(ro.xz, d.xz), cc = dot(ro.xz, ro.xz) - uCr.x * uCr.x; float t = (-b + sqrt(max(b * b - a * cc, 0.0))) / max(a, 1e-5);
   vec3 hp = ro + d * t; float wa = atan(hp.x, hp.z);
-  float ragged = (texture2D(elNoise, vec2(wa * 0.318, 0.2)).r - 0.5) * 70.0 + (texture2D(elNoise, vec2(wa * 1.592, 0.6)).a - 0.5) * 22.0;
+  float ragged = (texture2D(elNoise, vec2(wa * 0.318, 0.2)).r - 0.5) * 70.0 + (texture2D(elNoise, vec2(wa * 1.592, 0.6), 2.5).a - 0.5) * 20.0;
   float rimH = uCr.y + ragged;
   if (hp.y > rimH) {
     float e = clamp((d.y - 0.35) / 0.65, 0.0, 1.0); vec3 sky = mix(uMid, uZen, e * e);
@@ -117,10 +117,9 @@ void main() {
     vec4 sm = texture2D(elCrust, q * vec2(0.021, 0.013)); vec4 sn = texture2D(elCrustN, q * vec2(0.021, 0.013)) - 0.5019;
     float flu = texture2D(elNoise, vec2(q.x * 0.0052, q.y * 0.0009)).a; // fluted basalt
     vec3 inw = vec3(-sin(wa), 0.0, -cos(wa)), tn = vec3(cos(wa), 0.0, -sin(wa));
-    float led = texture2D(elNoise, vec2(q.x * 0.0011, q.y * 0.012 + 0.104)).r - step3;
-    vec3 n = normalize(inw - tn * (bn.r * 3.2 + sn.r * 1.6) - vec3(0.0, 1.0, 0.0) * (bn.g * 3.2 + sn.g * 1.6 + led * 14.0));
+    vec3 n = normalize(inw - tn * (bn.r * 2.6 + sn.r * 1.6) - vec3(0.0, 1.0, 0.0) * (bn.g * 3.2 + sn.g * 1.6));
     float strata = texture2D(elNoise, vec2(0.4, q.y * 0.0066 + step3 * 0.09)).g;
-    vec3 alb = mix(vec3(0.060, 0.050, 0.052), vec3(0.34, 0.235, 0.18), clamp(sm.a * 0.4 + strata * 1.1 - 0.45 + (flu - 0.5) * 0.5, 0.0, 1.0)) * (0.35 + 0.65 * smoothstep(0.0, 0.22, big.r)) * (0.5 + 0.5 * smoothstep(0.0, 0.2, sm.r));
+    vec3 alb = mix(vec3(0.060, 0.050, 0.052), vec3(0.34, 0.235, 0.18), clamp(sm.a * 0.4 + strata * 0.55 - 0.17 + (flu - 0.5) * 0.5, 0.0, 1.0)) * (0.35 + 0.65 * smoothstep(0.0, 0.22, big.r)) * (0.5 + 0.5 * smoothstep(0.0, 0.2, sm.r));
     float hh = max(hp.y, 0.0); float up = clamp(hh / uCr.y, 0.0, 1.0);
     // light falls in from the disc of sky; the sunny side of the rim catches the sun
     float cold = (0.22 + 1.6 * up * up) * (0.55 + 0.45 * n.y);
@@ -155,12 +154,12 @@ void main() {
   if (d.y > 0.04) {
     vec3 au = vec3(0.0); float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
     for (int i = 0; i < 18; i++) {
-      float h = 1.0 + (float(i) + jit) * 0.039; vec2 p = d.xz / (d.y + 0.10) * h * 0.55;
-      p += (texture2D(elNoise, p * 0.07 + elTime * 0.0030, 3.0).rg - 0.5) * 2.2;
-      float r = texture2D(elNoise, p * vec2(0.10, 0.17) + vec2(elTime * 0.0011, 0.0)).r; float cur = exp(-pow((r - 0.5) * 21.0, 2.0)) * smoothstep(0.30, 0.62, texture2D(elNoise, p * 0.06 + 0.6, 2.0).g); float ray = 0.25 + 1.5 * pow(texture2D(elNoise, p * vec2(0.62, 0.62) + elTime * 0.006).r, 2.0);
+      float h = 1.0 + (float(i) + jit) * 0.027; vec2 p = d.xz / (d.y + 0.10) * h * 0.55;
+      p += (elSoft(p * 0.07 + elTime * 0.0030).rg - 0.5) * 2.2;
+      float r = texture2D(elNoise, p * vec2(0.10, 0.17) + vec2(elTime * 0.0011, 0.0)).r; float cur = exp(-pow((r - 0.5) * 15.0, 2.0)) * smoothstep(0.30, 0.62, texture2D(elNoise, p * 0.06 + 0.6, 2.0).g); float ray = 0.25 + 1.5 * pow(texture2D(elNoise, p * vec2(0.62, 0.62) + elTime * 0.006).r, 2.0);
       float k = (float(i) + jit) / 18.0; au += cur * ray * mix(vec3(0.10, 1.0, 0.48), vec3(0.16, 0.42, 1.0), smoothstep(0.25, 0.95, k)) * exp(-k * 2.1);
     }
-    col += au * 0.24 * uSk.w * smoothstep(0.04, 0.30, d.y) * smoothstep(1.02, 0.55, d.y);
+    col += au * 0.17 * uSk.w * smoothstep(0.04, 0.30, d.y) * smoothstep(1.02, 0.55, d.y);
   }
   #endif
   if (uSk.x > 0.0 && d.y > 0.03) {

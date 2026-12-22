@@ -57,7 +57,15 @@ varying vec2 vUv; varying vec4 vC; varying float vAdd; varying float vZ; varying
 void main() {
   vec4 t = texture2D(uAtlas, vUv); float a = t.r * vC.a; if (a < 0.004) discard;
   if (elDepthOn > 0.5) a *= clamp((elSceneZ() - vZ) * vSoft, 0.0, 1.0);
+  #ifdef EL_WEATHER
+  vec3 c = vC.rgb;
+  #else
   vec3 c = vC.rgb * mix(1.0, 0.45 + 0.85 * t.g, max(vLit, 0.6)) + vUnder * (1.35 - t.g);
+  #endif
+  // fire: the shaded side of a puff is cooler, so it goes red before it goes dark
+  #ifndef EL_WEATHER
+  if (vLit < 0.5 && vC.r > vC.b * 2.0) c *= mix(vec3(1.0), pow(vec3(t.g * 1.12), vec3(0.7, 2.3, 3.2)), 0.9);
+  #endif
   if (vAdd < 0.99) c = mix(c, elFog(c, vTo), 1.0 - vAdd);
   #ifdef TONE_MAPPING
   c = toneMapping(c);
@@ -81,7 +89,7 @@ void main() {
   float tw = uKind.z > 0.0 ? mix(1.0, smoothstep(-0.2, 0.9, sin(t * (1.0 + r * 2.0) + r * 77.0)), uKind.z) : 1.0;
   vC = vec4(uCol * mix(elSkyColor * 0.5 + elSunColor * 0.26, vec3(1.0), uKind.y), a * tw); vAdd = uKind.y; vUv = (uCell + position.xy * 0.48 + 0.5) / 4.0; vTo = p - cameraPosition;
 }`;
-const W_FRAG = P_FRAG.replace('varying vec3 vUnder; varying float vLit;', '').replace(' * vSoft', '').replace('varying float vSoft;', '').replace(' * mix(1.0, 0.45 + 0.85 * t.g, max(vLit, 0.6)) + vUnder * (1.35 - t.g)', '');
+const W_FRAG = `#define EL_WEATHER\n${P_FRAG.replace('varying vec3 vUnder; varying float vLit;', '').replace(' * vSoft', '').replace('varying float vSoft;', '')}`;
 
 const F_VERT = /* glsl */`
 attribute vec4 a0, a1, a2, a3; uniform float elTime; varying vec2 vP; varying vec4 vC; varying float vK; varying float vKind; varying float vR; varying vec3 vW;
@@ -97,7 +105,7 @@ ${GLSL_ENV} varying vec2 vP; varying vec4 vC; varying float vK; varying float vK
 void main() {
   float r = length(vP); if (r > 1.0) discard; float a; vec3 c; float add = 1.0; float n = texture2D(elNoise, vP * 0.16 + vR).a, m = texture2D(elNoise, vP * 0.35 + vR * 1.7).r;
   if (vKind < 0.5) { // shock ring: thin bright front, soft tail inside
-    float w = mix(0.30, 0.05, vK); a = smoothstep(1.0, 0.965, r) * smoothstep(1.0 - w - 0.12, 1.0 - 0.03, r); a = a * a * (1.0 - vK * vK) * (0.75 + 0.5 * n); c = vC.rgb;
+    float w = mix(0.16, 0.035, vK); a = smoothstep(1.0, 0.975, r) * (0.75 * smoothstep(1.0 - w, 0.985, r) + 0.25 * smoothstep(0.55, 1.0, r)); a = a * a * pow(1.0 - vK, 1.3) * (0.6 + 0.8 * n); c = vC.rgb;
   } else if (vKind < 1.5) { // scorch: black star with glowing cracks that die
     float ray = n * 0.55 + m * 0.45; float ed = 0.42 + 0.62 * ray; a = smoothstep(ed, ed * 0.45, r) * 0.86; float hot = exp(-vK * 9.0) * smoothstep(0.70, 0.92, n + 0.22 * (1.0 - r)) * smoothstep(0.75, 0.1, r);
     c = vec3(0.012, 0.010, 0.010) + elHeat(hot * 0.95) / max(a, 0.2); a = max(a, hot); add = 0.0; a *= smoothstep(1.0, 0.75, vK); c = elFog(c, vW - cameraPosition);

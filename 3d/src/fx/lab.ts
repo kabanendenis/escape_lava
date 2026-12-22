@@ -102,7 +102,7 @@ async function buildBoard(): Promise<void> {
   let next = 0.05; ticks.push((_d, t) => { if (t < next) return; next = t + every; for (const [b, p] of cells) if (!only || only === b) { fx.burst(b, b === 'firework' ? p.clone().setY(7) : p.clone().setY(['dust', 'land', 'jump', 'lava_splash', 'portal'].includes(b) ? 0.05 : 1.2), { floor: 0 }); if (b === 'explosion') fx.decal(p, new THREE.Vector3(0, 1, 0), { size: 3 }); } fx.ring(new THREE.Vector3(-26, 0.05, -8), { kind: 'aim', to: 2.2, life: every }); });
   const tr = fx.trail({ color: '#ffd070', life: 0.3 }), tr2 = fx.trail({ color: '#54e0ff', life: 0.5 }), a = new THREE.Vector3(), b = new THREE.Vector3(); ticks.push((_d, t) => { const w = Math.sin(t * 5) * 1.7; a.set(26 + Math.cos(w) * 0.8, 1.5 + Math.sin(w) * 0.8, -11); b.set(26 + Math.cos(w) * 2.8, 1.5 + Math.sin(w) * 2.8, -11.4); tr.push(a, b); a.set(Math.sin(t * 1.5) * 24, 0.35, -15 + Math.cos(t * 3)); b.copy(a); b.x += 0.1; b.z += 0.9; tr2.push(a, b); });
   if (!P.get('clean')) { const box = document.createElement('div'); document.body.append(box); const v = new THREE.Vector3(); const els = names.map(([n, p]) => { const e = document.createElement('div'); e.textContent = n; e.style.cssText = 'position:fixed;font:11px ui-monospace,monospace;color:#fff;text-shadow:0 1px 2px #000;transform:translate(-50%,0)'; box.append(e); return [e, p] as const; }); ticks.push(() => { for (const [e, p] of els) { v.copy(p).setY(0).project(cam); e.style.left = `${(v.x * 0.5 + 0.5) * innerWidth}px`; e.style.top = `${(0.5 - v.y * 0.5) * innerHeight}px`; } }); }
-  look(0, 15, -27, 0, 0.5, 0);
+  look(0, 15, -27, 0, 0.5, 0); const fo = names.find(([n]) => n === P.get('focus')); if (fo) { const d = num('dist', 7); look(fo[1].x + d * 0.25, 1 + d * 0.32, fo[1].z - d, fo[1].x, 1.3 + (P.get('focus') === 'firework' ? 5 : 0), fo[1].z); }
 }
 async function buildMaterials(): Promise<void> {
   fx.createLava({ level: -1.2 }); const floor = new THREE.Mesh(new THREE.BoxGeometry(26, 1, 14).translate(0, -0.5, 0), rockMaterial()); floor.receiveShadow = floor.castShadow = true; scene.add(floor);
@@ -137,7 +137,7 @@ let paused = false; win.__pause = (v: boolean): void => { paused = v; }; win.__s
   if (sceneName === 'split' || P.get('views') === '2') { cam2.position.set(-14, 4, -26); cam2.lookAt(0, 2, -8); views = [{ camera: cam, x: 0, y: 0, w: 0.5, h: 1 }, { camera: cam2, x: 0.5, y: 0, w: 0.5, h: 1 }]; }
   // only what the camera could not see yet has to be simulated
   const warm = num('t', 2); for (let i = 0; i < warm * 30; i++) { time += 1 / 30; for (const f of ticks) f(1 / 30, time); fx.update(1 / 30, cam); }
-  const rnd = performance.now(); step(1 / 60); gl.finish(); step(1 / 60); console.log(`[shot] built ${(rnd - t0).toFixed(0)} ms, first frame ${(performance.now() - rnd).toFixed(0)} ms`); cpuFx = cpuAll = frames = 0;
+  const rnd = performance.now(); step(1 / 60); gl.finish(); step(1 / 60); P.has('freeze') && (paused = true); console.log(`[shot] built ${(rnd - t0).toFixed(0)} ms, first frame ${(performance.now() - rnd).toFixed(0)} ms`); cpuFx = cpuAll = frames = 0;
   const note = document.getElementById('n')!; let last = performance.now(), nt = 0; const link = (k: string, v: string): string => { const u = new URLSearchParams(location.search); u.set(k, v); return `<a href="?${u}">${v}</a>`; };
   const loop = (now: number): void => {
     requestAnimationFrame(loop); if (paused) { last = now; return; } const dt = Math.min(0.05, (now - last) / 1000); last = now; orbit.update(); step(dt);

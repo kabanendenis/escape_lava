@@ -45,7 +45,7 @@ uniform vec4 uLook; // open, plate scale, glow, time
 struct ElLava { vec3 glow; float t; float crust; vec2 slope; float id; float grain; };
 ElLava elLava(vec2 p, vec2 eye, float dist, float hot) {
   float tm = uLook.w; ElLava o;
-  vec3 n = texture2D(elNoise, p * 0.0105 + tm * vec2(0.0031, -0.0024), 3.6).rgb; // blurred: bends the plates, does not smear them
+  vec3 n = elSoft(p * 0.0105 + tm * vec2(0.0031, -0.0024)).rgb; // blurred: bends the plates, does not smear them
   vec4 m = texture2D(elNoise, p * 0.0029 + vec2(0.31, 0.77) - tm * vec2(0.0009, 0.0006));
   vec2 warp = (n.rg - 0.5) * 8.0;
   float S = 0.0295 / uLook.y;
@@ -210,26 +210,30 @@ ${GLSL_ENV} uniform sampler2D elCrust; uniform sampler2D elCrustN; uniform vec4 
 varying vec3 vW; varying vec3 vN; varying vec3 vT; varying vec3 vB; varying vec2 vF; varying float vA;
 void main() {
   vec3 rel = vW - cameraPosition; vec3 V = -normalize(rel);
-  float steep = 1.0 - abs(vN.y); float st = mix(0.55, 0.17, steep); // falling lava is drawn out into threads
+  float steep = 1.0 - abs(vN.y); float st = mix(0.66, 0.40, steep); // falling lava is drawn out into threads
   float s = vF.y - uFall.x * uLook.w;
   vec2 p = vec2(vF.x, s * st);
-  vec2 wp = (texture2D(elNoise, p * vec2(0.035, 0.03)).rg - 0.5);
-  vec4 c = texture2D(elCrust, p * 0.052 + wp * 0.10);
-  vec4 g = texture2D(elCrustN, p * 0.052 + wp * 0.10) - 0.5019;
-  float n = texture2D(elNoise, p * vec2(0.09, 0.05) + wp * 0.3).a;
-  float th = texture2D(elNoise, vec2(vF.x * 0.22 + wp.x * 0.6, s * st * 0.07)).a;
+  vec2 wp = (elSoft(p * vec2(0.026, 0.026)).rg - 0.5);
+  vec2 q = p * 0.058 + wp * 0.16;
+  vec4 c = texture2D(elCrust, q); vec4 g = texture2D(elCrustN, q) - 0.5019;
+  vec4 d1 = texture2D(elCrust, q * 4.1 + 0.3); vec4 d2 = texture2D(elCrustN, q * 4.1 + 0.3) - 0.5019;
+  float n = texture2D(elNoise, p * vec2(0.085, 0.055) + wp * 0.4).a; // folds
+  float th = texture2D(elNoise, vec2(vF.x * 0.13 + wp.x * 0.5, s * st * 0.022)).a; // long threads
+  float surge = texture2D(elNoise, vec2(vF.x * 0.012, s * 0.020 + 0.4)).r; // hotter and colder waves come down
   float side = abs(vA);
   float rag = texture2D(elNoise, vec2(vF.x * 0.02 + sign(vA) * 0.31, s * 0.055)).r;
   if (side > 0.80 + 0.38 * (rag - 0.35)) discard;
-  float w = 0.20 + 0.30 * uLook.x + 0.5 * steep * 0.6;
-  float flake = smoothstep(w, w + 0.07, c.r + (n - 0.5) * 0.25 + side * side * 0.25);
-  float t = 0.72 + (n - 0.5) * 0.62 + (th - 0.55) * 0.75 - side * side * 0.26;
-  float edge = exp(-max(c.r - w, 0.0) * 13.0);
-  t = mix(t, 0.13 + 0.26 * edge + 0.22 * (1.0 - smoothstep(0.0, 0.1, c.g)), flake * 0.95);
-  float foot = smoothstep(uLen - 2.5, uLen, vF.y); t += 0.22 * foot;
-  vec2 sl = g.rg * 1.7 * flake + g.ba * 0.8;
+  float w = 0.10 + 0.34 * uLook.x + 0.9 * (surge - 0.38);
+  float b = c.r + side * side * 0.20;
+  float flake = smoothstep(w, w + 0.05, b);
+  float t = 0.60 + (n - 0.55) * 1.05 + (th - 0.55) * 0.60 - side * side * 0.24 + (surge - 0.5) * 0.5 + (d1.a - 0.5) * 0.26 - 0.10 * (1.0 - smoothstep(0.0, 0.14, d1.g));
+  t = max(t, 0.26); t = t < 0.66 ? t : 0.66 + 0.30 * (1.0 - exp(-(t - 0.66) * 2.4));
+  float edge = exp(-max(b - w, 0.0) * 12.0);
+  t = mix(t, 0.05 + 0.27 * edge + 0.30 * (1.0 - smoothstep(0.0, 0.10, c.g)) * (0.4 + edge), flake);
+  float foot = smoothstep(uLen - 2.5, uLen, vF.y); t += 0.20 * foot;
+  vec2 sl = g.rg * 2.0 * flake + g.ba * 0.8 + d2.ba * 1.2;
   vec3 N = normalize(vN - vB * sl.x - vT * sl.y * st);
-  vec3 alb = mix(vec3(0.022), vec3(0.07, 0.06, 0.055), c.a) * flake;
+  vec3 alb = mix(vec3(0.012), vec3(0.050, 0.044, 0.042), d1.a) * flake;
   vec3 col = elHeat(t) * uLook.z + alb * (elSunColor * max(dot(N, elSunDir), 0.0) * 0.32 + elSkyColor * 0.6);
   col += elSunColor * pow(max(dot(N, normalize(V + elSunDir)), 0.0), 40.0) * 0.05 * flake;
   gl_FragColor = vec4(elFog(min(col, vec3(9.0)), rel), 1.0);
