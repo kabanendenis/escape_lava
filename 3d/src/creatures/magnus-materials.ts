@@ -13,17 +13,19 @@ export interface MagnusUniforms {
   uFurnace: { value: number };
   uFrozen: { value: number };
   uFlash: { value: number };
+  /** World height of the lava, for the glow it throws on the undersides. */
+  uFloor: { value: number };
   uGaze: { value: THREE.Vector4 };
   uPupil: { value: number };
   uRockTex: { value: THREE.Texture }; uLavaTex: { value: THREE.Texture };
 }
 export const magnusUniforms = (t: MagnusTextures): MagnusUniforms => ({
-  uTime: { value: 0 }, uMood: { value: 0.4 }, uPuff: { value: 0 }, uFurnace: { value: 0 }, uFrozen: { value: 0 }, uFlash: { value: 0 },
+  uTime: { value: 0 }, uMood: { value: 0.4 }, uPuff: { value: 0 }, uFurnace: { value: 0 }, uFrozen: { value: 0 }, uFlash: { value: 0 }, uFloor: { value: 0 },
   uGaze: { value: new THREE.Vector4() }, uPupil: { value: 0.5 }, uRockTex: { value: t.rock }, uLavaTex: { value: t.lava },
 });
 
 const COMMON = /* glsl */`
-  uniform float uTime, uMood, uPuff, uFurnace, uFrozen, uFlash;
+  uniform float uTime, uMood, uPuff, uFurnace, uFrozen, uFlash, uFloor;
   vec3 hot(float h) {
     vec3 c = mix(vec3(0.16, 0.008, 0.002), vec3(0.95, 0.075, 0.006), smoothstep(0.0, 0.38, h));
     c = mix(c, vec3(1.0, 0.34, 0.03), smoothstep(0.34, 0.66, h));
@@ -36,14 +38,15 @@ export function rockMaterial(u: MagnusUniforms, detail = 1): THREE.MeshStandardM
   m.name = 'magnus-rock';
   m.defines = { ...m.defines, USE_UV: '' };
   extend(m, `magnus-rock${detail}`, u, (s) => {
-    s.vertexShader = after(s.vertexShader, 'common', `${COMMON} attribute vec4 rockTone; attribute vec4 drift; varying vec4 vTone; varying float vUp;`);
+    s.vertexShader = after(s.vertexShader, 'common', `${COMMON} attribute vec4 rockTone; attribute vec4 drift; varying vec4 vTone; varying float vUp; varying float vH;`);
     s.vertexShader = after(s.vertexShader, 'begin_vertex', /* glsl */`
       vTone = rockTone;
       float bob = sin(uTime * 1.3 + drift.w * 11.0) * (1.0 - uFrozen);
       transformed += drift.xyz * (uPuff * (1.0 + 0.5 * drift.w) + (0.10 + 0.12 * uMood) * bob) * ${detail.toFixed(2)};`);
     s.vertexShader = after(s.vertexShader, 'defaultnormal_vertex', 'vUp = (transpose(mat3(viewMatrix)) * transformedNormal).y;');
+    s.vertexShader = after(s.vertexShader, 'project_vertex', `vH = (modelMatrix * vec4(transformed, 1.0)).y - uFloor;`);
     let f = s.fragmentShader;
-    f = after(f, 'common', `${COMMON} varying vec4 vTone; varying float vUp; uniform sampler2D uRockTex, uLavaTex;`);
+    f = after(f, 'common', `${COMMON} varying vec4 vTone; varying float vUp; varying float vH; uniform sampler2D uRockTex, uLavaTex;`);
     f = after(f, 'map_fragment', /* glsl */`
       vec3 rk = texture2D(uRockTex, vUv * ${(1 / detail).toFixed(2)}).rgb;
       float tooth = step(0.15, vTone.a);
@@ -66,7 +69,8 @@ export function rockMaterial(u: MagnusUniforms, detail = 1): THREE.MeshStandardM
       float ck = texture2D(uLavaTex, vUv * ${(0.55 / detail).toFixed(3)}).r * smoothstep(0.42, 0.62, vTone.g) * (1.0 - tooth);
       ck *= smoothstep(0.10, 0.75, uMood) * pulse;
       float h = max(ember, ck * 0.85) * (1.0 - uFrozen);
-      totalEmissiveRadiance += hot(h) * h * 2.4 + vec3(1.0, 0.93, 0.82) * uFlash + uFrozen * diffuseColor.rgb * vec3(0.10, 0.42, 0.75);`);
+      totalEmissiveRadiance += hot(h) * h * 2.4 + vec3(1.0, 0.93, 0.82) * uFlash + (0.3 + diffuseColor.rgb * 9.0) * vec3(0.30, 0.055, 0.008) * smoothstep(0.35, -0.9, vUp) * exp(-max(vH, 0.0) * 0.035) * (1.0 - uFrozen) + tooth * vec3(0.10, 0.06, 0.025) * (1.0 - uFrozen)
+        + uFrozen * diffuseColor.rgb * vec3(0.10, 0.42, 0.75);`);
     f = f.replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= 0.35 + 0.65 * vTone.r;\n#include <aomap_fragment>');
     s.fragmentShader = f;
   });

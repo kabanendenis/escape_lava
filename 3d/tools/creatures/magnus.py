@@ -15,7 +15,7 @@ RND = np.random.default_rng(11)
 # ================================================================ boulders
 class Rocks:
     def __init__(self):
-        self.V, self.T, self.N, self.C, self.D, self.J, self.n = [], [], [], [], [], [], 0
+        self.V, self.T, self.N, self.C, self.D, self.J, self.A, self.n = [], [], [], [], [], [], [], 0
         self.count = 0
 
     def add(self, planes_n, planes_d, lo, hi, tris, bone, out, k=0.5, kind=0, heat=None, seed=0, shade=1.0, extra=None):
@@ -46,11 +46,13 @@ class Rocks:
         depth = (V - cen) @ o; depth = (depth - depth.min()) / max(np.ptp(depth), 1e-6)
         h = np.zeros(len(V), F) if heat is None else heat(V)
         col = np.stack([np.clip((0.35 + 0.65 * smooth(0.0, 0.6, depth)) * shade, 0, 1), np.full(len(V), tint), np.clip(h, 0, 1), np.full(len(V), kind / 255 * 64)], -1)
-        key = np.concatenate([T.reshape(-1, 1), np.round(CN.reshape(-1, 3) * 14)], 1).astype(np.int64)
+        fn_ = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]])
+        fax = np.repeat(np.abs(fn_).argmax(1), 3)                  # texture axis per face: no stretched streaks on slanted sides
+        key = np.concatenate([T.reshape(-1, 1), np.round(CN.reshape(-1, 3) * 14), fax[:, None]], 1).astype(np.int64)
         _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True)
         src = T.reshape(-1)[first]
         self.V.append(V[src]); self.N.append(CN.reshape(-1, 3)[first]); self.T.append(inv.reshape(-1, 3) + self.n)
-        self.C.append((col[src] * 255).astype(np.uint8)); self.J.append(np.full(len(src), bone))
+        self.C.append((col[src] * 255).astype(np.uint8)); self.J.append(np.full(len(src), bone)); self.A.append(fax[first])
         self.D.append(np.concatenate([np.repeat(o[None], len(src), 0), np.full((len(src), 1), tint * 2 - 1)], 1)); self.n += len(src)
         return True
 
@@ -58,7 +60,7 @@ class Rocks:
         V, T, N, C, D, J = [np.concatenate(x) for x in (self.V, self.T, self.N, self.C, self.D, self.J)]
         # box projection for the tiling rock texture, one axis per face so it never swims
         W = np.zeros((len(V), 4), np.uint8); W[:, 0] = 255
-        ax = np.abs(N).argmax(1)
+        ax = np.concatenate(self.A)
         a = np.where(ax == 0, V[:, 2], V[:, 0]); b = np.where(ax == 1, V[:, 2], V[:, 1])
         off = (D[:, 3:4] * 7.3)
         uv = np.stack([a, b], -1) / 9.0 + off
@@ -135,7 +137,7 @@ def plates(R, fn, mesh, radius, gap, thick, bone_of, tris, group=None, skip=None
         ns, ds = [], []
         for j in nb:
             w = unit(S[j] - S[i]); mid = S[i] + (S[j] - S[i]) * (SR[i] / (SR[i] + SR[j]))
-            ns.append(jitter(w, 4)); ds.append(w @ mid - gap * (0.7 + 0.6 * RND.random()) / 2)
+            w = jitter(w, 5); ns.append(w); ds.append(w @ mid - gap * (0.6 + 0.8 * RND.random()) / 2)
         m = np.nonzero(np.linalg.norm(V - S[i], axis=1) < r * 1.15)[0]
         t = thick * (0.65 + 0.7 * RND.random())
         for j in [None] + list(RND.choice(m, min(7, len(m)), replace=False)):
@@ -284,14 +286,14 @@ def dense(fn, lo, hi, h=1.5, n=5000, keep=None):
 
 # trunk: big slabs in front, a few huge ones behind, nothing under the shoulders and neck
 tm = dense(torso, (-28, -4, -16), (28, 46, 16), keep=lambda P, N: (P[:, 1] > 0.5) & (P[:, 1] < 41) & (arm(P) > -0.5) & (skull(P) > 0.5) & ~((P[:, 2] > 0) & (np.abs(P[:, 0]) < 9.5) & (P[:, 1] > 35)))
-plates(R, torso, tm, lambda P: np.where(P[:, 2] < -3, 5.2, 3.6 + 1.3 * smooth(12, 30, P[:, 1])), 0.45, 3.0, lambda S: np.where(S[:, 1] > 14.5, BI['chest'], BI['waist']), lambda s, n: 110 if s[2] < -3 else 150, deep=3.4, clip=lambda s: [(v(0, 1, 0), 36.6)] if s[2] > 0 and abs(s[0]) < 9.5 else [])
+plates(R, torso, tm, lambda P: np.where(P[:, 2] < -3, 5.2, 3.6 + 1.3 * smooth(12, 30, P[:, 1])), 0.8, 2.3, lambda S: np.where(S[:, 1] > 14.5, BI['chest'], BI['waist']), lambda s, n: 110 if s[2] < -3 else 150, deep=3.4, clip=lambda s: [(v(0, 1, 0), 36.6)] if s[2] > 0 and abs(s[0]) < 9.5 else [])
 for s, c in ((1, 'L'), (-1, 'R')):
     am = dense(arm, (10, 4, -12) if s > 0 else (-42, 4, -12), (42, 48, 24) if s > 0 else (-10, 48, 24), keep=lambda P, N: (torso(P) > 0.2) & (hand_core(hand_can(P)) > 1.6))
     def bone_arm(S):
         w, _ = chain_weights(np.abs(S) * v(1, 1, 1) if s < 0 else S, [SHD, ELB, WRI], [0, 0.01]); return np.where(w[:, 1] > 0.5, BI['armF' + c], BI['armU' + c])
     def bone_arm(S):
         q = S * v(s, 1, 1); d = unit(ELB - SHD); e = unit(WRI - ELB); return np.where((q - ELB) @ unit(d + e) > 0, BI['armF' + c], BI['armU' + c])
-    plates(R, arm, am, lambda P: np.where(P[:, 1] < 15, 3.3, np.where(P[:, 2] < -3, 4.6, 4.2)), 0.4, 2.9, bone_arm, 130, deep=4.6)
+    plates(R, arm, am, lambda P: np.where(P[:, 1] < 15, 3.3, np.where(P[:, 2] < -3, 4.6, 4.2)), 0.75, 2.1, bone_arm, 130, deep=4.6)
     # shoulder crags
     m = np.array([s, 1, 1], F)
     for p, h, r, o in (((20.5, 45.2, -1.5), (4.8, 3.4, 4.4), (8, 10, -22), (0.4, 1, 0)), ((26.2, 41.8, 0.5), (3.6, 3.4, 3.8), (0, 20, -38), (1, 0.8, 0)), ((15.0, 45.0, -4.0), (3.4, 3.0, 3.2), (-6, 0, 6), (0, 1, -0.2)), ((22.5, 48.6, -2.6), (2.0, 3.2, 2.0), (-8, 0, -16), (0.3, 1, -0.2))):
@@ -301,7 +303,7 @@ log('body rocks', R.count, sum(len(t) for t in R.T))
 
 # skull plates on top, sides and back; the face is placed by hand
 sm = dense(skull, (-13, 38, -9), (13, 62, 16), 1.0, keep=lambda P, N: (P[:, 1] > 44) & ((P[:, 2] < 6.5) | (P[:, 1] > 55.5)) & (core_parts(P)[5] > 1.4) & (torso(P) > 0.4))
-plates(R, skull, sm, lambda P: np.where(P[:, 2] < 0, 3.6, 2.7), 0.35, 2.0, lambda S: np.full(len(S), BI['head']), 120, deep=2.8)
+plates(R, skull, sm, lambda P: np.where(P[:, 2] < 0, 3.6, 2.7), 0.6, 1.5, lambda S: np.full(len(S), BI['head']), 120, deep=2.8)
 HB, JB = BI['head'], BI['jaw']
 fr = (0, 0, 1)
 dark = lambda P: P[:, 0] * 0
@@ -360,7 +362,7 @@ def lid(bone, c, sgn, r0, r1, a1):
     CN = corner_normals(P, T, 24)
     m = len(T) * 3
     R.V.append(P[T].reshape(-1, 3)); R.N.append(CN.reshape(-1, 3)); R.T.append(np.arange(m).reshape(-1, 3) + R.n)
-    R.C.append((np.stack([np.array(C)[T].reshape(-1), np.full(m, 0.5), np.zeros(m), np.zeros(m)], -1) * 255).astype(np.uint8)); R.J.append(np.full(m, BI[bone]))
+    R.C.append((np.stack([np.array(C)[T].reshape(-1), np.full(m, 0.5), np.zeros(m), np.zeros(m)], -1) * 255).astype(np.uint8)); R.J.append(np.full(m, BI[bone])); R.A.append(np.repeat(np.abs(CN.reshape(-1, 3, 3).mean(1)).argmax(1), 3))
     R.D.append(np.concatenate([np.repeat(v(0, 0, 0)[None], m, 0), np.zeros((m, 1))], 1)); R.n += m
 
 

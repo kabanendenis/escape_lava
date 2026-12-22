@@ -272,9 +272,9 @@ export class Magnus {
       case 'sweep': {
         const w0 = ramp(t, 0, k * 0.72), sw = ramp(t, k * 0.86, k + 0.55), back = ramp(t, k + 0.75, total), on = w0 * (1 - back), w = w0 * (1 - sw), st = sw * (1 - back);
         // flat hand far out to the side, then a scythe across the front
-        const ang = lerp(0.35, -1.35, sw), r = 33 + 4 * Math.sin(Math.PI * sw);
-        p[c] = lerp(p[c], s * (19.5 + Math.cos(ang + 0.35) * 0 + Math.sin(-ang + 0.9 - 1.0) * 0 + r * Math.cos(0.15 + (1 - ang) * 0.75) - REST_W.x), on);
-        p[c + 1] = lerp(p[c + 1], lerp(4, -3, Math.sin(Math.PI * Math.min(1, sw * 1.2))), on); p[c + 2] = lerp(p[c + 2], r * Math.sin(0.15 + (1 - ang) * 0.75) - 13.5 - 8 * (1 - sw), on);
+        const an = lerp(0.62, 2.55, sw), r = 32 + 4 * Math.sin(Math.PI * sw);
+        p[c] = lerp(p[c], s * (19.5 + r * Math.cos(an) - REST_W.x), on);
+        p[c + 1] = lerp(p[c + 1], lerp(4, -3, Math.sin(Math.PI * Math.min(1, sw * 1.2))), on); p[c + 2] = lerp(p[c + 2], r * Math.sin(an) - 13.5 - 8 * (1 - sw), on);
         p[c + 4] += on * s * lerp(0.95, -0.85, sw); p[c + 5] += on * s * lerp(0.5, 1.15, ramp(sw, 0, 0.3)) * -1; p[c + 6] = lerp(p[c + 6], 0.12, on); p[c + 7] = on * 0.4;
         p[P.waistYaw] += s * (0.42 * w - 0.55 * st); p[P.chestYaw] += s * (0.25 * w - 0.25 * st); p[P.waistRoll] += s * (0.12 * w - 0.10 * st); p[P.waistPitch] += -0.14 * on; p[P.headYaw] += s * (-0.40 * w + 0.35 * st); p[P.headPitch] += 0.08 * on; p[P.y] += -2 * on;
         p[P.jaw] += 0.10 * w + 0.32 * st; p[P.browTilt] += 0.4 * on; p[P.browL] -= 0.3 * on; p[P.browR] -= 0.3 * on; p[P.puff] += 0.25 * st; p[P.furnace] += 0.3 * on; p[P.drum] = 0;
@@ -400,7 +400,7 @@ export class Magnus {
     const bs = p[P.bubble] * 3.2; this.bubble.visible = bs > 0.15; if (this.bubble.visible) this.bubble.scale.setScalar(bs);
     this.frozen = damp(this.frozen, this.base === 'frozen' ? 1 : 0, this.base === 'frozen' ? 9 : 14, dt);
     this.flashV = Math.max(0, this.flashV - dt * 5);
-    u.uTime.value = T; u.uMood.value = clamp(this.moodS * p[P.heat] + Math.max(0, p[P.heat] - 1) * 0.5, 0, 1.4); u.uPuff.value = p[P.puff]; u.uFurnace.value = Math.max(0, p[P.furnace]); u.uFrozen.value = this.frozen; u.uFlash.value = this.flashV * this.flashV * 1.1; u.uPupil.value = clamp(p[P.pupil]);
+    u.uTime.value = T; u.uFloor.value = this.root.position.y; u.uMood.value = clamp(this.moodS * p[P.heat] + Math.max(0, p[P.heat] - 1) * 0.5, 0, 1.4); u.uPuff.value = p[P.puff]; u.uFurnace.value = Math.max(0, p[P.furnace]); u.uFrozen.value = this.frozen; u.uFlash.value = this.flashV * this.flashV * 1.1; u.uPupil.value = clamp(p[P.pupil]);
     this.root.updateMatrixWorld(true);
     tM.copy(this.root.matrixWorld).invert();
     this.drips.update(dt, -1, this.frozen > 0.5 || this.base === 'hidden' ? 0 : 0.5 + this.moodS, this.dripFrom);
@@ -526,7 +526,7 @@ export class MagnusHand {
     for (let i = 0; i < 3; i++) { const l = 1 + (i - 1) * 0.08; turn(this.fing[i * 2] ?? B[`f${i}a`], -q[H.curlA] * l, 0, -(i - 1) * 0.17 * q[H.spread]); turn(this.fing[i * 2 + 1] ?? B[`f${i}b`], -q[H.curlB] * l, 0, 0); }
     turn(B.ta, -q[H.thumb] * 0.5, q[H.thumb] * 0.9, -q[H.thumb] * 0.3 + 0.15 * q[H.spread]); turn(B.tb, -q[H.thumb] * 0.4, q[H.thumb] * 0.8, -q[H.thumb] * 0.3);
     this.frozen = damp(this.frozen, this.state === 'frozen' ? 1 : 0, 10, dt); this.flashV = Math.max(0, this.flashV - dt * 5);
-    u.uTime.value = T; u.uMood.value = clamp(this.mood * q[H.heat], 0, 1.4); u.uPuff.value = q[H.puff] / 0.42; u.uFrozen.value = this.frozen; u.uFlash.value = this.flashV * this.flashV * 1.1;
+    u.uTime.value = T; u.uFloor.value = this.root.position.y; u.uMood.value = clamp(this.mood * q[H.heat], 0, 1.4); u.uPuff.value = q[H.puff] / 0.42; u.uFrozen.value = this.frozen; u.uFlash.value = this.flashV * this.flashV * 1.1;
     this.root.updateMatrixWorld(true); tM.copy(this.root.matrixWorld).invert();
     this.drips.update(dt, -0.5, this.state === 'hidden' || this.frozen > 0.5 ? 0 : 0.7, this.dripFrom);
     const ws = this.root.matrixWorld.getMaxScaleOnAxis();
