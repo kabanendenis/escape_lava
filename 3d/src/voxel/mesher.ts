@@ -226,7 +226,7 @@ function lavaTops(y: number, o: number): void {
       let w = 1, h = 1; while (ok(x + w, z)) w++;
       grow: while (z + h < S) { for (let k = 0; k < w; k++) if (!ok(x + k, z + h)) break grow; h++; }
       for (let q = 0; q < h; q++) seaDone.fill(1, x + (z + q) * S, x + (z + q) * S + w);
-      need(12); const b = 32 | (32 << 6) | (2 << 12);
+      need(12); const b = 32 | (32 << 6) | (2 << 12) | (15 << 24);
       vtx(x, z + h, y + 1, y + 1, b, 0, 0); vtx(x + w, z + h, y + 1, y + 1, b, 0, 0); vtx(x + w, z, y + 1, y + 1, b, 0, 0); vtx(x, z, y + 1, y + 1, b, 0, 0);
       continue;
     }

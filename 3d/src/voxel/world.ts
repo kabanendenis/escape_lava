@@ -53,6 +53,8 @@ export interface VoxelStats {
 
 interface Section {
   i: number; x: number; y: number; z: number; dirty: 0 | 1 | 2; since: number; sent: number; shown: number; flying: number; lavaDirty: boolean; lavaFlying: boolean;
+  /** Rounds spent waiting for a mesh, so that busy sections near the player cannot starve the far ones. */
+  wait: number; lavaWait: number; rank: number;
 }
 interface Batch { left: number; apply: (() => void)[]; at: number }
 
@@ -134,7 +136,7 @@ export class VoxelWorld {
     this.stats.genMs = world.ms; tick(0.25); this.grid.blocks.set(world.blocks); this.lava.set(world.lava); this.spots = world.spots; this.pool.forEach((p, i) => { const m: MeshJob = { kind: 'world', dims, blocks: world.blocks, lava: world.lava, me: i, of: this.pool.length, fancy: o.fancyLeaves ?? true }; p.w.postMessage(m); });
     const lit = new Promise<Extract<LightReply, { kind: 'init' }>>((ok) => { this.lightW.onmessage = (e: MessageEvent<LightReply>) => { if (e.data.kind === 'init') ok(e.data); }; const m: LightJob = { kind: 'init', dims, blocks: world.blocks, lava: world.lava, sun: [this.sunDir.x, this.sunDir.y, this.sunDir.z] }; this.lightW.postMessage(m, [world.blocks.buffer, world.lava.buffer]); });
     const { w, h, d } = dims;
-    for (let y = 0; y < this.ny; y++) for (let z = 0; z < this.nz; z++) for (let x = 0; x < this.nx; x++) this.sections.push({ i: this.sections.length, x: x * S, y: y * S, z: z * S, dirty: 0, since: 0, sent: 0, shown: 0, flying: 0, lavaDirty: false, lavaFlying: false });
+    for (let y = 0; y < this.ny; y++) for (let z = 0; z < this.nz; z++) for (let x = 0; x < this.nx; x++) this.sections.push({ i: this.sections.length, x: x * S, y: y * S, z: z * S, dirty: 0, since: 0, sent: 0, shown: 0, flying: 0, lavaDirty: false, lavaFlying: false, wait: 0, lavaWait: 0, rank: 0 });
     this.makeBatches();
     const all: Promise<void>[] = this.sections.map((s) => new Promise((ok) => this.meshSolid(s, null, () => { tick(0.3 / this.sections.length); ok(); }))); all.push(new Promise((ok) => this.meshLavaSections(this.sections, ok)));
     this.seaMeshed = Math.floor(this.seaShown * 4);
@@ -341,15 +343,15 @@ export class VoxelWorld {
     let soft: Section | null = null, best = Infinity, batch: Batch | null = null, load = 0; for (const p of this.pool) load += p.busy;
     for (const s of this.sections) {
       if (s.dirty === 2 && s.flying < 3) { batch ??= { left: 1, apply: [], at: this.now }; this.meshSolid(s, batch); load++; }
-      else if (s.dirty === 1 && s.flying === 0) { const q = this.near(s); if (q < best) { best = q; soft = s; } }
+      else if (s.dirty === 1 && s.flying === 0) { const q = this.near(s) / (1 + s.wait * s.wait * 0.02); s.wait++; if (q < best) { best = q; soft = s; } }
     }
     if (batch) { if (--batch.left === 0) this.inbox.push(...batch.apply); }
-    if (soft && load < this.pool.length * 2) { this.meshSolid(soft, null); load++; }
+    if (soft && load < this.pool.length * 2) { soft.wait = 0; this.meshSolid(soft, null); load++; }
     if (load >= this.pool.length * 3) return;
     // Lava: a handful of the nearest changed sections together, so their shared edges glide as one.
     const pick = this.lavaPick; pick.length = 0; for (const s of this.sections) if (s.lavaDirty && !s.lavaFlying) pick.push(s);
-    if (!pick.length || this.now - this.lavaAtMs < 60) return; this.lavaAtMs = this.now; if (pick.length > 7) pick.sort((a, b) => this.near(a) - this.near(b));
-    if (pick.length > 8) pick.length = 8; this.meshLavaSections(pick);
+    if (!pick.length || this.now - this.lavaAtMs < 60) return; this.lavaAtMs = this.now; if (pick.length > 8) { for (const s of pick) s.rank = this.near(s) / (1 + s.lavaWait * s.lavaWait); pick.sort((a, b) => a.rank - b.rank); for (let k = 8; k < pick.length; k++) pick[k].lavaWait++; }
+    if (pick.length > 8) pick.length = 8; for (const s of pick) s.lavaWait = 0; this.meshLavaSections(pick);
   }
   private sortedAt = -1; private lavaPick: Section[] = []; private lavaAtMs = 0;
   private syncLight(): void {
