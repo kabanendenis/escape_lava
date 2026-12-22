@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { Ctx } from '../../core/types';
 import { Rng } from '../../core/math';
 import type { Kit } from '../../game/kit';
+import { patchMaterial } from '../../fx/materials';
 import { heightAt, noise, pathAt, snowAt, toLine } from './terrain';
 import { FIELD, JETTY, PADS, PLAZA, PORTALS, RAIL, RECORDS, RIVER, SHOP, TREE, VOLCANO } from './layout';
 
@@ -26,17 +27,47 @@ function scatter(ctx: Ctx, names: string[], count: number, rng: Rng, spot: (x: n
   return names.map((n, i) => { const im = ctx.assets.instanced(n, Math.max(1, lists[i].length)); lists[i].forEach((m, j) => im.setMatrixAt(j, m)); im.count = lists[i].length; im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); im.castShadow = o.shadow !== false; ctx.scene.add(im); return im; });
 }
 
-/** Tufts bend in the wind: a few lines added to whatever the material already does. */
-function windy(mesh: THREE.InstancedMesh, time: { value: number }, power: number): void {
-  const mat = (mesh.material as THREE.Material).clone(), before = mat.onBeforeCompile.bind(mat);
+/** Leaves right in front of the camera melt away, so a tree never hides the hero. */
+function seeThrough(mesh: THREE.InstancedMesh): void {
+  const mat = (mesh.material as THREE.Material).clone(), src = mesh.material as THREE.Material, key = src.customProgramCacheKey.bind(src), before = src.onBeforeCompile.bind(src);
+  mat.onBeforeCompile = (sh, r) => { before(sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+      { float nd = smoothstep(2.5, 6.5, length(vViewPosition)); vec2 c = floor(mod(gl_FragCoord.xy, 4.)); float b = fract(dot(c, vec2(.25, .5)) + .5 * fract(dot(floor(c * .5), vec2(.5, .25)) * 2.) + dot(c, vec2(.0625, .1875))); if (nd < b * .98 + .01) discard; }`); };
+  mat.customProgramCacheKey = () => key() + '|near'; mesh.material = mat;
+}
+
+/** One tuft: seven curved blades, dark at the root and light at the tip. */
+function tuft(): THREE.BufferGeometry {
+  const pos: number[] = [], col: number[] = [], nor: number[] = [], idx: number[] = [], r = new Rng(5), root = new THREE.Color('#3f7a26'), tip = new THREE.Color('#a5d552'), c = new THREE.Color();
+  for (let b = 0; b < 7; b++) {
+    const a = (b / 7) * 6.28 + r.range(-0.3, 0.3), h = r.range(0.34, 0.72), w = r.range(0.045, 0.075), lean = r.range(0.12, 0.34), ox = Math.sin(a) * 0.09, oz = Math.cos(a) * 0.09, base = pos.length / 3;
+    for (const [t, k] of [[0, 1], [0.55, 0.8], [1, 0]] as const) for (const side of k ? [-1, 1] : [0]) {
+      const out = lean * t * t; pos.push(ox + Math.sin(a) * out + Math.cos(a) * w * side * k, h * t, oz + Math.cos(a) * out - Math.sin(a) * w * side * k);
+      c.copy(root).lerp(tip, t * 0.9); col.push(c.r, c.g, c.b); nor.push(Math.sin(a) * 0.25, 0.95, Math.cos(a) * 0.25);
+    }
+    idx.push(base, base + 1, base + 2, base + 1, base + 3, base + 2, base + 2, base + 3, base + 4);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
+  return g;
+}
+/** Meadow in patches. It bends in the wind and steps aside for nobody. */
+function lawn(ctx: Ctx, rng: Rng, time: { value: number }, count: number): void {
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }); patchMaterial(mat, { snow: false });
+  const before = mat.onBeforeCompile.bind(mat), key = mat.customProgramCacheKey.bind(mat);
   mat.onBeforeCompile = (sh, r) => {
     before(sh, r); sh.uniforms.windT = time;
     sh.vertexShader = 'uniform float windT;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-      #ifdef USE_INSTANCING
-      { vec2 wp = instanceMatrix[3].xz; float w = sin(windT*1.7+wp.x*.35+wp.y*.22)*.6+sin(windT*3.1+wp.x*.9)*.25; transformed.xz += vec2(w,w*.5)*${power.toFixed(3)}*max(0.,position.y); }
-      #endif`);
+      { vec2 wp = instanceMatrix[3].xz; float w = sin(windT*1.6+wp.x*.31+wp.y*.2)*.7+sin(windT*3.3+wp.x*1.1)*.3; transformed.xz += vec2(w,w*.6)*.3*position.y*position.y; }`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);');
   };
-  mat.customProgramCacheKey = () => `wind${power}`; mesh.material = mat;
+  mat.customProgramCacheKey = () => key() + '|lawn';
+  const mesh = new THREE.InstancedMesh(tuft(), mat, count), c = new THREE.Color(); let n = 0;
+  for (let i = 0; i < count * 8 && n < count; i++) {
+    const x = rng.range(-60, 60), z = rng.range(-52, 74); if (noise(x * 0.13 + 2, z * 0.13) + noise(x * 0.5, z * 0.5) * 0.5 < 0.02) continue;
+    const h = heightAt(x, z); if (h < 1.45 || h > 9 || Math.hypot(x - VOLCANO.x, z - VOLCANO.z) < 43 || snowAt(x, z, h) > 0.12 || pathAt(x, z) > 0.03 || toLine(x, z, loop, _l).d < 1.6) continue;
+    const k = rng.range(0.75, 1.5); _q.setFromAxisAngle(Y, rng.range(0, 6.28)); _m.compose(_p.set(x, h - 0.03, z), _q, _s.set(k, k * rng.range(0.8, 1.25), k)); mesh.setMatrixAt(n, _m);
+    mesh.setColorAt(n++, c.setHSL(0, 0, rng.range(0.8, 1.05)));
+  }
+  mesh.count = n; mesh.receiveShadow = true; mesh.computeBoundingSphere(); ctx.scene.add(mesh);
 }
 
 export function decorate(ctx: Ctx, kit: Kit, wind: { value: number }): void {
@@ -44,11 +75,12 @@ export function decorate(ctx: Ctx, kit: Kit, wind: { value: number }): void {
 
   // Woods and undergrowth.
   const green = (x: number, z: number, h: number): boolean => h > 1.6 && h < 13 && Math.hypot(x - VOLCANO.x, z - VOLCANO.z) > 38 && snowAt(x, z, h) < 0.3 && noise(x * 0.06 + 9, z * 0.06) > -0.25 && free(x, z, 1.5, 0.02);
-  scatter(ctx, ['Tree_1_A', 'Tree_3_A', 'Tree_3_B', 'Tree_7_A', 'Tree_2_C'], 74, rng, green, { min: 1.1, max: 1.75, solid: 0.35, sink: 0.05 });
-  scatter(ctx, ['Tree_4_A', 'Tree_4_B', 'Tree_4_C'], 34, rng, (x, z, h) => h > 3 && h < 24 && snowAt(x, z, h) > 0.35 && free(x, z, 0.5, 0.02) && Math.hypot(x - TREE.x, z - TREE.z) > 16, { min: 1.1, max: 1.8, solid: 0.35, sink: 0.05 });
-  scatter(ctx, ['Bush_3_A', 'Bush_4_A', 'Bush_2_A', 'Bush_1_D'], Math.round(110 * detail), rng, (x, z, h) => h > 1.4 && h < 10 && snowAt(x, z, h) < 0.2 && free(x, z, -1.5, 0.05), { min: 1.4, max: 2.8, sink: 0.05 });
-  for (const m of scatter(ctx, ['Grass_1_A', 'Grass_1_C', 'Grass_2_A'], Math.round(1500 * detail), rng, (x, z, h) => h > 1.35 && h < 9 && snowAt(x, z, h) < 0.15 && Math.hypot(x - VOLCANO.x, z - VOLCANO.z) > 40 && pathAt(x, z) < 0.05 && toLine(x, z, loop, _l).d > 1.7, { min: 1, max: 1.9, shadow: false })) windy(m, wind, 0.22);
-  scatter(ctx, ['Rock_1_A', 'Rock_3_A', 'Rock_3_F', 'Rock_1_G'], 60, rng, (x, z, h) => h > 0.2 && free(x, z, 0, 0.02), { min: 1, max: 3.2, sink: 0.12 });
+  const trees = scatter(ctx, ['Tree_1_A', 'Tree_3_A', 'Tree_3_B', 'Tree_7_A', 'Tree_2_C'], 70, rng, (x, z, h) => green(x, z, h) && pathAt(x + 3, z) + pathAt(x - 3, z) + pathAt(x, z + 3) + pathAt(x, z - 3) < 0.1 && toLine(x, z, loop, _l).d > 4.5, { min: 1.05, max: 1.6, solid: 0.35, sink: 0.05 });
+  trees.push(...scatter(ctx, ['Tree_4_A', 'Tree_4_B', 'Tree_4_C'], 34, rng, (x, z, h) => h > 3 && h < 24 && snowAt(x, z, h) > 0.35 && free(x, z, 0.5, 0.02) && Math.hypot(x - TREE.x, z - TREE.z) > 16, { min: 1.1, max: 1.8, solid: 0.35, sink: 0.05 }));
+  trees.forEach(seeThrough);
+  scatter(ctx, ['Bush_3_A', 'Bush_4_A', 'Bush_2_A', 'Bush_1_D'], Math.round(90 * detail), rng, (x, z, h) => h > 1.4 && h < 10 && snowAt(x, z, h) < 0.2 && noise(x * 0.09, z * 0.09 + 4) > 0.05 && free(x, z, -1, 0.01), { min: 1.1, max: 2, sink: 0.08 });
+  lawn(ctx, rng, wind, Math.round(5200 * detail));
+  scatter(ctx, ['Rock_1_A', 'Rock_3_A', 'Rock_3_F', 'Rock_1_G'], 60, rng, (x, z, h) => h > 0.2 && free(x, z, 0, 0.02), { min: 0.8, max: 2.1, sink: 0.14 });
   scatter(ctx, ['Rock_3_A', 'Rock_3_F'], 40, rng, (x, z, h) => { const d = Math.hypot(x - VOLCANO.x, z - VOLCANO.z); return d > 14 && d < 44 && h > 8 && free(x, z, 1, 0.02); }, { min: 2, max: 5, sink: 0.25 });
 
   // The square: a New Year tree on snow, presents, lanterns, benches.

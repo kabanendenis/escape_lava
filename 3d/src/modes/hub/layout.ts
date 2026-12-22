@@ -2,7 +2,7 @@
 export const SEA = 0;
 /** Sea bed for wading: a hero is 2.4 tall, so the water ends at the waist. */
 export const BED = -1.15;
-export const VOLCANO = { x: 4, z: 74, r: 50, h: 46, crater: 10, floor: 37 };
+export const VOLCANO = { x: 4, z: 74, r: 52, h: 52, crater: 9, floor: 40 };
 
 export interface Pad { x: number; z: number; r: number; h: number; soft: number }
 export type PortalId = 'tower' | 'slope' | 'arena' | 'flood' | 'dragon';
@@ -40,6 +40,6 @@ export const PATHS: { x: number; z: number }[][] = [
   [{ x: 17, z: -20 }, { x: 30, z: -26 }, { x: 40, z: -30 }],
 ];
 /** The lava river, from the crater's lip to the sea. */
-export const RIVER = [{ x: -8, z: 66 }, { x: -20, z: 56 }, { x: -34, z: 47 }, { x: -48, z: 39 }, { x: -62, z: 28 }, { x: -78, z: 20 }];
+export const RIVER = [{ x: -3.5, z: 70.5 }, { x: -9, z: 65 }, { x: -20, z: 56 }, { x: -34, z: 47 }, { x: -48, z: 39 }, { x: -62, z: 28 }, { x: -70, z: 24 }];
 /** Railway around the plaza, a closed curve. It crosses paths, never portals. */
 export const RAIL = [{ x: 0, z: -33 }, { x: 24, z: -31 }, { x: 27, z: -14 }, { x: 25, z: 6 }, { x: 17, z: 19.5 }, { x: -2, z: 24 }, { x: -18, z: 21 }, { x: -25, z: 6 }, { x: -27, z: -14 }, { x: -23, z: -31 }];

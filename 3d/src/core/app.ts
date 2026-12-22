@@ -133,7 +133,7 @@ export class App {
       console.error(e);
       try { mode?.dispose(); } catch { /* it was only half built */ }
       this.session = null; engine.scene = null; engine.views = []; this.wipe(scene, physics, fx);
-      await load.done(); this.shell.failed(id, e); return;
+      window.__failed = String((e as Error)?.message ?? e); await load.done(); this.shell.failed(id, e); return;
     }
     this.input.enabled = true; this.input.flush(); engine.paused = false;
     engine.resetClock(); engine.perfReset();

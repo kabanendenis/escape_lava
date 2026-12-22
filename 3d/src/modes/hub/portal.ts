@@ -25,7 +25,8 @@ export function portalDisc(radius: number, color: string, color2: string): THREE
       }`,
   });
   discs.push(mat);
-  return new THREE.Mesh(new THREE.CircleGeometry(radius, 40), mat);
+  const m = new THREE.Mesh(new THREE.CircleGeometry(radius, 40), mat); m.renderOrder = 3; // over the sea
+  return m;
 }
 export const tickDiscs = (t: number): void => { for (const m of discs) m.uniforms.t.value = t; };
 export const clearDiscs = (): void => { discs.length = 0; };

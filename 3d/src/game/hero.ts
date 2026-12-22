@@ -28,7 +28,7 @@ export class Hero {
       this.character.react(e, p);
       if (e === 'step') audio.sfx(STEP[this.motor.surface] ?? 'step_stone', { at, volume: vol * 0.45, jitter: 0.12 });
       else if (e === 'jump') { audio.sfx('jump', { at, volume: vol * 0.7, jitter: 0.06 }); fx.burst('jump', at, { count: 6 }); }
-      else if (e === 'airjump') { audio.sfx('double_jump', { at, volume: vol * 0.8, jitter: 0.06 }); fx.ring(at, { radius: 1.3 }); }
+      else if (e === 'airjump') { audio.sfx('double_jump', { at, volume: vol * 0.8, jitter: 0.06 }); fx.ring(at, { to: 1.3 }); }
       else if (e === 'land' && p > 6) { audio.sfx('land', { at, volume: vol * Math.min(1, p / 22), jitter: 0.08 }); fx.burst('land', at, { count: Math.min(16, Math.round(p * 0.7)) }); if (near && p > 24) ctx.engine.shake(0.25); }
       else if (e === 'dash') { audio.sfx('dash', { at, volume: vol * 0.8, jitter: 0.06 }); fx.burst('dash', at, { dir: this.motor.vel }); }
       else if (e === 'climb') audio.sfx('grab_ledge', { at, volume: vol * 0.7 });

@@ -12,7 +12,7 @@ import { Combat } from '../../game/combat';
 import { separate, type CharacterMotor } from '../../game/motor';
 import { weaponFor } from '../../game/loadout';
 import type { EnvPreset } from '../../fx/sky';
-import { rockMaterial } from '../../fx/materials';
+import { groundMaterial } from './ground';
 import { buildSea, buildTerrain, heightAt } from './terrain';
 import { decorate } from './props';
 import { clearDiscs, dropSign, fonts, portalDisc, sign, tickDiscs } from './portal';
@@ -32,21 +32,28 @@ const _v = new THREE.Vector3(), _w = new THREE.Vector3();
 
 class Hub implements GameMode {
   readonly id = 'hub' as const;
-  private ctx!: Ctx; private kit!: Kit; private combat!: Combat; private me!: Hero; private train!: Train; private sea!: ReturnType<typeof buildSea>;
+  private ctx!: Ctx; private kit!: Kit; private combat!: Combat; private me!: Hero; private train!: Train; 
   private npcs: Npc[] = []; private motors: CharacterMotor[] = []; private gates: Gate[] = []; private spots: Spot[] = []; private signs: { sprite: THREE.Sprite; title: Key; sub: Key | null; color: string; width: number; at: THREE.Vector3 }[] = [];
   private cookies: { o: THREE.Object3D; i: number; got: boolean }[] = []; private balls: { l: Loose; home: THREE.Vector3; r: number }[] = []; private goals = 0; private goalWait = 0;
   private wind = { value: 0 }; private t = 0; private rng = new Rng(3); private current: Spot | null = null; private open = false; private portalWait = 1;
   private flight: { t: number; from: THREE.Vector3; to: THREE.Vector3; dur: number; peak: number } | null = null; private cannon!: THREE.Object3D; private wet = 0; private smoke = 0; private unLang: (() => void) | null = null; private live = false; private readonly eye = new THREE.Vector3();
+
+  /** 1 = the camera circles the island behind the title, 0 = it hangs behind the hero. */
+  private far = 0; private farGoal = 0; private farT = 0.4; private readonly fp = new THREE.Vector3(); private readonly fq = new THREE.Quaternion(); private readonly fm = new THREE.Matrix4();
 
   async init(ctx: Ctx, setup: ModeSetup, progress: (p: number) => void): Promise<void> {
     this.ctx = ctx; const { assets, scene, save } = ctx;
     await Promise.all([assets.load(['nature', 'holiday', 'dungeon', 'platformer', 'blocks', 'resources'], (p) => progress(p * 0.8)), fonts()]);
     // The island keeps the player's own time: mornings are bright, evenings glow, nights have stars.
     const hour = new Date().getHours(), env = (setup.env as EnvPreset) ?? (hour >= 8 && hour < 16 ? 'islandDay' : hour >= 16 && hour < 20 ? 'sunset' : 'night');
-    ctx.fx.environment(env);
-    buildTerrain(ctx, (o) => rockMaterial({ ...o, dark: '#c9c4bd', light: '#ffffff', cracks: 0, relief: 0.35, scale: 0.8, snow: false }));
-    this.sea = buildSea(ctx, ctx.fx.sun);
-    ctx.fx.createLava({ shape: 'circle', size: VOLCANO.crater * 2 + 5, center: [VOLCANO.x, VOLCANO.z], level: VOLCANO.floor, open: 0.6 });
+    ctx.fx.environment(env, { noVolcano: true, fog: 0.62 });
+    buildTerrain(ctx, groundMaterial);
+    buildSea(ctx, env === 'night' ? 1 : env === 'sunset' ? 0.5 : 0);
+    ctx.fx.createLava({ shape: 'circle', size: VOLCANO.crater * 2 + 0.8, center: [VOLCANO.x, VOLCANO.z], level: VOLCANO.floor, open: 0.6 });
+    // The river hugs the ground: many points, each a little above the bed, down to the waves.
+    const bed: THREE.Vector3[] = []; for (let i = 0; i + 1 < RIVER.length; i++) for (let k = 0; k < 8; k++) { const x = RIVER[i].x + ((RIVER[i + 1].x - RIVER[i].x) * k) / 8, z = RIVER[i].z + ((RIVER[i + 1].z - RIVER[i].z) * k) / 8; bed.push(new THREE.Vector3(x, i === 0 ? Math.max(VOLCANO.floor - 0.1, heightAt(x, z) + 0.5) : heightAt(x, z) + 0.75, z)); }
+    const wet = bed.findIndex((p) => p.y < 0.75), run = wet > 0 ? bed.slice(0, wet + 1) : bed; run[run.length - 1].y = -0.25; for (let i = 1; i < run.length; i++) run[i].y = Math.min(run[i].y, run[i - 1].y - 0.05);
+    ctx.fx.createLavafall({ points: run, width: 4.4, widthEnd: 7.5, speed: 3, open: 0.6, thickness: 0.05 }); ctx.fx.emitter('steam', { position: run[run.length - 1], scale: 2.2, area: 4 });
     const kit = (this.kit = new Kit(ctx)); this.combat = new Combat(ctx);
     decorate(ctx, kit, this.wind); progress(0.86);
     this.train = new Train(ctx);
@@ -66,6 +73,7 @@ class Hub implements GameMode {
     kit.bodies.push({ motor: this.me.motor, coin: (v) => save.addCoins(v) });
     this.people(); progress(0.97);
     this.me.camera!.snap(this.me.motor, yaw); ctx.engine.setViews([this.me.camera!.camera]);
+    if (setup.title) this.far = this.farGoal = 1;
     this.unLang = onLang(() => this.relabel());
   }
   private worn(): string[] { const e = this.ctx.save.data.equipped; return [e.hat, e.garland, e.trail, e.aura].filter((x): x is string => !!x); }
@@ -133,6 +141,13 @@ class Hub implements GameMode {
   }
 
   start(): void { this.live = true; this.ctx.audio.music('hub'); this.portalWait = 0.6; }
+  signal(name: string): void { if (name === 'play') this.farGoal = 0; }
+  private circle(dt: number, camera: THREE.PerspectiveCamera): void {
+    this.farT += dt * 0.055; this.far = this.farGoal > this.far ? 1 : Math.max(0, this.far - dt / 2.4); if (this.far <= 0) return;
+    const a = Math.PI + Math.sin(this.farT) * 0.95, r = 96, k = 1 - Math.pow(1 - this.far, 3) * (this.far < 1 ? 1 : 0), e = this.far * this.far * (3 - 2 * this.far); void k;
+    this.fp.set(Math.sin(a) * r, 34 + Math.sin(this.farT * 1.7) * 7, 24 + Math.cos(a) * r); this.fm.lookAt(this.fp, _w.set(0, 13, 26), camera.up); this.fq.setFromRotationMatrix(this.fm);
+    camera.position.lerp(this.fp, e); camera.quaternion.slerp(this.fq, e); camera.updateMatrixWorld();
+  }
   private async menu(kind: 'shop' | 'records' | 'gift'): Promise<void> { if (this.open) return; this.open = true; this.ctx.ui.prompt(null); this.current = null; await this.ctx.menu(kind); this.open = false; }
   private async enter(g: Gate): Promise<void> {
     if (this.open) return; this.open = true; this.ctx.ui.prompt(null); this.current = null;
@@ -155,7 +170,7 @@ class Hub implements GameMode {
   fixedUpdate(dt: number): void {
     const { input, save } = this.ctx, me = this.me, m = me.motor; this.t += dt;
     this.kit.step(dt); this.train.step(dt, this.motors); this.combat.step(dt);
-    const w = readIntent(input.player(0), me.camera!.yaw, me.intent), use = w.use;
+    const w = readIntent(input.player(0), me.camera!.yaw, me.intent), use = w.use; if (this.farGoal > 0) Object.assign(w, emptyIntent());
     if (this.flight) this.fly(dt);
     else {
       const wade = m.pos.y < -0.35; m.speedMult = 1;
@@ -163,7 +178,7 @@ class Hub implements GameMode {
       this.combat.control(me.fighter!, w, dt); if (wade) m.speedMult *= 0.6;
       m.step(dt, w); m.push.set(0, 0, 0);
       const out = Math.hypot(m.pos.x, m.pos.z - 22); if (out > 92) m.push.set((-m.pos.x / out) * (out - 92) * 3, 0, (-(m.pos.z - 22) / out) * (out - 92) * 3);
-      if (wade && this.wet <= 0 && m.vel.y < -4) { this.ctx.fx.burst('splash_water', _v.copy(m.pos).setY(0.1)); this.ctx.audio.sfx('splash_water', { at: m.pos }); this.wet = 0.6; } this.wet -= dt;
+      if (wade && this.wet <= 0 && m.vel.y < -4) { this.ctx.fx.burst('snow_puff', _v.copy(m.pos).setY(0.1), { color: 0xc8f4ff, scale: 1.4 }); this.ctx.audio.sfx('splash_water', { at: m.pos }); this.wet = 0.6; } this.wet -= dt;
       const dc = Math.hypot(m.pos.x - VOLCANO.x, m.pos.z - VOLCANO.z);
       if (dc < VOLCANO.crater + 3 && m.pos.y < VOLCANO.floor + 0.3) { this.ctx.fx.burst('lava_splash', m.pos); this.ctx.audio.sfx('splash_lava', { at: m.pos }); m.knock(0, 0, 0, 0.2); m.bounce(36); m.vel.x = -6; m.vel.z = -26; }
       if (m.pos.y < -8) m.teleport({ x: START.x, y: 5, z: START.z });
@@ -177,7 +192,7 @@ class Hub implements GameMode {
       if (n === COOKIES.length) { save.addCoins(1500); this.ctx.ui.banner(s('cookies', { n: 1500 }), { tone: 'gold', seconds: 4 }); this.ctx.audio.sfx('fanfare'); } save.commit();
     }
     this.portalWait -= dt;
-    if (this.live && !this.open && !this.flight) {
+    if (this.live && !this.open && !this.flight && this.far <= 0) {
       for (const g of this.gates) if (this.portalWait <= 0 && Math.abs(m.pos.y - g.pos.y) < 4) { const dx = m.pos.x - g.pos.x, dz = m.pos.z - g.pos.z, along = dx * Math.sin(g.yaw) + dz * Math.cos(g.yaw), side = dx * Math.cos(g.yaw) - dz * Math.sin(g.yaw); if (Math.abs(along) < 0.75 && Math.abs(side) < 2.3) { void this.enter(g); break; } }
       let best: Spot | null = null, bd = 1e9; for (const p of this.spots) { const d = Math.hypot(m.pos.x - p.x, m.pos.z - p.z); if (d < p.r && d < bd && Math.abs(m.pos.y - p.y) < 3.5) { best = p; bd = d; } }
       if (best !== this.current && !this.open) { this.current = best; this.ctx.ui.prompt(best ? s(best.prompt) : null); }
@@ -214,15 +229,14 @@ class Hub implements GameMode {
 
   update(dt: number, alpha: number): void {
     const cam = this.me.camera!, { fx } = this.ctx, now = this.t; this.wind.value = now;
-    cam.update(dt, alpha, this.me.motor, this.ctx.input.player(0)); cam.camera.getWorldPosition(this.eye);
+    cam.update(dt, alpha, this.me.motor, this.ctx.input.player(0)); if (this.far > 0) this.circle(dt, cam.camera); cam.camera.getWorldPosition(this.eye);
     this.me.draw(dt, alpha, this.eye); for (const n of this.npcs) n.hero.draw(dt, alpha, this.eye);
-    this.kit.update(dt); this.sea.update(now); tickDiscs(now); fx.followShadow(this.me.character.root.position);
+    this.kit.update(dt); tickDiscs(now); fx.followShadow(this.me.character.root.position);
     for (const g of this.gates) { g.near = damp(g.near, clamp(1 - (this.me.motor.pos.distanceTo(g.pos) - 3) / 9), 5, dt); g.disc.material.uniforms.power.value = g.near; const k = 1 + g.near * 0.05 + Math.sin(now * 2 + g.pos.x) * 0.012; g.disc.scale.set(k, k, 1); }
     for (const l of this.signs) { const d = l.sprite.position.distanceTo(this.eye); l.sprite.position.y = l.at.y + Math.sin(now * 1.3 + l.at.x) * 0.18; l.sprite.scale.set(l.width, l.sprite.scale.y * (l.width / l.sprite.scale.x), 1).multiplyScalar(clamp(d / 34, 0.72, 1.7)); (l.sprite.material as THREE.SpriteMaterial).opacity = clamp((d - 4) / 5); }
     for (const c of this.cookies) if (!c.got) { c.o.rotation.y = now * 1.8 + c.i; c.o.children[0].position.y = Math.sin(now * 2.4 + c.i) * 0.14; }
     this.smoke -= dt; if (this.smoke <= 0) { this.smoke = 0.22; fx.burst('smoke_puff', this.train.chimney, { count: 1, scale: 0.8 }); }
     if (this.flight && this.flight.t > 0) fx.burst('dash', this.me.character.root.position, { count: 2 });
-    void _w; void RIVER;
   }
   debugState(): Record<string, unknown> { const m = this.me.motor; return { pos: m.pos.toArray().map((v) => +v.toFixed(2)), grounded: m.grounded, state: m.state, prompt: this.current?.prompt ?? null, open: this.open, coins: this.ctx.save.data.coins, goals: this.goals, train: this.train.lead.toArray().map((v) => +v.toFixed(1)), flying: !!this.flight }; }
   dispose(): void { this.unLang?.(); this.me?.dispose(); for (const n of this.npcs) n.hero.dispose(); for (const l of this.signs) dropSign(l.sprite); clearDiscs(); this.ctx.ui.prompt(null); }
