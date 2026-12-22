@@ -68,7 +68,7 @@ class Hub implements GameMode {
 
     const back = save.data.flags.portal as PortalId | undefined, from = PORTALS.find((p) => p.id === back);
     const at = from ? { x: from.px + Math.sin(from.yaw) * 7, z: from.pz + Math.cos(from.yaw) * 7 } : START, yaw = from ? from.yaw : 0;
-    this.me = new Hero(ctx, { at: { x: at.x, y: heightAt(at.x, at.z) + 0.3, z: at.z }, yaw, skin: save.data.equipped.skin, decorations: this.worn(), view: 0 });
+    this.me = new Hero(ctx, { at: { x: at.x, y: heightAt(at.x, at.z) + 0.3, z: at.z }, yaw, skin: save.data.equipped.skin, decorations: this.worn(), armour: save.data.armour, view: 0 });
     this.me.fighter = this.combat.add({ name: save.data.name, team: 0, motor: this.me.motor, character: this.me.character, weapon: weaponFor(save.data.equipped.weapon), human: true });
     this.motors.push(this.me.motor);
     kit.bodies.push({ motor: this.me.motor, coin: (v) => save.addCoins(v) });
@@ -144,7 +144,7 @@ class Hub implements GameMode {
   start(): void { this.live = true; this.ctx.audio.music('hub'); this.portalWait = 0.6; }
   signal(name: string): void {
     if (name === 'play') this.farGoal = 0;
-    if (name === 'dressed') { const e = this.ctx.save.data.equipped, f = this.me.fighter!; f.weapon = weaponFor(e.weapon); this.me.redress({ skin: e.skin, decorations: this.worn() }); this.me.character.anim.once('Cheering', { seconds: 1.4 }); this.ctx.fx.burst('level_up', this.me.motor.pos); }
+    if (name === 'dressed') { const e = this.ctx.save.data.equipped, f = this.me.fighter!; f.weapon = weaponFor(e.weapon); this.me.redress({ skin: e.skin, decorations: this.worn(), armour: this.ctx.save.data.armour }); this.me.character.anim.once('Cheering', { seconds: 1.4 }); this.ctx.fx.burst('level_up', this.me.motor.pos); }
   }
   private circle(dt: number, camera: THREE.PerspectiveCamera): void {
     this.farT += dt * 0.055; this.far = this.farGoal > this.far ? 1 : Math.max(0, this.far - dt / 2.4); if (this.far <= 0) return;
