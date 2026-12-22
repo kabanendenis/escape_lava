@@ -75,7 +75,7 @@ export class Ship extends Arena {
     for (const b of this.balls) if (b.live) {
       const s = b.pos.z < 0 ? this.stern : this.bow; _w.set(0, 1, 0).applyQuaternion(s.mover.quat); const y = this.deckY(b.pos.x, b.pos.z), over = y === null; b.step(dt, over ? 0 : _w.x, over ? 0 : _w.z * 0.5);
       if (over) { b.vel.y -= 32 * dt; b.pos.y += b.vel.y * dt; } else { if (b.pos.y > y + 1.2) { b.vel.y -= 32 * dt; b.pos.y = Math.max(y + 0.95, b.pos.y + b.vel.y * dt); if (b.pos.y <= y + 0.96) { ctx.audio.sfx('hit_heavy', { at: b.pos, pitch: 0.6 }); fxOf(ctx).burst('dust', b.pos); b.vel.y = 0; } } else { b.pos.y = y + 0.95; b.vel.y = 0; } if (Math.abs(b.pos.x) < 1.6 && Math.abs(b.pos.z + 3.2) < 1.6) { b.vel.x += Math.sign(b.pos.x || 1) * 30 * dt; } if (b.pos.z < -6.6) { b.pos.z = -6.6; b.vel.z = Math.abs(b.vel.z) * 0.6; } }
-      b.mesh.position.copy(b.pos); const v = Math.hypot(b.vel.x, b.vel.z); b.hazard.on = v > 2.4 || b.pos.y > (y ?? 0) + 1.3; b.hazard.power = 6 + v * 0.75; if (v > 3) { this.threat(b.pos.x + b.vel.x * 0.25, b.pos.z + b.vel.z * 0.25, 1.9, 0.15); this.threat(b.pos.x + b.vel.x * 0.6, b.pos.z + b.vel.z * 0.6, 1.7, 0.5); }
+      b.mesh.position.copy(b.pos); const v = Math.hypot(b.vel.x, b.vel.z); b.hazard.on = v > 2.4 || b.pos.y > (y ?? 0) + 1.3; b.hazard.power = 6 + v * 0.75; if (v > 3) { this.threat(b.pos.x + b.vel.x * 0.25, b.pos.z + b.vel.z * 0.25, 1.9, 0.15, true); this.threat(b.pos.x + b.vel.x * 0.6, b.pos.z + b.vel.z * 0.6, 1.7, 0.5, true); }
       if (b.pos.y < this.level) { this.lava.splash(b.pos, 1); ctx.audio.sfx('splash_lava', { at: b.pos }); b.live = b.alive = b.hazard.on = false; b.mesh.visible = false; }
     }
   }

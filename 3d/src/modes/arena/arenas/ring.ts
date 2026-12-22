@@ -93,7 +93,7 @@ export class Ring extends Arena {
     if (live && this.spinUp > 0 && this.spinUp <= dt * 1.2) { this.d.ctx.audio.sfx('bell' as never, { at: this.spinner.position, pitch: 0.6 }); this.king.anim.once('Ranged_Magic_Raise', { seconds: 1.4 }); }
     if (this.spin.on && !was) fxOf(this.d.ctx).ring(this.spinner.position, { to: 4 });
     const w = (t > 35 ? 2.05 : 1.5) * this.spinUp; this.spinAngle += w * dt; this.spinner.visible = this.spinUp > 0; this.spinner.position.y = -2.4 + this.spinUp * 2.4 + 0.08; this.spinner.rotation.y = this.spinAngle;
-    if (this.spin.on) for (const s of [0, Math.PI]) for (let k = 1; k <= 2; k++) { const a = this.spinAngle + s + Math.PI / 2 + 0.42 * k; for (const r of [2.4, 5]) this.threat(Math.sin(a) * r, Math.cos(a) * r, 1.5, (0.42 * k) / w); }
+    if (this.spin.on) for (const s of [0, Math.PI]) for (let k = 1; k <= 2; k++) { const a = this.spinAngle + s + Math.PI / 2 + 0.42 * k; for (const r of [2.4, 5]) this.threat(Math.sin(a) * r, Math.cos(a) * r, 1.5, (0.42 * k) / w, true); }
   }
   override draw(dt: number): void { super.draw(dt); this.king.anim.loop(this.king.idle); this.king.anim.update(dt); this.king.outfit.update(dt); }
   override cheer(k: number): void { this.crowd?.cheer(k); if (k > 0.6) this.king.anim.once(k > 0.85 ? 'Cheering' : 'Waving', { seconds: 1.8 }); }

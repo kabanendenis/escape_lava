@@ -16,7 +16,7 @@ export type ArenaId = 'ring' | 'ship' | 'frost' | 'gears';
 export const ARENAS: readonly ArenaId[] = ['ring', 'ship', 'frost', 'gears'];
 export interface ArenaDeps { ctx: Ctx; kit: Kit; combat: Combat; rng: Rng; /** How many fight: small duels start on a smaller floor. */ crowd: number; level: SkillLevel }
 /** A place that will hurt: bots with quick eyes leave it. */
-export interface Threat { x: number; z: number; r: number; /** Seconds until it strikes; 0 = now. */ soon: number }
+export interface Threat { x: number; z: number; r: number; /** Seconds until it strikes; 0 = now. */ soon: number; /** Low enough to jump over. */ low?: boolean }
 
 /** Something that swings, rolls or falls and pushes whoever it meets. Hits keep the credit of the last attacker. */
 export class Hazard {
@@ -64,7 +64,7 @@ export abstract class Arena {
   dispose(): void {}
   protected slab(s: Slabs): Slabs { this.slabs.push(s); for (const x of s.list) this.floors.push(x.tag); return s; }
   protected add<T extends THREE.Object3D>(o: T, shadow = true): T { o.traverse((n) => { if ((n as THREE.Mesh).isMesh) { n.castShadow = shadow; n.receiveShadow = true; } }); this.group.add(o); return o; }
-  protected threat(x: number, z: number, r: number, soon: number): void { this.threats.push({ x, z, r, soon }); }
+  protected threat(x: number, z: number, r: number, soon: number, low = false): void { this.threats.push({ x, z, r, soon, low }); }
 }
 /** Two teams face each other across the middle, in an arc. */
 export function face(team: number, i: number, n: number, r: number, out: THREE.Vector3, axis = 0): number {

@@ -73,13 +73,13 @@ function paint(kind: StoneKind): Painted {
 const lattice4 = lattice(64, 77);
 
 const mats = new Map<string, THREE.MeshStandardMaterial>();
-export function stone(kind: StoneKind, o: { tint?: string; glow?: number; vertexColors?: boolean } = {}): THREE.MeshStandardMaterial {
-  const key = `${kind}|${o.tint ?? ''}|${o.glow ?? 0}|${o.vertexColors ? 1 : 0}`; let m = mats.get(key);
+export function stone(kind: StoneKind, o: { tint?: string; glow?: number; vertexColors?: boolean; /** May snow lie on it? */ snow?: boolean } = {}): THREE.MeshStandardMaterial {
+  const key = `${kind}|${o.tint ?? ''}|${o.glow ?? 0}|${o.vertexColors ? 1 : 0}|${o.snow === false ? 0 : 1}`; let m = mats.get(key);
   if (!m) {
     const p = paint(kind);
     m = new THREE.MeshStandardMaterial({ map: p.map, normalMap: p.normal, color: o.tint ?? '#ffffff', roughness: kind === 'ice' ? 0.16 : kind === 'metal' ? 0.42 : 0.88, metalness: kind === 'metal' ? 0.65 : 0, vertexColors: !!o.vertexColors });
-    if (kind === 'ice') { m.emissive.set('#0d4a66'); m.emissiveIntensity = 0.35; }
-    m.userData.shared = true; m.name = `arena-${kind}`; m = patchMaterial(m) as THREE.MeshStandardMaterial; mats.set(key, m);
+    if (kind === 'ice') { m.emissive.set('#0d4a66'); m.emissiveIntensity = 0.3; }
+    m.userData.shared = true; m.name = `arena-${kind}`; m = patchMaterial(m, { snow: o.snow }) as THREE.MeshStandardMaterial; mats.set(key, m);
   }
   return m;
 }
@@ -154,10 +154,11 @@ export function hullPoints(outline: readonly P2[], top: number, height: number):
 
 /** Merge plain geometries (position, normal, uv) into one. */
 export function join(list: { g: THREE.BufferGeometry; m?: THREE.Matrix4 }[]): THREE.BufferGeometry {
-  const pos: number[] = [], nor: number[] = [], uv: number[] = [];
+  const pos: number[] = [], nor: number[] = [], uv: number[] = [], col: number[] = [];
   for (const { g, m } of list) {
     const q = g.index ? g.toNonIndexed() : g.clone(); if (!q.getAttribute('normal')) q.computeVertexNormals(); if (m) q.applyMatrix4(m);
     const P = q.getAttribute('position').array, M = q.getAttribute('normal').array, U = q.getAttribute('uv')?.array; for (let i = 0; i < P.length; i++) { pos.push(P[i]); nor.push(M[i]); } for (let i = 0; i < (P.length / 3) * 2; i++) uv.push(U ? U[i] : 0);
+    const C = q.getAttribute('color')?.array; if (C) for (let i = 0; i < C.length; i++) col.push(C[i]);
   }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); return g;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); if (col.length === pos.length) g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); return g;
 }
