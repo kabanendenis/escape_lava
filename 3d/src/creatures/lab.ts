@@ -5,7 +5,7 @@ import { BloomEffect, EffectComposer, EffectPass, RenderPass, ToneMappingEffect,
 import { createDragon, loadDragon, type Dragon, type DragonState } from './dragon';
 
 const q = new URLSearchParams(location.search);
-declare global { interface Window { __ready?: boolean; __lab: unknown; __game: unknown } }
+declare global { interface Window { __ready?: boolean; __lab: unknown; __game?: Record<string, unknown> } }
 window.__ready = false;
 if (q.get('ui') === '0') document.body.classList.add('bare');
 
