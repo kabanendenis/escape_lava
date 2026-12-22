@@ -3,6 +3,7 @@
 //   ?sheet=skins&only=cyber,magma&turn=0,2.6,3.14   contact sheet; also sheet=plain | hats | garlands | auras | trails | armour | weapons | shields
 //   &clip=Running_A&speed=9&up=0              pose, and how it moves through the world (capes, wings)
 //   &cols=3&far=1&env=volcano&skin=cyber&hero=knight&zoom=1&beat=0.1&level=12
+//   ?rack=weapon | shield                    the things alone, large
 //   ?perf=8                                   that many fully dressed heroes, prints draw calls and triangles
 import * as THREE from 'three';
 import { Assets, rigOf, type HeroId } from '../../core/assets';
@@ -51,6 +52,14 @@ async function sheet(kind: string): Promise<void> {
   fx.sun.position.set(-14, 24, 26); fx.sun.target.position.set(0, cy, 0); const sc = fx.sun.shadow.camera; Object.assign(sc, { left: -W, right: W, top: W, bottom: -W }); sc.updateProjectionMatrix(); settle();
 }
 
+/** The things themselves, upright, without a hero: every weapon or shield large enough to judge. */
+async function rack(kind: string): Promise<void> {
+  await assets.load(['weapons']); fx.environment((q.get('env') ?? 'volcano') as EnvPreset); const only = list('only'), weapons = kind === 'weapon', ids = (weapons ? WEAPONS.map((w) => w.id).filter((i) => i !== 'none') : [...SHIELDS]).filter((i) => !only.length || only.includes(i));
+  const cols = num('cols', Math.min(8, ids.length)), rows = Math.ceil(ids.length / cols), dx = num('step', weapons ? 1.75 : 1.4), dy = weapons ? 3.6 : 1.6;
+  ids.forEach((id, i) => { const m = weapons ? weaponModel(assets, id)! : shieldModel(assets, id), x = ((i % cols) - (Math.min(cols, ids.length) - 1) / 2) * dx, y = -Math.floor(i / cols) * dy; m.position.set(x, y, 0); m.rotation.y = num('turn', 0.35); scene.add(m); tag(id, new THREE.Vector3(x, y - (weapons ? 1.3 : 0.8), 0)); });
+  const cy = (weapons ? 0.6 : 0) - ((rows - 1) * dy) / 2, tan = Math.tan((camera.fov * Math.PI) / 360), d = Math.max((rows * dy * 0.54) / tan, (cols * dx * 0.55) / (tan * camera.aspect)) / num('zoom', 1); camera.position.set(0, cy, d); camera.lookAt(0, cy, 0); fx.sun.position.set(-14, 24, 26); fx.sun.target.position.set(0, cy, 0);
+}
+
 async function perf(n: number): Promise<void> {
   await assets.load(['heroes', 'skeletons', 'weapons']); fx.environment('volcano'); const named = SKINS.filter((s) => !s.plain), hats = ['frost_hat', 'pumpkin_hat', 'ember_beanie', 'beach_hat'], gar = ['new_year_garland', 'witch_garland', 'sun_garland'], aura = ['guardian_aura', 'winter_aura', 'phantom_aura', 'solar_aura'], t0 = performance.now();
   for (let i = 0; i < n; i++) { const o = dress(assets, { skin: named[i % 13].id, decorations: [hats[i % 4], gar[i % 3], aura[i % 4], 'ember_trail'], armour: 70, fx }); o.model.getObjectByName('handslotr')!.add(weaponModel(assets, 'sword_flame')!); stand(o, (i % 4) * 3 - 4.5, 0, -Math.floor(i / 4) * 3, 0, 'Running_A', i / n); }
@@ -75,5 +84,5 @@ function frame(): void {
   requestAnimationFrame(frame);
 }
 size(); addEventListener('resize', size);
-const job = q.has('cells') ? cellsView(list('cells') as HeroId[]) : q.has('perf') ? perf(num('perf', 8)) : sheet(q.get('sheet') ?? 'skins');
+const job = q.has('cells') ? cellsView(list('cells') as HeroId[]) : q.has('perf') ? perf(num('perf', 8)) : q.has('rack') ? rack(q.get('rack')!) : sheet(q.get('sheet') ?? 'skins');
 job.catch((e: unknown) => console.error(e)).finally(() => { frame(); let n = 0; const wait = () => { if (++n > 6) win.__ready = true; else requestAnimationFrame(wait); }; wait(); });
