@@ -187,7 +187,7 @@ export class Combat {
     if (s === SMASH) {
       // Falls with the blow and bursts on landing.
       if (!f.motor.grounded) { f.motor.vel.y -= 38 * dt; if (f.t > 1.2) f.cancel(); return; }
-      if (f.t < 50) { f.t = 100; this.sweep(f, s, f.weapon.reach + 1.1); this.ctx.fx.ring(f.motor.pos, { radius: f.weapon.reach + 1.6 }); this.ctx.fx.burst('dust', f.motor.pos); this.ctx.audio.sfx('hit_heavy', { at: f.motor.pos }); if (f.human) this.ctx.engine.shake(0.35); return; }
+      if (f.t < 50) { f.t = 100; this.sweep(f, s, f.weapon.reach + 1.1); this.ctx.fx.ring(f.motor.pos, { to: f.weapon.reach + 1.6 }); this.ctx.fx.burst('dust', f.motor.pos); this.ctx.audio.sfx('hit_heavy', { at: f.motor.pos }); if (f.human) this.ctx.engine.shake(0.35); return; }
       if (f.t > 100 + s.rest / sp) f.cancel();
       return;
     }

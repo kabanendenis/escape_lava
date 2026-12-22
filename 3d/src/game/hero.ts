@@ -12,7 +12,7 @@ export interface HeroOptions extends CharacterOptions { at: THREE.Vector3Like; y
 const STEP: Record<string, SfxName> = { stone: 'step_stone', metal: 'step_stone', ice: 'step_snow', snow: 'step_snow', grass: 'step_grass', sand: 'step_grass', wood: 'step_wood' };
 
 export class Hero {
-  readonly motor: CharacterMotor; readonly character: Character; readonly camera: FollowCamera | null;
+  readonly motor: CharacterMotor; character: Character; readonly camera: FollowCamera | null;
   readonly intent: MoveIntent = emptyIntent();
   fighter: Fighter | null = null;
   /** Called after the built-in sounds and dust. */
@@ -28,12 +28,17 @@ export class Hero {
       this.character.react(e, p);
       if (e === 'step') audio.sfx(STEP[this.motor.surface] ?? 'step_stone', { at, volume: vol * 0.45, jitter: 0.12 });
       else if (e === 'jump') { audio.sfx('jump', { at, volume: vol * 0.7, jitter: 0.06 }); fx.burst('jump', at, { count: 6 }); }
-      else if (e === 'airjump') { audio.sfx('double_jump', { at, volume: vol * 0.8, jitter: 0.06 }); fx.ring(at, { radius: 1.3 }); }
+      else if (e === 'airjump') { audio.sfx('double_jump', { at, volume: vol * 0.8, jitter: 0.06 }); fx.ring(at, { to: 1.3 }); }
       else if (e === 'land' && p > 6) { audio.sfx('land', { at, volume: vol * Math.min(1, p / 22), jitter: 0.08 }); fx.burst('land', at, { count: Math.min(16, Math.round(p * 0.7)) }); if (near && p > 24) ctx.engine.shake(0.25); }
       else if (e === 'dash') { audio.sfx('dash', { at, volume: vol * 0.8, jitter: 0.06 }); fx.burst('dash', at, { dir: this.motor.vel }); }
       else if (e === 'climb') audio.sfx('grab_ledge', { at, volume: vol * 0.7 });
       this.onMotor?.(e, p);
     };
+  }
+  /** Another skin or hat without leaving the spot. */
+  redress(o: CharacterOptions): void {
+    const old = this.character; this.character = new Character(this.ctx, o); old.dispose();
+    if (this.fighter) { this.fighter.character = this.character; this.fighter.equip(this.fighter.weapon); }
   }
   draw(dt: number, alpha: number, eye?: THREE.Vector3): void { this.character.update(dt, alpha, this.motor, eye); }
   dispose(): void { this.character.dispose(); this.motor.dispose(); }

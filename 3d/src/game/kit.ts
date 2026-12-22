@@ -110,7 +110,7 @@ export class Kit {
     const o = this.ctx.assets.model(`spring_pad_${color}`), pos = new THREE.Vector3(at.x, at.y, at.z); o.position.copy(pos); this.group.add(o);
     let k = 0;
     const part = this.ctx.assets.part(`spring_pad_${color}`);
-    this.ctx.physics.box({ x: at.x, y: at.y + part.size.y / 2, z: at.z }, part.size, undefined, { surface: 'metal', bounce: power, noGrab: true, onStand: () => { k = 1; this.ctx.audio.sfx('pad', { at: pos, jitter: 0.05 }); this.ctx.fx.ring(pos, { radius: 2.4 }); } });
+    this.ctx.physics.box({ x: at.x, y: at.y + part.size.y / 2, z: at.z }, part.size, undefined, { surface: 'metal', bounce: power, noGrab: true, onStand: () => { k = 1; this.ctx.audio.sfx('pad', { at: pos, jitter: 0.05 }); this.ctx.fx.ring(pos, { to: 2.4 }); } });
     this.ticks.push({ update: (_t, dt) => { if (k <= 0) return; k = Math.max(0, k - dt * 2.4); o.scale.set(1 - 0.15 * k, 1 + Math.sin(k * 14) * 0.5 * k, 1 - 0.15 * k); } });
   }
 
