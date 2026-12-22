@@ -34,7 +34,7 @@ export class Rider {
   item: ItemId | null = null; count = 0; rolling = 0; next: ItemId = 'pepper';
   shield = 0; blind = 0; giant = 0; magnet = 0; magnetTo = -1; pulled = 0; fire = 0;
   coins = 0; place = 1; prog = 0; time = 0; done = false; overs = 0; hits = 0; bestTrick = 0; safe = 0; startHold = 0; topV = 0; wallT = 0; tallySwallow = 0;
-  splits: number[] = [];
+  splits: number[] = []; /** A person's seat ridden by a bot, for checks. */ auto = false;
   /** For drawing: place, forward and up in the world at the last two steps, and height above the ground. */
   readonly p0: V3 = { x: 0, y: 0, z: 0 }; readonly p1: V3 = { x: 0, y: 0, z: 0 }; readonly f0: V3 = { x: 0, y: 0, z: 1 }; readonly f1: V3 = { x: 0, y: 0, z: 1 }; readonly u0: V3 = { x: 0, y: 1, z: 0 }; readonly u1: V3 = { x: 0, y: 1, z: 0 };
   high = 0; tilt = 0;
@@ -92,7 +92,7 @@ export class Sim {
     this.t += dt;
     for (let i = 0; i < this.boxOff.length; i++) if (this.boxOff[i] > 0) this.boxOff[i] -= dt;
     for (const r of this.riders) {
-      if (!r.human || r.done) drive(this, r, dt);
+      if (!r.human || r.done || r.auto) drive(this, r, dt);
       this.ride(r, dt);
     }
     this.contact();
@@ -106,7 +106,7 @@ export class Sim {
     this.wait -= dt;
     for (const r of this.riders) {
       const c = r.ctl;
-      if (!r.human) c.jump = this.wait < r.brain.start;
+      if (!r.human || r.auto) c.jump = this.wait < r.brain.start;
       if (c.jump && !r.wasJump) r.startHold = this.wait; // pressed this long before GO
       r.wasJump = c.jump; r.charge = approach(r.charge, c.jump ? 1 : 0, dt * 3); this.pose(r);
     }
