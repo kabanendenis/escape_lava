@@ -31,13 +31,13 @@ const DEFS: Record<EnvPreset, EnvDef> = {
     exposure: 1.0, contrast: 1.06, saturation: 1.12, vignette: 0.22, shadows: C('#eef4ff'), highlights: C('#fffaf0'), bloom: 0.62,
   },
   sunset: {
-    sunAz: -0.55, sunEl: 0.16, sun: C('#ffb471'), sunI: 4.4, disc: 1.5, discCol: C('#ffa03c', 9), shadow: 0.9,
-    zenith: C('#2a5a8c'), mid: C('#c2876e'), horizon: C('#f2925a', 0.92), horizonSun: C('#ffb454', 1.35), ground: C('#6b3d33'), fogPow: 3.5, fog: 0.0042,
+    sunAz: -0.55, sunEl: 0.16, sun: C('#ffb471'), sunI: 4.4, disc: 1.5, discCol: C('#ff9030', 3.2), shadow: 0.9,
+    zenith: C('#1d4488'), mid: C('#b8705f', 0.9), horizon: C('#f0804a', 0.9), horizonSun: C('#ffb454', 1.35), ground: C('#6b3d33'), fogPow: 3.5, fog: 0.0042,
     hemiSky: C('#8398f0'), hemiGround: C('#7474ac'), hemiI: 1.8, envI: 0.36, rim: C('#ffb884', 0.6),
-    clouds: { cover: 0.47, density: 0.9, scale: 0.00036, seed: 8.4, base: 800, top: 1900, wisp: 0.35 }, cloudLit: C('#ffb06a', 1.45), cloudShade: C('#8c6468', 0.74), cirrus: 0.5,
+    clouds: { cover: 0.47, density: 0.9, scale: 0.00036, seed: 8.4, base: 800, top: 1900, wisp: 0.35 }, cloudLit: C('#ffb06a', 1.45), cloudShade: C('#6a5a78', 0.62), cirrus: 0.55,
     volcano: V({ low: C('#3b3a3a'), rock: C('#2a2026'), rock2: C('#6d4a4a'), lava: 0.8, height: 0.33, seed: 0.62 }), plumeLit: C('#ffae70', 1.15), plumeShade: C('#6e5054', 0.6), plume: [-0.55, 0.8, 1], glow: 0.35,
     hills: C('#8d5a68', 0.75), hillsH: 0.045, stars: 0, aurora: 0, moon: false, crater: false, weather: 'dust', weatherN: 0.5,
-    exposure: 1.04, contrast: 1.05, saturation: 1.08, vignette: 0.28, shadows: C('#e9edff'), highlights: C('#fff8ee'), bloom: 0.8,
+    exposure: 1.02, contrast: 1.09, saturation: 1.12, vignette: 0.28, shadows: C('#e9edff'), highlights: C('#fff8ee'), bloom: 0.8,
   },
   volcano: {
     sunAz: 1.15, sunEl: 0.85, sun: C('#a9c2ee'), sunI: 1.7, disc: 0, discCol: C('#8ea6cc', 1.4), shadow: 0.88,
