@@ -63,7 +63,7 @@ export class Ui {
   private setCalm(on: boolean): void { this.calm = on; this.el.classList.toggle('calm', on); }
   /** A mode that needs controls is running: shows the stick and buttons on touch devices. */
   play(on: boolean): void { this.playing = on; this.updateTouch(); }
-  private updateTouch(): void { const on = this.touchMode === 'on' || (this.touchMode === 'auto' && matchMedia('(pointer: coarse)').matches); this.touch.show(on && this.playing && !this.modal); this.el.classList.toggle('touching', on); }
+  private updateTouch(): void { const on = this.touchMode === 'on' || (this.touchMode === 'auto' && matchMedia('(pointer: coarse)').matches); this.touch.show(on && this.playing && !this.modal); this.el.classList.toggle('touching', on); this.hud.touching = on; }
   /** @internal */ modalChanged_(): void { const m = this.modal; if (m === this.wasModal) return; this.wasModal = m; this.el.classList.toggle('modal', m); this.updateTouch(); this.onModal?.(m); }
   /** Between modes: no widgets, no speech, no countdown. Open screens stay. */
   clear(): void { this.hud.clear(); this.countId++; this.count.replaceChildren(); clearTimeout(this.sayT); clearTimeout(this.bannerT); this.speech.replaceChildren(); this.banners.replaceChildren(); this.prompts.forEach((p) => p.el.remove()); this.prompts.clear(); }
