@@ -243,7 +243,7 @@ export class Dragon {
         this.air(dt, work, 1.05 + work * 0.35);
         p[P.bodyPitch] += this.pitch * 0.85 + 0.06;
         // she leads a turn with her head and drops a shoulder
-        p[P.neckBase] += -0.52 - this.pitch * 0.15; p[P.neckTop] += 0.40 + this.pitch * 0.1; p[P.headPitch] += 0.06;
+        p[P.neckBase] += -0.78 - this.pitch * 0.15; p[P.neckTop] += 0.42 + this.pitch * 0.1; p[P.headPitch] += 0.24;
         p[P.tailPitch] += 0.10; p[P.tailCurl] += 0.02;
         this.tuck(1);
         break;
@@ -270,7 +270,7 @@ export class Dragon {
         const k = DRAGON_TIMING.takeoff.hit;
         const crouch = hump(t, 0, k * 0.75, k * 0.85, k + 0.05), up = snapIn(t, k * 0.9, k + 0.35);
         p[P.bodyY] = -0.55 * crouch + 0.5 * hump(t, k * 0.85, k + 0.15, k + 0.25, 1); p[P.bodyPitch] = -0.10 * crouch + 0.62 * up;
-        p[P.neckBase] = 0.25 * crouch - 0.30 * up; p[P.headPitch] = -0.1 * crouch + 0.05 * up; p[P.tailPitch] = 0.25 * crouch - 0.40 * up; p[P.tailCurl] = 0.05 + 0.08 * up;
+        p[P.neckBase] = 0.25 * crouch - 0.30 * up; p[P.headPitch] = -0.1 * crouch + 0.05 * up; p[P.tailPitch] = 0.25 * crouch + 0.12 * up; p[P.tailCurl] = 0.05 + 0.09 * up;
         // both wings swing up during the crouch and slam down with the jump
         const beat = 1.15 * ramp(t, 0.03, k * 0.85) - 1.85 * fall(t, k * 0.8, k + 0.24) + 0.9 * ramp(t, k + 0.24, DRAGON_TIMING.takeoff.total);
         p[P.flapL] = p[P.flapR] = beat; p[P.foldL] = p[P.foldR] = 0.9 * (1 - ramp(t, 0, k * 0.7)) ; p[P.fanL] = p[P.fanR] = 0.15; p[P.flexL] = p[P.flexR] = -0.35 * hump(t, k * 0.8, k + 0.1, k + 0.24, 0.9);
@@ -285,12 +285,12 @@ export class Dragon {
         this.air(dt, 1.1 * air, 1.9);
         const hit = ring(t, k, 9, 5.5);
         for (let i = P.flapL; i <= P.flexR; i++) p[i] *= air;
-        p[P.bodyPitch] = 0.62 * air - 0.10 * hit; p[P.bodyY] = -0.80 * hit; p[P.chestPitch] = -0.10 * hit;
-        p[P.neckBase] = -0.35 * air - 0.30 * hit; p[P.neckTop] = 0.25 * hit; p[P.headPitch] = -0.10 * air + 0.12 * hit; p[P.tailPitch] = -0.40 * air + 0.3 * hit;
+        p[P.bodyPitch] = 0.62 * air - 0.10 * hit; p[P.bodyY] = 0.75 * air - 0.50 * hit; p[P.chestPitch] = -0.10 * hit;
+        p[P.neckBase] = -0.35 * air - 0.30 * hit; p[P.neckTop] = 0.25 * hit; p[P.headPitch] = -0.10 * air + 0.12 * hit; p[P.tailPitch] = 0.34 * air + 0.3 * hit; p[P.tailCurl] = 0.10 * air;
         const fold = ramp(t, k + 0.05, DRAGON_TIMING.land.total);
         this.foldWings(fold, 0); p[P.flapL] += 0.45 * hump(t, k - 0.05, k + 0.1, k + 0.15, 1.3); p[P.flapR] += 0.45 * hump(t, k - 0.05, k + 0.1, k + 0.15, 1.3);
         // legs reach for the ground
-        this.tuck(0.35 * air);
+        this.tuck(0.12 * air);
         p[P.flZ] += 0.5 * air; p[P.frZ] += 0.5 * air; p[P.hlZ] += 0.7 * air; p[P.hrZ] += 0.7 * air; p[P.flP] = p[P.frP] = p[P.hlP] = p[P.hrP] = -0.35 * air;
         p[P.jaw] = 0.18 * hump(t, k, k + 0.08, k + 0.2, k + 0.6);
         if (t > k && !(this.baseFired & 1)) { this.baseFired |= 1; this.emit('slam', this.root); }
@@ -375,11 +375,11 @@ export class Dragon {
 
   /** Legs carried by the body: front paws folded under the chest, hind legs stretched back. */
   private tuck(k: number): void {
-    const p = this.p;
+    const p = this.p, q = Math.min(1, k * 2);                  // the carried place of the foot fades in with the tuck
     for (let i = 0; i < 4; i++) {
-      const c = FEET[i], s = i % 2 ? -1 : 1, sway = 0.05 * wobble(this.time * 1.4, i);
+      const c = FEET[i], s = (i % 2 ? -1 : 1) * q, sway = 0.05 * wobble(this.time * 1.4, i);
       p[c + 4] = k;
-      if (i < 2) { p[c] = -0.22 * s; p[c + 1] = 1.30 + sway; p[c + 2] = 0.35 + sway; p[c + 3] = 1.35 * k; } else { p[c] = -0.30 * s; p[c + 1] = 1.72 + sway; p[c + 2] = -2.35 + sway; p[c + 3] = 1.95 * k; }
+      if (i < 2) { p[c] = -0.22 * s; p[c + 1] = (1.30 + sway) * q; p[c + 2] = (0.35 + sway) * q; p[c + 3] = 1.35 * k; } else { p[c] = -0.30 * s; p[c + 1] = (1.72 + sway) * q; p[c + 2] = (-2.35 + sway) * q; p[c + 3] = 1.95 * k; }
     }
   }
 

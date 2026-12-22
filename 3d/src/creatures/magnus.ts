@@ -445,6 +445,8 @@ export interface HandPlayOptions { /** Height of the platform top above the lava
 export interface HandOptions { shadows?: boolean; mood?: number; patch?: (m: THREE.Material) => void; onEvent?: (e: HandEvent, at: THREE.Vector3) => void }
 export const HAND_TIMING = { rise: { hit: 0.35, total: 1.1 }, grab: { hit: 0.85, total: 0.85 }, slam: { hit: 1.0, total: 2.0 }, sweep: { hit: 0.9, total: 2.0 }, sink: { hit: 0.5, total: 1.1 }, hurt: { hit: 0, total: 0.7 } } as const;
 
+// Where the forearm pivot goes so that the flat palm rests on the platform.
+const SLAM_Y = 7.05, SLAM_Z = -5.5;
 const enum H { y, z, x, pitch, yaw, roll, handPitch, handYaw, handRoll, curlA, curlB, thumb, spread, puff, heat, count }
 
 export class MagnusHand {
@@ -512,8 +514,8 @@ export class MagnusHand {
       }
       case 'slam': {
         const k = HAND_TIMING.slam.hit, up = ramp(t, 0, k * 0.6), dn = fall(t, k * 0.80, k), back = ramp(t, k + 0.45, HAND_TIMING.slam.total), hang = hump(t, k * 0.5, k * 0.68, k * 0.78, k * 0.84), j = ring(t, k, 18, 8), st = dn * (1 - back), wd = up * (1 - dn);
-        p[H.y] = 5.5 * wd + (h + 9.8) * st + 1.2 * hang + 0.6 * j * st; p[H.pitch] = -0.34 * wd - 0.10 * hang + 1.46 * st; p[H.handPitch] = -0.42 * wd + 0.10 * st; p[H.curlA] = 0.05 + 0.10 * st; p[H.curlB] = 0.10; p[H.spread] = 1.0 * Math.max(wd, st); p[H.thumb] = -0.2; p[H.puff] += 0.55 * Math.max(0, j) + 0.1 * wd; p[H.heat] = 1 + 0.6 * (wd + st);
-        p[H.z] = -1.5 * wd;
+        p[H.y] = 5.5 * wd + (h + SLAM_Y) * st + 1.2 * hang + 0.6 * j * st; p[H.pitch] = -0.34 * wd - 0.10 * hang + 1.22 * st; p[H.handPitch] = -0.42 * wd + 0.35 * st; p[H.curlA] = 0.05 + 0.10 * st; p[H.curlB] = 0.10; p[H.spread] = 1.0 * Math.max(wd, st); p[H.thumb] = -0.2; p[H.puff] += 0.55 * Math.max(0, j) + 0.1 * wd; p[H.heat] = 1 + 0.6 * (wd + st);
+        p[H.z] = -1.5 * wd + SLAM_Z * st;
         if (t > 0.1) this.once(1, 'windup'); if (t > k) this.once(2, 'slam'); if (t > HAND_TIMING.slam.total) { this.play('idle', { blend: 0.4 }); this.emit('end', this.palm); }
         break;
       }

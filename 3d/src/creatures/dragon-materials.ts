@@ -77,6 +77,8 @@ export function bodyMaterial(t: DragonTextures, u: DragonUniforms): THREE.MeshSt
       float inner = vAux.x * vAux.x * wave * uFire.x;
       totalEmissiveRadiance += lavaRamp(clamp(inner * 1.25, 0.0, 1.0)) * inner * 5.0 * (0.85 + 0.15 * sin(uTime * 23.0 + climb * 9.0));
       totalEmissiveRadiance += vec3(1.0, 0.16, 0.03) * vAux.x * step(vAux.y, 0.001) * (0.35 * (1.0 - dLook) + 0.05);
+      float rimE = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
+      totalEmissiveRadiance += vec3(0.85, 0.13, 0.025) * rimE * rimE * rimE * (1.0 - dLook) * 0.42;      // obsidian never vanishes in the dark
       totalEmissiveRadiance += vec3(1.0, 0.92, 0.8) * uFlash;`);
     f = before(f, 'aomap_fragment', 'reflectedLight.indirectDiffuse *= dMask.b; reflectedLight.indirectSpecular *= dMask.b;');
     s.fragmentShader = f;
