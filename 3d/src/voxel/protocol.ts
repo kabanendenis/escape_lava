@@ -20,7 +20,7 @@ export type MeshReply =
 export interface Edits { idx: Int32Array; id: Uint8Array; placed: Uint8Array }
 export type SimJob =
   | { kind: 'generate'; dims: Dims; options: TerrainOptions; sea: 'lava' | 'none'; seaLevel: number }
-  | { kind: 'load'; dims: Dims; blocks: Uint8Array; lava: Uint8Array; sea: 'lava' | 'none'; seaLevel: number }
+  | { kind: 'load'; dims: Dims; blocks: Uint8Array; lava: Uint8Array; placed?: Uint8Array; sea: 'lava' | 'none'; seaLevel: number }
   | { kind: 'step'; edits: Edits | null; focus: [number, number, number]; steps: number; seaLevel: number }
   | { kind: 'source'; i: number; rate: number; total: number } | { kind: 'clearSources' } | { kind: 'drain' } | { kind: 'ignite'; i: number; energy: number };
 export type SimReply =
