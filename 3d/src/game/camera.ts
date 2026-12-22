@@ -57,7 +57,7 @@ export class FollowCamera {
     else { const lag = Math.min(3.2, this.dist * 0.32); if (_t.y > this.groundY + lag) this.groundY = damp(this.groundY, _t.y - lag, 9, dt); } // a near camera must not lose the hero over the top edge
     this.at.x = damp(this.at.x, _t.x, 20, dt); this.at.z = damp(this.at.z, _t.z, 20, dt); this.at.y = damp(this.at.y, this.groundY, 14, dt);
 
-    const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
+    const heroY = _t.y, cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
     _d.set(-Math.sin(this.yaw) * cp, sp, -Math.cos(this.yaw) * cp);
     _t.copy(this.at); _t.y += this.height;
     let want = this.distance * (1 + Math.max(0, this.pitch - 0.5) * 0.25);
@@ -69,6 +69,8 @@ export class FollowCamera {
     this.camera.position.copy(_t).addScaledVector(_d, this.dist);
     // Close to the hero the camera looks over the shoulder.
     _o.copy(_t); _o.y += this.dist < 4 ? (4 - this.dist) * 0.15 : 0;
+    // Pushed close by a wall or a floor, it follows the hero with its eyes instead of losing them over the edge.
+    _o.y += Math.max(0, heroY + 1.2 - _o.y) * clamp((7 - this.dist) / 3.5);
     this.camera.lookAt(_o);
 
     const s = this.engine.shakeAmount;

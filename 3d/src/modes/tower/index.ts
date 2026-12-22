@@ -36,6 +36,7 @@ const POWER: Record<PowerKind, { icon: IconName; model: string; tone: 'ice' | 'g
   ice: { icon: 'ice', model: 'diamond_blue', tone: 'ice', time: 7 }, boots: { icon: 'jump', model: 'spring_pad_green', tone: 'good', time: 10 }, magnet: { icon: 'magnet', model: 'power_red', tone: 'lava', time: 14 }, shield: { icon: 'shield', model: 'star_yellow', tone: 'gold', time: 14 }, jetpack: { icon: 'rocket', model: 'bomb_B_red', tone: 'lava', time: 3 },
 };
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _m = new THREE.Matrix4();
+const HEAL = 30;
 const TILTS = [-1, 0.16, 0.55, 0.75, 0.98];
 type Phase = 'wait' | 'fly' | 'count' | 'race' | 'escape' | 'over';
 interface Hud { hearts: HeartsWidget; place: PlaceWidget; coins: CounterWidget; gems: CounterWidget | null; gauge: GaugeWidget; rings: Map<PowerKind, RingWidget>; plates: { w: PlateWidget; r: Runner }[] }
@@ -185,6 +186,8 @@ class TowerMode implements GameMode {
     }
     if (this.variant === 'endless') this.grow(); else if (!this.escape && people.some((p) => p.active && p.motor.pos.y > this.tower.height - 45)) this.makeEscape();
     if (this.tick < 0.2) return; this.tick = 0;
+    // Thirty coins mend a heart: a reason to pick them up, and mercy for small players.
+    for (const p of people) { if (p.hearts >= 3 || p.state !== 'run') { if (p.hearts >= 3) p.mended = p.coins; continue; } if (p.coins - p.mended < HEAL) continue; p.mended = p.coins; p.hearts++; this.ctx.ui.toast(s('heal', { n: HEAL }), { icon: 'heart', tone: 'good' }); this.ctx.audio.sfx('checkpoint'); this.ctx.fx.ring(p.motor.pos, { to: 3, color: '#ff5a6e' }); }
     const p = people[0]; if (this.variant === 'levels' && this.level <= 2 && p.state === 'run') {
       const k = p.node.chunk, say = (id: string, text: string): void => { if (!this.told.has(id)) { this.told.add(id); for (const q of people) this.hint(q, text.replace('{k}', this.key(q, id === 'dash' ? 'dash' : id === 'hit' ? 'attack' : 'jump')), 6); } };
       if (this.level === 1) { if (k === 0) say('jump', s('hJump')); else if (k === 1) say('double', s('hDouble')); else if (k === 3) say('dash', s('hDash')); else if (k === 5) say('hit', s('hHit')); }

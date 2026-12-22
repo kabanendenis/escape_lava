@@ -16,7 +16,7 @@ export type FlyCause = 'lava' | 'fall';
 export class Runner {
   state: RunnerState = 'run'; hearts = 3; t = 0;
   node: Node; safe: Node; best = Infinity;
-  coins = 0; crystals = 0; finishedAt = 0; place = 1; highest = 0; falls = 0; burns = 0; outAt = 0;
+  coins = 0; /** coins at the last mended heart */ mended = 0; crystals = 0; finishedAt = 0; place = 1; highest = 0; falls = 0; burns = 0; outAt = 0;
   vy = 0; wedge = 0; boots = 0; magnet = 0; shield = 0; jet = 0;
   brain: Brain | null = null;
   readonly from = new THREE.Vector3(); readonly to = new THREE.Vector3(); cannon: Cannon | null = null; flyFor = 1.2;
