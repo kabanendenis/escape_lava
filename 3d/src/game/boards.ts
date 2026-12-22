@@ -42,7 +42,8 @@ export class Paint {
   ball(r: number, detail: number, color: string | number, o?: Put): this { return this.add(new THREE.IcosahedronGeometry(r, detail), color, o); }
   /** An outline in x (across) and z (along), pushed up by `h`, with a soft edge and the ends curled up. */
   deck(outline: [number, number][], h: number, color: string | number, o: Put & { curl?: number; bevel?: number } = {}): this {
-    const sh = new THREE.Shape(); outline.forEach(([x, z], i) => (i ? sh.lineTo(x, z) : sh.moveTo(x, z)));
+    const fine: [number, number][] = []; outline.forEach(([x, z], i) => { const [x1, z1] = outline[(i + 1) % outline.length], n = Math.max(1, Math.ceil(Math.abs(z1 - z) / 0.22)); for (let k = 0; k < n; k++) fine.push([x + ((x1 - x) * k) / n, z + ((z1 - z) * k) / n]); });
+    const sh = new THREE.Shape(); fine.forEach(([x, z], i) => (i ? sh.lineTo(x, z) : sh.moveTo(x, z)));
     const b = o.bevel ?? 0.05, g = new THREE.ExtrudeGeometry(sh, { depth: Math.max(0.001, h - b * 2), bevelEnabled: b > 0, bevelSize: b, bevelThickness: b, bevelSegments: 2, curveSegments: 6 }); g.rotateX(Math.PI / 2); g.translate(0, -b, 0);
     const P = g.attributes.position; for (let i = 0; i < P.count; i++) { const z = P.getZ(i), k = Math.max(0, Math.abs(z) - 0.75); P.setY(i, P.getY(i) + k * k * (o.curl ?? 0.22)); }
     g.computeVertexNormals(); return this.add(g, color, o);
