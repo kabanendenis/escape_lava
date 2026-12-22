@@ -4,7 +4,7 @@ import type { App, Outcome, Shell } from './app';
 import { clock, defineStrings, getLang, num } from './i18n';
 import type { ModeId, ModeSetup, SkillLevel } from './types';
 import { openControls, openPause, openRecords, openResult, type RecordGroup } from '../ui/screens/menus';
-import { arenaSetup, openSetup, slopeSetup, towerSetup, today, type LevelInfo, type SetupProps } from '../ui/screens/setup';
+import { arenaSetup, cupFor, openSetup, slopeSetup, towerSetup, today, type LevelInfo, type SetupProps } from '../ui/screens/setup';
 import { openShop, type ShopRect } from '../ui/screens/shop';
 import { openGift, openLoading, openName, openTitle } from '../ui/screens/start';
 import type { UiSound } from '../ui/ui';
@@ -56,18 +56,18 @@ export function createShell(app: App): Shell & { begin(): Promise<void> } {
     if (mode === 'arena') return arenaSetup({ initial });
     if (mode === 'flood') return { mode, title: s('flood'), tagline: s('floodS'), initial, variants: [
       { id: 'levels', name: s('f1'), icon: 'flag', levels: levels('flood', 8, 'l'), layout: 'map', options: ['players'] },
-      { id: 'endless', name: s('f2'), icon: 'infinity', hint: s('f2h'), best: best('flood.endless') ?? '', options: ['players'] },
-      { id: 'free', name: s('f3'), icon: 'gift', hint: s('f3h'), options: ['players'] }] };
+      { id: 'endless', name: s('f2'), icon: 'shield', hint: s('f2h'), best: best('flood.endless') ?? '', options: ['players'] },
+      { id: 'free', name: s('f3'), icon: 'block', hint: s('f3h'), options: ['players'] }] };
     return { mode: 'dragon', title: s('dragon'), tagline: s('dragonS'), initial, variants: [
-      { id: 'hunt', name: s('d1'), icon: 'dragon', hint: s('d1h'), best: best('dragon.hunt') ?? '', options: ['difficulty', 'players'] },
-      ...(data.flags.dragon ? [{ id: 'fly', name: s('d2'), icon: 'flag' as const, hint: s('d2h'), best: best('dragon.fly') ?? '' }, { id: 'magnus', name: s('d3'), icon: 'fire' as const, hint: s('d3h'), best: best('dragon.magnus') ?? '', options: ['difficulty' as const] }] : [])] };
+      { id: 'hunt', name: s('d1'), icon: 'arena', hint: s('d1h'), best: best('dragon.hunt') ?? '', options: ['difficulty', 'players'] },
+      ...(data.flags.dragon ? [{ id: 'fly', name: s('d2'), icon: 'dragon' as const, hint: s('d2h'), best: best('dragon.fly') ?? '' }, { id: 'magnus', name: s('d3'), icon: 'fire' as const, hint: s('d3h'), best: best('dragon.magnus') ?? '', options: ['difficulty' as const] }] : [])] };
   }
   /** What the screen returns → what the mode reads. */
   function forMode(mode: ModeId, r: ModeSetup): ModeSetup {
     if (mode === 'slope') return { ...r, track: r.level };
     if (mode !== 'arena') return r;
     const players = r.players ?? 1, d = r.difficulty ?? 2;
-    return { ...r, versus: r.variant === 'duel', allies: Math.max(0, Number(r.allies ?? 1) - (r.variant === 'duel' ? 1 : players)), cup: d >= 5 ? 3 : d >= 3 ? 2 : 1, difficulty: d as SkillLevel };
+    return { ...r, versus: r.variant === 'duel', allies: Math.max(0, Number(r.allies ?? 1) - (r.variant === 'duel' ? 1 : players)), cup: cupFor(d as SkillLevel), difficulty: d as SkillLevel };
   }
 
   async function shop(): Promise<void> {

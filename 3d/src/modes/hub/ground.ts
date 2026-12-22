@@ -11,12 +11,12 @@ export function groundMaterial(): THREE.Material {
   m.onBeforeCompile = (sh, r) => {
     before(sh, r); sh.uniforms.gLamp = lamps;
     sh.vertexShader = 'varying vec3 gW; varying float gUp; varying vec2 gN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n gW = (modelMatrix * vec4(position, 1.)).xyz; gUp = normal.y; gN = normal.xz;');
-    sh.fragmentShader = /* glsl */`varying vec3 gW; varying float gUp; varying vec2 gN; uniform vec4 gLamp[${LAMPS}];
+    sh.fragmentShader = sh.fragmentShader.replace('void main() {', /* glsl */`varying vec3 gW; varying float gUp; varying vec2 gN; uniform vec4 gLamp[${LAMPS}];
       float gh(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
-      float gn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(gh(i),gh(i+vec2(1,0)),f.x),mix(gh(i+vec2(0,1)),gh(i+1.),f.x),f.y); }
+      float gn(vec2 p){ return smoothstep(.2, .8, texture2D(elNoise, p * .0625).r); }
       // Broken stone: distance to the nearest crack between irregular blocks, and a tone of its own for every block.
       vec2 gc(vec2 p){ vec2 i=floor(p),f=fract(p); float a=8.,b=8.,id=0.; for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 g=vec2(x,y); vec2 o=vec2(gh(i+g),gh(i+g+31.7)); float d=length((g+o-f)*vec2(.8,1.25)); if(d<a){b=a;a=d;id=gh(i+g+9.1);} else if(d<b) b=d; } return vec2(b-a,id); }
-      ` + sh.fragmentShader.replace('#include <color_fragment>', /* glsl */`#include <color_fragment>
+      void main() {`).replace('#include <color_fragment>', /* glsl */`#include <color_fragment>
       { vec3 base = diffuseColor.rgb; float green = clamp((base.g - max(base.r, base.b)) * 5., 0., 1.); float white = smoothstep(.62, .85, min(base.r, min(base.g, base.b)));
         float near = 1. - smoothstep(18., 70., distance(cameraPosition, gW));
         vec2 p = gW.xz; float a = gn(p * .7) * .55 + gn(p * 2.3) * .3 + gn(p * 7.) * .15;
