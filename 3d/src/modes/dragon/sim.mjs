@@ -13,7 +13,7 @@ const work = async () => {
   for (;;) {
     const j = jobs.shift(); if (!j || Date.now() - t0 > WALL) return;
     const page = await (await browser.newContext({ viewport: { width: 320, height: 180 } })).newPage(); page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-    await page.goto(`${base}?mode=dragon&variant=${variant}&difficulty=${j.d}&bot=${j.k}&seed=${j.s}&skip=true&quality=low${process.env.Q ?? ''}`); await page.waitForFunction(() => window.__ready === true, null, { timeout: 40000 });
+    await page.goto(`${base}?mode=dragon&variant=${variant}&difficulty=${j.d}&bot=${j.k}&seed=${j.s}&skip=true&quality=low${process.env.Q ?? ''}`); await page.waitForFunction(() => window.__ready === true && window.__game.state().state !== 'intro', null, { timeout: 40000 });
     let s = null, g = 0; while (g < Number(limit) && Date.now() - t0 < WALL) { await page.evaluate(() => window.__game.ff(10)); g += 10; s = await page.evaluate(() => window.__game.state()); if (s.state === 'over') break; }
     rows.push(`difficulty ${j.d}  skill ${j.k}  seed ${j.s}  ${s?.state === 'over' ? 'WON ' : 'open'}  play ${s?.t} s  parts ${JSON.stringify(s?.log)}  restarts ${s?.retries ?? 0}  ${s?.note ?? ''}`); await page.context().close();
   }

@@ -28,7 +28,7 @@ export class Fly implements Variant {
   private coins!: THREE.InstancedMesh; private readonly coinAt: THREE.Vector3[] = []; private readonly coinOn: number[] = []; purse = 0; private coinRow = 0; private coinT = 0;
   private balloons!: THREE.InstancedMesh; private readonly marks: (Mark3 & { home: THREE.Vector3; hue: number })[] = []; pops = 0; private bubbles!: THREE.InstancedMesh; private readonly bub: { x: number; z: number; r: number; per: number; off: number; pos: THREE.Vector3; safe: number }[] = []; private readonly therm: { x: number; y: number; z: number; em: Emitter; t: number }[] = []; private rose = false;
   state: 'intro' | 'count' | 'race' | 'after' | 'over' = 'intro'; private time = 0; private t = 0; private penalty = 0; private free = false; private hints = 0; private hintT = 0;
-  private w: { timer: TimerWidget; rings: CounterWidget; pops: CounterWidget; purse: CounterWidget; turbo: RingWidget; arrow: ArrowWidget } | null = null; private unLang: (() => void) | null = null; private bot = 0; private readonly rng = new Rng(9); private stuck = 0; private live = true; private shown = 0;
+  private w: { timer: TimerWidget; rings: CounterWidget; pops: CounterWidget; purse: CounterWidget; turbo: RingWidget; arrow: ArrowWidget } | null = null; private unLang: (() => void) | null = null; private bot = 0; private readonly rng = new Rng(9); private stuck = 0; private live = true; private shown = 0; private readonly late: number[] = [];
 
   async init(ctx: Ctx, setup: ModeSetup, progress: (p: number) => void): Promise<void> {
     this.ctx = ctx; this.setup = setup; this.n = setup.players === 2 ? 2 : 1; this.free = !!setup.free; this.bot = Number(setup.bot ?? 0);
@@ -91,7 +91,7 @@ export class Fly implements Variant {
     }
     if (b > 34 && _a.subVectors(r.pos, p).length() < 130) this.miss();
   }
-  private miss(): void { this.missed++; this.row = 0; this.penalty += PENALTY; this.ctx.audio.sfx('ui_back', { volume: 0.7 }); this.ctx.ui.toast(`${s('missed')}  +3`, { tone: 'bad', icon: 'clock' }); this.pass(); }
+  private miss(): void { this.missed++; this.late.push(this.i); this.row = 0; this.penalty += PENALTY; this.ctx.audio.sfx('ui_back', { volume: 0.7 }); this.ctx.ui.toast(`${s('missed')}  +3`, { tone: 'bad', icon: 'clock' }); this.pass(); }
   private pass(): void {
     this.fade[this.i] = 0.999; this.i++; this.w?.rings.set(this.got); const { ctx, rider } = this; if (this.i < RINGS) { if (this.i === RINGS - 6) ctx.audio.intensity(1); return; }
     this.i = RINGS - 1; this.state = 'after'; this.hideCourse(); for (let i = 0; i < 7; i++) ctx.fx.burst('firework', _a.copy(rider.pos).addScaledVector(rider.dir, 60 + i * 14).add(_b.set(((i * 37) % 60) - 30, 12 + ((i * 23) % 26), 0)), { scale: 2.4 }); ctx.audio.sfx('win'); ctx.audio.sfx('crowd_cheer'); rider.dragon.play('happy'); ctx.ui.banner(s('freeTitle'), { sub: s('freeAsk'), tone: 'gold', seconds: 3.4 }); ctx.audio.music('hub', 3); this.w?.arrow.hide();
@@ -127,7 +127,7 @@ export class Fly implements Variant {
     const first = !data.flags.dragonFlown, good = clamp((this.got / RINGS) * 0.7 + (this.pops / this.marks.length) * 0.3); data.flags.dragonFlown = true; ctx.save.commit();
     ctx.finish({ mode: 'dragon', setup: this.setup, won: true, title: s('flyTitle'), subtitle: s('flySub'), coins: reward(2, good, !first) - 60 + Math.round(this.purse * 0.5), stars: this.missed <= 2 ? 3 : this.missed <= 8 ? 2 : 1, rows: [{ label: s('rFlyTime'), value: clock(ms) }, { label: s('rRings'), value: `${this.got} / ${RINGS}` }, { label: s('rTargets'), value: `${this.pops} / ${this.marks.length}` }, { label: s('coins'), value: String(this.purse) }], record: { board: 'dragon.fly', value: ms, better: 'low', format: 'time' }, next: { label: s('toMagnus'), mode: 'dragon', setup: { variant: 'magnus', difficulty: 2, players: this.n } } });
   }
-  debugState(): Record<string, unknown> { const r = this.rider; return { state: this.state, t: +this.time.toFixed(1), ring: this.i, got: this.got, missed: this.missed, bull: this.bull, pops: this.pops, purse: this.purse, speed: +r.speed.toFixed(1), pos: r.pos.toArray().map((v) => +v.toFixed(1)), log: { missed: this.missed, pops: this.pops, coins: this.purse }, note: `rings ${this.got}/${RINGS}` }; }
+  debugState(): Record<string, unknown> { const r = this.rider; return { state: this.state, t: +this.time.toFixed(1), ring: this.i, got: this.got, missed: this.missed, bull: this.bull, pops: this.pops, purse: this.purse, speed: +r.speed.toFixed(1), pos: r.pos.toArray().map((v) => +v.toFixed(1)), log: { missed: this.late.join(' '), pops: this.pops, coins: this.purse }, note: `rings ${this.got}/${RINGS}` }; }
   /** For screenshots: put her right before a ring. */
   debugJump(i: number): void { this.cine.end(); this.state = 'race'; this.rider.auto = null; this.i = i; const p = this.at[i], t = this.tan[i]; this.rider.place(p.x - t.x * 45, p.y - 3 - t.y * 45, p.z - t.z * 45, Math.atan2(t.x, t.z), 34); this.rider.pitch = Math.asin(clamp(t.y, -0.9, 0.9)); }
   dispose(): void { this.live = false; this.unLang?.(); this.rider.dispose(); this.isle.dispose(); }
