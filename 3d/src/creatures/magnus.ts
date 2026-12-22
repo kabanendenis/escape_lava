@@ -1,6 +1,6 @@
 // «Магнус» — the lava giant, and his separate hands. Load once with loadMagnus(), then createMagnus() / createMagnusHand() are synchronous.
 import * as THREE from 'three';
-import { clamp, damp, lerp, wrapAngle } from '../core/math';
+import { clamp, damp, lerp, wrapAngle, smooth } from '../core/math';
 import { loadCreatureFile, loadTexture, type CreatureFile } from './load';
 import { coreMaterial, magnusEyeMaterial, magnusUniforms, rockMaterial, type MagnusTextures, type MagnusUniforms } from './magnus-materials';
 import { fall, hump, Limb, PoseMixer, ramp, Rig, ring, snapIn, Spring, turn, wobble, worldRotation, type HitSphere } from './rig';
@@ -8,9 +8,9 @@ import { fall, hump, Limb, PoseMixer, ramp, Rig, ring, snapIn, Spring, turn, wob
 /** Loops. `rise` turns into idle. */
 export type MagnusBase = 'hidden' | 'rise' | 'idle' | 'look' | 'frozen' | 'defeated' | 'sleep';
 /** Played once over the loop. */
-export type MagnusAction = 'roar' | 'slam' | 'sweep' | 'throw' | 'inhale' | 'sneeze' | 'hurt' | 'laugh' | 'surprised';
+export type MagnusAction = 'roar' | 'slam' | 'sweep' | 'throw' | 'inhale' | 'sneeze' | 'hurt' | 'laugh' | 'surprised' | 'clap';
 export type MagnusState = MagnusBase | MagnusAction;
-export type MagnusEvent = 'rise' | 'splash' | 'roar' | 'windup' | 'slam' | 'sweep' | 'scoop' | 'throw' | 'inhaleStart' | 'inhaleEnd' | 'sniff' | 'sneeze' | 'hurt' | 'laugh' | 'surprised' | 'crack' | 'snore' | 'defeated' | 'actionEnd';
+export type MagnusEvent = 'rise' | 'splash' | 'roar' | 'windup' | 'slam' | 'sweep' | 'scoop' | 'throw' | 'inhaleStart' | 'inhaleEnd' | 'sniff' | 'sneeze' | 'hurt' | 'laugh' | 'surprised' | 'crack' | 'snore' | 'defeated' | 'clap' | 'actionEnd';
 export interface MagnusPlayOptions {
   /** +1 his left hand (at +X), -1 his right. */
   side?: 1 | -1;
@@ -28,7 +28,7 @@ export interface MagnusOptions {
 /** Seconds from play() to the hit, and the total. Wind-ups are held long enough to read. */
 export const MAGNUS_TIMING = {
   rise: { hit: 1.2, total: 3.6 }, roar: { hit: 0.95, total: 3.4 }, slam: { hit: 1.15, total: 2.6 }, sweep: { hit: 1.15, total: 2.8 }, throw: { hit: 1.75, total: 2.9 },
-  inhale: { hit: 0.7, total: 0.7 + 0.8 }, sneeze: { hit: 1.55, total: 2.9 }, hurt: { hit: 0, total: 1.1 }, laugh: { hit: 0.25, total: 2.6 }, surprised: { hit: 0.1, total: 1.5 },
+  inhale: { hit: 0.7, total: 0.7 + 0.8 }, sneeze: { hit: 1.55, total: 2.9 }, hurt: { hit: 0, total: 1.1 }, laugh: { hit: 0.25, total: 2.6 }, surprised: { hit: 0.1, total: 1.5 }, clap: { hit: 2.1, total: 3.3 },
 } as const;
 
 let file: CreatureFile | null = null, handFile: CreatureFile | null = null, tex: MagnusTextures | null = null, loading: Promise<void> | null = null;
@@ -115,6 +115,12 @@ export class Magnus {
   private blinkIn = 2; private blinkT = 9; private dart = 0; private dartIn = 1; private seed = 5;
   private readonly bodySway = new Spring(18, 5); private readonly headLag = new Spring(30, 6);
 
+  /** 0..1 a white crust of frost while he is still awake; `frozen` is the end of it. */
+  chill = 0; private chillS = 0;
+  private readonly offers = [{ on: false, k: 0, x: 0, y: 0, z: 0, up: true }, { on: false, k: 0, x: 0, y: 0, z: 0, up: true }];
+  /** Hold a hand (0 left, 1 right) at a place in his own space, palm up like a tray; null lets it go. Safe to call every step. */
+  offer(i: 0 | 1, at: THREE.Vector3Like | null): void { const o = this.offers[i]; o.on = at !== null; if (at) { o.x = at.x; o.y = at.y; o.z = at.z; } }
+
   constructor(f: CreatureFile, t: MagnusTextures, o: MagnusOptions) {
     this.root.name = 'magnus'; this.onEvent = o.onEvent ?? null; this.mood = this.moodS = o.mood ?? 0.35;
     const rig = this.rig = new Rig(f, this.root), u = this.uniforms = magnusUniforms(t);
@@ -150,7 +156,7 @@ export class Magnus {
 
   play(state: MagnusState, o: MagnusPlayOptions = {}): void {
     switch (state) {
-      case 'roar': case 'slam': case 'sweep': case 'throw': case 'inhale': case 'sneeze': case 'hurt': case 'laugh': case 'surprised':
+      case 'roar': case 'slam': case 'sweep': case 'throw': case 'inhale': case 'sneeze': case 'hurt': case 'laugh': case 'surprised': case 'clap':
         this.mix.start(o.blend ?? (state === 'hurt' || state === 'surprised' ? 0.12 : 0.35));
         this.action = state; this.actionTime = 0; this.fired = 0; this.side = o.side ?? 1; this.seconds = o.seconds ?? 2.2; this.boulder.visible = false;
         this.hasAt = o.at !== undefined; if (o.at) this.at.copy(o.at);
@@ -328,6 +334,14 @@ export class Magnus {
         if (t > 0.2) this.once(1, 'laugh', this.mouth);
         break;
       }
+      case 'clap': {
+        // arms wide open, palms to each other, long enough to fly through; then they meet
+        const w = ramp(t, 0.1, 0.9), go = fall(t, k - 0.22, k), back = ramp(t, k + 0.5, total), on = w * (1 - back), j = ring(t, k, 14, 6) * go * (1 - back);
+        for (let i = 0; i < 2; i++) { const h = HANDS[i], q = i ? -1 : 1; p[h] = lerp(p[h], q * (lerp(17, 5.5 - 0.6 * j, go) + 0.8 * Math.sin(t * 6) * (1 - go) - REST_W.x), on) + q * lerp(0, 24, on) * (1 - go) * 1; p[h + 1] = lerp(p[h + 1], 29, on); p[h + 2] = lerp(p[h + 2], lerp(12, 19, go), on); p[h + 3] = lerp(p[h + 3], 0.75, on); p[h + 4] = lerp(p[h + 4], -q * 0.15, on); p[h + 5] = lerp(p[h + 5], -q * 1.45, on); p[h + 6] = lerp(p[h + 6], 0.04, on); p[h + 7] = lerp(p[h + 7], 0.7, on); }
+        p[P.waistPitch] += 0.06 * on - 0.18 * go * (1 - back); p[P.chestPitch] += 0.08 * w * (1 - go) - 0.10 * go * (1 - back); p[P.headPitch] += -0.06 * on; p[P.jaw] += 0.25 * on * (1 - go) + 0.4 * go * (1 - back); p[P.browL] = lerp(p[P.browL], 0.9, on * (1 - go)); p[P.browR] = lerp(p[P.browR], 0.7, on * (1 - go)); p[P.lidTL] += 0.35 * go * (1 - back); p[P.lidTR] += 0.35 * go * (1 - back); p[P.puff] += 0.9 * Math.max(0, j); p[P.drum] = 0;
+        if (t > 0.3) this.once(1, 'windup', this.nose); if (t > k) this.once(2, 'clap', this.palms[0]);
+        break;
+      }
       case 'surprised': {
         const on = hump(t, 0, 0.12, total - 0.5, total), j = ring(t, 0, 12, 5);
         p[P.y] += 3 * j; p[P.waistPitch] += 0.10 * on; p[P.headPitch] += 0.10 * on + 0.1 * j; p[P.headZ] = -1.4 * on; p[P.jaw] = lerp(p[P.jaw], 0.5, on); p[P.browL] = lerp(p[P.browL], 1.35, on); p[P.browR] = lerp(p[P.browR], 1.2, on); p[P.browTilt] = lerp(p[P.browTilt], -0.4, on); p[P.lidTL] = lerp(p[P.lidTL], -0.05, on); p[P.lidTR] = lerp(p[P.lidTR], -0.05, on); p[P.lidBL] = lerp(p[P.lidBL], 0, on); p[P.lidBR] = lerp(p[P.lidBR], 0, on); p[P.pupil] = lerp(p[P.pupil], 0, on); p[P.puff] += 0.9 * Math.max(0, j) + 0.2 * on; p[P.drum] = 0;
@@ -376,6 +390,8 @@ export class Magnus {
     }
     B.head.updateMatrixWorld(true);
 
+    // --- hands that wait like a tray
+    for (let i = 0; i < 2; i++) { const o = this.offers[i]; o.k = damp(o.k, o.on ? 1 : 0, 2.6, dt); if (o.k < 0.004) continue; const c = HANDS[i], s = i ? -1 : 1, e = smooth(o.k); p[c] = lerp(p[c], o.x - REST_W.x * s, e); p[c + 1] = lerp(p[c + 1], o.y - REST_W.y, e); p[c + 2] = lerp(p[c + 2], o.z - REST_W.z, e); p[c + 3] = lerp(p[c + 3], 0, e); p[c + 4] = lerp(p[c + 4], 0, e); p[c + 5] = lerp(p[c + 5], s * 3.05, e); p[c + 6] = lerp(p[c + 6], 0.1, e); p[c + 7] = lerp(p[c + 7], 0.5, e); }
     // --- arms
     for (let i = 0; i < 2; i++) {
       const c = HANDS[i], h = this.hands[i], s = h.s;
@@ -397,7 +413,7 @@ export class Magnus {
     const bs = p[P.bubble] * 3.2; this.bubble.visible = bs > 0.15; if (this.bubble.visible) this.bubble.scale.setScalar(bs);
     this.frozen = damp(this.frozen, this.base === 'frozen' ? 1 : 0, this.base === 'frozen' ? 9 : 14, dt);
     this.flashV = Math.max(0, this.flashV - dt * 5);
-    u.uTime.value = T; u.uFloor.value = this.root.position.y; u.uMood.value = clamp(this.moodS * p[P.heat] + Math.max(0, p[P.heat] - 1) * 0.5, 0, 1.4); u.uPuff.value = p[P.puff]; u.uFurnace.value = Math.max(0, p[P.furnace]); u.uFrozen.value = this.frozen; u.uFlash.value = this.flashV * this.flashV * 1.1; u.uPupil.value = clamp(p[P.pupil]);
+    u.uTime.value = T; u.uFloor.value = this.root.position.y; u.uMood.value = clamp(this.moodS * p[P.heat] + Math.max(0, p[P.heat] - 1) * 0.5, 0, 1.4); u.uPuff.value = p[P.puff]; u.uFurnace.value = Math.max(0, p[P.furnace]); this.chillS = damp(this.chillS, this.chill, 2, dt); u.uFrozen.value = Math.max(this.frozen, this.chillS * 0.62); u.uFlash.value = this.flashV * this.flashV * 1.1; u.uPupil.value = clamp(p[P.pupil]);
     this.root.updateMatrixWorld(true);
     tM.copy(this.root.matrixWorld).invert();
     this.drips.update(dt, -1, this.frozen > 0.5 || this.base === 'hidden' ? 0 : 0.5 + this.moodS, this.dripFrom);
