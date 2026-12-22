@@ -14,7 +14,7 @@ const HELP = `node tools/shot.mjs [url-or-query] [options]
                          click:640,360  click a point                        sel:<css>  click an element
                          shot[:name]    screenshot                           state      print window.__game.state()
                          ff:10          simulate 10 s of game time at once (window.__game.ff)
-                         perf:3000      measure 3 s of frames (fps, CPU ms, draw calls, triangles)
+                         perf:3000      measure 3 s of frames (fps, CPU ms, garbage per second, draw calls, triangles)
                          js:<expr>      evaluate, no spaces in expr; use --eval for longer code
   --eval "<js>"        evaluate before the steps (async ok), print the result
   --out <dir>          where screenshots go (default: $TMPDIR or /tmp/el3d)
@@ -36,7 +36,7 @@ mkdirSync(out, { recursive: true });
 
 const browser = await chromium.launch({
   executablePath: '/usr/bin/google-chrome-stable', headless: true,
-  args: ['--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=gles-egl', '--ozone-platform=headless', '--autoplay-policy=no-user-gesture-required', '--mute-audio'],
+  args: ['--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=gles-egl', '--ozone-platform=headless', '--autoplay-policy=no-user-gesture-required', '--mute-audio', '--enable-precise-memory-info'],
 });
 const hard = setTimeout(() => { console.error('error: run took over 110 s, stopped'); browser.close().finally(() => process.exit(3)); }, 110000);
 const errors = [];
@@ -62,12 +62,12 @@ try {
     else if (head === 'ff') console.log(`ff ${arg}s:`, JSON.stringify(await page.evaluate((s) => window.__game.ff(s), Number(arg))));
     else if (head === 'perf') {
       console.log('perf:', JSON.stringify(await page.evaluate(async (ms) => {
-        const t = []; let last = performance.now(); const end = last + ms;
+        const t = []; let last = performance.now(); const end = last + ms, heap = () => performance.memory?.usedJSHeapSize ?? 0; let was = heap(), made = 0;
         window.__game?.perfReset?.();
-        await new Promise((ok) => { const f = (now) => { t.push(now - last); last = now; now < end ? requestAnimationFrame(f) : ok(); }; requestAnimationFrame(f); });
+        await new Promise((ok) => { const f = (now) => { const h = heap(); if (h > was) made += h - was; was = h; t.push(now - last); last = now; now < end ? requestAnimationFrame(f) : ok(); }; requestAnimationFrame(f); });
         t.shift(); t.sort((a, b) => a - b);
         const avg = t.reduce((a, b) => a + b, 0) / t.length;
-        return { fps: +(1000 / avg).toFixed(1), p95ms: +t[Math.floor(t.length * 0.95)].toFixed(1), worstMs: +t.at(-1).toFixed(1), ...(window.__game?.perf?.() ?? {}) };
+        return { fps: +(1000 / avg).toFixed(1), p95ms: +t[Math.floor(t.length * 0.95)].toFixed(1), worstMs: +t.at(-1).toFixed(1), garbageMBs: +(made / 1048576 / (ms / 1000)).toFixed(2), ...(window.__game?.perf?.() ?? {}) };
       }, Number(arg || 3000))));
     } else if (head === 'js') console.log('js:', JSON.stringify(await page.evaluate(arg)));
     else if (head === 'sel') await page.click(arg);

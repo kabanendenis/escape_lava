@@ -13,7 +13,7 @@ import { Miner } from './miner';
 import { ShoulderView } from './view';
 import { FloodHud } from './hud';
 import { Hands } from './hands';
-import { HEADLESS, makeBody, nothing, splitShadows } from './body';
+import { HEADLESS, makeBody, nothing } from './body';
 import { Land } from './shape';
 
 import { levelSpec } from './levels';
@@ -55,7 +55,7 @@ class Flood implements GameMode {
     }
     this.level = g.level = spec.make(g); g.setEnv = (e) => this.sky(e); if (this.level instanceof Free) this.level.camera = this.cams[0]; await this.level.load(); this.level.begin(); world.cursor.prepare(spec.kit().map((k) => k.id).filter((k) => k < 256));
     ctx.engine.setViews(this.views.map((v) => v.camera)); this.hands = HEADLESS ? nothing<Hands>() : new Hands(ctx, g, this.views); this.hud = HEADLESS ? nothing<FloodHud>() : new FloodHud(ctx, g);
-    if (!HEADLESS) { this.horizon = glowRing(spec.dims.w / 2, spec.dims.d / 2); ctx.scene.add(this.horizon); window.addEventListener('keydown', this.key); splitShadows(ctx.scene); }
+    if (!HEADLESS) { this.horizon = glowRing(spec.dims.w / 2, spec.dims.d / 2); ctx.scene.add(this.horizon); window.addEventListener('keydown', this.key); }
     this.ready = true; progress(1);
   }
   start(): void {
