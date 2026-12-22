@@ -32,7 +32,7 @@ export class Game {
   /** A clock that is not the tide's. */
   clock: { key: Key; left: number } | null = null;
   /** Something that must survive, as a bar. */
-  bar: { key: Key; value: number; max: number; icon: IconName } | null = null;
+  bar: { key: Key; value: number; max: number; icon: IconName; tone?: 'lava' | 'gold' | 'good' } | null = null;
   /** Things to pick up by touching. */
   readonly gemsAt: { p: THREE.Vector3; on: boolean; kind: 'crystal' | 'heart' | 'crate' }[] = []; onPick: ((m: Miner, i: number) => void) | null = null;
   /** Computer players with the hands of a person. */

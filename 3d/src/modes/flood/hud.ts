@@ -14,7 +14,7 @@ import { s, type Key } from './strings';
 
 const _p = new THREE.Vector3();
 class Pane {
-  readonly hearts: HeartsWidget; readonly cross: CrosshairWidget; readonly arrow: ArrowWidget; readonly bar = div('fl-bar'); private name = div('fl-name'); private slots: HTMLElement[] = []; private key = ''; private last = -1; private nameT = 0;
+  readonly hearts: HeartsWidget; readonly cross: CrosshairWidget; readonly arrow: ArrowWidget; readonly bar = div('fl-bar'); private name = div('fl-name'); private slots: HTMLElement[] = []; private key = ''; private last = -1; private nameT = 0; private lift: boolean | null = null;
   constructor(private readonly hud: FloodHud, readonly view: ViewId, private readonly m: Miner) {
     const u = hud.ctx.ui.hud; this.hearts = u.hearts({ view, max: m.maxHearts }); this.cross = u.crosshair({ view }); this.arrow = u.arrow({ view, icon: 'flag', tone: 'gold' }); u.zone('bc', view).append(this.bar);
   }
@@ -24,7 +24,7 @@ class Pane {
     if (this.last !== m.at) { this.slots[this.last]?.classList.remove('on'); this.slots[m.at]?.classList.add('on'); this.last = m.at; if (m.slot) { this.name.textContent = itemName(m.slot.id); this.name.classList.add('in'); this.nameT = 1.6; } }
     if (this.nameT > 0 && (this.nameT -= dt) <= 0) this.name.classList.remove('in');
     if (g.hudDirty) m.slots.forEach((q, i) => { const b = this.slots[i]?.querySelector('b'), t = Number.isFinite(q.n) ? String(q.n) : ''; if (b && b.textContent !== t) b.textContent = t; this.slots[i]?.classList.toggle('none', q.n <= 0); });
-    if (g.goalOn && !g.over) { _p.copy(g.goalAt).setY(g.goalAt.y + 1).project(cam); this.arrow.at(_p.x, _p.y, _p.z > 1); } else this.arrow.hide();
+    if (g.goalOn && !g.over) { _p.copy(g.goalAt).setY(g.goalAt.y + 1).project(cam); const back = _p.z > 1, up = back ? -_p.y : _p.y; this.arrow.at(_p.x, _p.y, back); if (this.lift !== (up > 0)) { this.lift = up > 0; this.arrow.el.style.marginTop = up > 0 ? '26px' : '-52px'; } } else this.arrow.hide();
   }
   private build(): void {
     this.slots = this.m.slots.map((q, i) => { const e = div(`fl-slot${i === this.m.at ? ' on' : ''}`, this.hud.icons.element(q.id), span(''), h('b'), this.view === 0 && !this.m.assist ? h('i', null, String(i + 1)) : null); e.addEventListener('pointerdown', () => this.m.select(i)); return e; });
@@ -45,8 +45,8 @@ export class FloodHud {
   draw(cams: readonly THREE.PerspectiveCamera[], dt: number): void {
     const g = this.g, t = g.tide; for (let i = 0; i < this.panes.length; i++) this.panes[i].draw(cams[i] ?? cams[0], dt); g.hudDirty = false; this.coins.set(g.coins);
     if (this.shown !== g.goalId || (g.goalVars && this.vars !== String(Object.values(g.goalVars)))) { const pop = this.shown !== g.goalId; this.shown = g.goalId; this.vars = g.goalVars ? String(Object.values(g.goalVars)) : ''; this.goal.hidden = !g.goalKey; if (g.goalKey) this.goalText.textContent = s(g.goalKey, g.goalVars); if (pop) replay(this.goal, 'pop'); }
-    const b = g.bar; if (b) { this.bar ??= this.ctx.ui.hud.bar({ view: 0, zone: 'tl', label: s(b.key), max: b.max, icon: b.icon, tone: 'ice' }); this.bar.set(b.value); }
-    const c = g.clock, show = !g.over && (!!c || t.rising || t.left < 600), key = c ? c.key : 'tideIn'; if (this.clockKey !== key) { this.clockKey = key; const l = this.tide.el.querySelector('.w-label'); if (l) l.textContent = s(key); } if (this.tide.el.hidden === show) this.tide.el.hidden = !show; if (show) this.tide.set(c ? Math.max(0, c.left * 1000) : t.rising ? 0 : Math.max(0, t.left * 1000));
+    const b = g.bar; if (b) { this.bar ??= this.ctx.ui.hud.bar({ view: 0, zone: 'tl', label: s(b.key), max: b.max, icon: b.icon, tone: b.tone ?? 'good' }); this.bar.set(b.value); }
+    const c = g.clock, show = !g.over && (!!c || (!t.rising && t.left < 600)), key = c ? c.key : 'tideIn'; if (this.clockKey !== key) { this.clockKey = key; const l = this.tide.el.querySelector('.w-label'); if (l) l.textContent = s(key); } if (this.tide.el.hidden === show) this.tide.el.hidden = !show; if (show) this.tide.set(c ? Math.max(0, c.left * 1000) : Math.max(0, t.left * 1000));
     if (g.over && !this.goal.hidden) this.goal.hidden = true;
   }
   blackout(on: boolean): void { this.fade.classList.toggle('on', on); }

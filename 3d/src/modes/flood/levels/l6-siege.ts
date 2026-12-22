@@ -26,7 +26,7 @@ function build(l: Land): void {
 class Siege extends Level {
   private wave = 0; private calm = 34; private alive = 0; private queue = 0; private spawnT = 0; private kos = 0; private t = 0; private carried = new Set<number>();
   override begin(): void {
-    const g = this.g; this.focus.set(C, Y + 4, C); this.view = 26; g.addRaiders(9); g.keep.push([C - 3, Y, C - 3, C + 3, Y + 12, C + 3]); g.clock = { key: 'l6calm', left: this.calm }; g.goal('l6build', mid(C, Y + 2, C + 9)); g.bar = { key: 'l6gifts', value: 6, max: 6, icon: 'gift' }; g.world.carryLight(g.miners[0].motor.pos, 12);
+    const g = this.g; this.focus.set(C, Y + 4, C); this.view = 26; g.addRaiders(9); g.keep.push([C - 3, Y, C - 3, C + 3, Y + 12, C + 3]); g.clock = { key: 'l6calm', left: this.calm }; g.goal('l6build', mid(C, Y + 2, C + 9)); g.bar = { key: 'l6gifts', value: 6, max: 6, icon: 'gift' }; this.lamp = 0.7;
     g.addFolk({ hero: 'mage', name: 'nMira', at: mid(C + 4, Y, C + 4), scale: 0.7 }); g.say(g.text('nMira'), g.text('l6mira'), 'mage');
     g.onRaid = (r) => { for (const [a, b] of GIFTS) if (g.world.get(C + a, Y, C + b) === B.gift && Math.hypot(r.motor.pos.x - C - a - 0.5, r.motor.pos.z - C - b - 0.5) < 3.6) { g.world.set(C + a, Y, C + b, 0); this.carried.add(r.index); g.sfx('ui_denied', r.motor.pos); g.say(g.text('nMira'), g.text('l6stolen'), 'mage'); this.show(); return true; } return false; };
     g.onEscape = (r) => { this.carried.delete(r.index); this.show(); };

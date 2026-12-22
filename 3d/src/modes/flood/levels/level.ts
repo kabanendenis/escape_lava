@@ -30,6 +30,8 @@ export abstract class Level {
   begin(): void {}
   /** A place to come back to that no trail knows of. */
   haven(_m: Miner): THREE.Vector3 | null { return null; }
+  /** Light the hero carries, 0..1; in caves it comes by itself. */
+  lamp = 0;
   /** Under the ground: the surface is not a place to come back to. */
   readonly deep: boolean = false;
   /** No dry place is left. */

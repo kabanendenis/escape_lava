@@ -35,7 +35,7 @@ function build(l: Land): void {
 class Mine extends Level {
   private floor = 0; private talk = 3; override readonly deep = true;
   override begin(): void {
-    const g = this.g; this.focus.set(58, TOP + 2, 54); this.view = 26; g.world.carryLight(g.miners[0].motor.pos, 13); const w: { wait: number; to: number; speed: number }[] = [{ wait: 26, to: 11, speed: 0.4 }];
+    const g = this.g; this.focus.set(58, TOP + 2, 54); this.view = 26; const w: { wait: number; to: number; speed: number }[] = [{ wait: 26, to: 11, speed: 0.4 }];
     for (let y = 19; y < TOP + 9; y += 8) w.push({ wait: y < 30 ? 9 : 6, to: y, speed: 0.42 + y * 0.002 }); g.tide.warn = 4; g.tide.plan(...w); g.siren(2);
   }
   override update(dt: number): void {

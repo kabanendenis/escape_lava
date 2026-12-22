@@ -45,10 +45,10 @@ export const WINS: Record<number, Script> = {
   },
   *7(p) { yield* climbLane(0, 5)(p); },
   *8(p) {
-    const g = p.g, up = function* (): Generator<void, void, void> { yield* p.go(56, 16, 91, 0, 9); for (let k = 0; k < 170 && p.m.motor.pos.y < 24; k++) { p.m.intent.jumpHeld = true; p.m.intent.z = -0.4; yield; } };
-    const roof = function* (until: () => boolean): Generator<void, void, void> { let skip = -1; while (!until()) { let b: [number, number] | null = null, d = 1e9; for (let z = 80; z <= 88; z++) for (let x = 57; x <= 71; x++) if (!g.world.isSolid(x, 23, z) && x + z * 200 !== skip) { const q = Math.hypot(x + 0.5 - p.m.motor.pos.x, z + 0.5 - p.m.motor.pos.z); if (q < d) { d = q; b = [x, z]; } } if (!b) return; if (p.m.motor.pos.y < 22) yield* up(); if (d > 5) yield* p.go(b[0], 24, b[1], 3, 2); skip = (yield* p.put(b[0], 23, b[1], B.stone_bricks, 0.5)) ? -1 : b[0] + b[1] * 200; if (skip >= 0) yield* p.go(b[0] > 64 ? 61 : 67, 24, 84, 1, 1.5); yield; } };
+    const g = p.g, up = function* (): Generator<void, void, void> { yield* p.go(56, 16, 91, 0, 9); for (let k = 0; k < 320 && !(p.m.motor.pos.y > 23.95 && p.m.motor.grounded); k++) { p.m.intent.jumpHeld = true; p.m.intent.z = -0.4; yield; } };
+    const roof = function* (until: () => boolean): Generator<void, void, void> { let skip = -1; while (!until()) { let b: [number, number] | null = null, d = 1e9; for (let z = 80; z <= 88; z++) for (let x = 57; x <= 71; x++) if (!g.world.isSolid(x, 23, z) && x + z * 200 !== skip) { const q = Math.hypot(x + 0.5 - p.m.motor.pos.x, z + 0.5 - p.m.motor.pos.z); if (q < d) { d = q; b = [x, z]; } } if (!b) return; if (p.m.motor.pos.y < 23.8) yield* up(); if (d > 5) yield* p.go(b[0], 24, b[1], 3, 2); skip = (yield* p.put(b[0], 23, b[1], B.stone_bricks, 0.5)) ? -1 : b[0] + b[1] * 200; if (skip >= 0) yield* p.go(b[0] > 64 ? 61 : 67, 24, 84, 1, 1.5); yield; } };
     for (const f of [...g.folk].reverse()) { for (let k = 0; k < 4 && f.state === 'wait'; k++) yield* p.go(Math.floor(f.motor.pos.x), 16, Math.floor(f.motor.pos.z), 3, 9); yield* p.go(64, 16, 93, 2, 14); }
-    yield* roof(() => g.time > 38); while (p.m.motor.pos.y > 18) { p.m.intent.z = -1; yield; } yield* p.go(64, 16, 74, 1, 9);  for (const y of [17, 18, 19]) for (let x = 60; x <= 69; x++) yield* p.put(x, y, 69, B.stone_bricks, 0.5);
+    yield* roof(() => g.time > 44); while (p.m.motor.pos.y > 18) { p.m.intent.z = -1; yield; } yield* p.go(64, 16, 74, 1, 9);  for (const y of [17, 18, 19]) for (let x = 60; x <= 69; x++) yield* p.put(x, y, 69, B.stone_bricks, 0.5);
     for (;;) { yield* roof(() => false); yield; }
   },
 };

@@ -23,7 +23,7 @@ export class Hands {
     this.world = g.world;
     g.miners.forEach((m, i) => {
       const tool = pickaxeMesh(), eyeTool = new THREE.Mesh(tool.geometry, tool.material), left = new THREE.Mesh(this.box, this.material(m.slot?.id ?? 2)), eyeBlock = new THREE.Mesh(this.box, left.material), eye = new THREE.Group();
-      left.scale.setScalar(0.42); left.position.set(0, 0.25, 0); left.castShadow = true; m.body.hold('r', tool); m.body.hold('l', left); eyeBlock.scale.setScalar(0.34); eye.add(eyeTool, eyeBlock); eye.visible = false; ctx.scene.add(eye);
+      left.scale.setScalar(0.42); left.position.set(0, 0.25, 0); left.castShadow = true; m.body.hold('r', tool); m.body.hold('l', left); eyeBlock.scale.setScalar(0.34); eyeTool.receiveShadow = eyeBlock.receiveShadow = true; eye.add(eyeTool, eyeBlock); eye.visible = false; ctx.scene.add(eye);
       let weapon: THREE.Object3D | null = null; const w = weaponFor(i ? 'iron' : ctx.save.data.equipped.weapon); if (w.model) { weapon = ctx.assets.model(w.model); weapon.visible = false; m.body.bone('handslotr').add(weapon); }
       const mark = new THREE.Mesh(new THREE.CircleGeometry(0.62, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x0b0705, transparent: true, opacity: 0.36, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); mark.renderOrder = 2; ctx.scene.add(mark);
       const cursor = i ? new BlockCursor(this.world.materials) : this.world.cursor; if (i) this.world.group.add(cursor.group); cursor.prepare(m.slots.map((q) => q.id).filter(isBlock)); for (const q of m.slots) this.material(q.id);
@@ -45,7 +45,7 @@ export class Hands {
     const layer = (l: number): THREE.MeshStandardMaterial => { let m = this.layers.get(l); if (!m) { const t = this.world.uniforms.tAlbedo.value as THREE.DataArrayTexture, n = t.image.width, src = t.image.data as unknown as Uint8Array, x = new THREE.DataTexture(src.slice(l * n * n * 4, (l + 1) * n * n * 4), n, n); x.colorSpace = THREE.SRGBColorSpace; x.magFilter = THREE.LinearFilter; x.minFilter = THREE.LinearMipmapLinearFilter; x.generateMipmaps = true; x.needsUpdate = true; m = patchMaterial(new THREE.MeshStandardMaterial({ map: x, roughness: 0.85, alphaTest: 0.4 })) as THREE.MeshStandardMaterial; this.layers.set(l, m); } return m; };
     const d = DEFS[id], a = layer(d.side), t = layer(d.top), b = layer(d.bottom); r = [a, a, t, b, a, a]; this.mats.set(id, r); return r;
   }
-  update(dt: number, alpha: number): void {
+  update(dt: number, alpha: number, away = false): void {
     const g = this.g;
     for (const e of this.sets) {
       const { m, v, cursor: c } = e, it = m.slot, id = it && it.n > 0 ? it.id : 0;
@@ -54,7 +54,7 @@ export class Hands {
       if (m.aiming && !m.frozen && HARDNESS[m.hit.id] !== Infinity) c.aim(m.hit.x, m.hit.y, m.hit.z, m.progress); else c.clearAim();
       const p = m.spot; if (p.on && !m.frozen && isBlock(id) && SOLID[id] && (m.assist || p.pillar || p.ny === 0 || m.intent.block)) c.preview(id, p.x, p.y, p.z, p.ok || p.pillar); else c.clearPreview();
       // In first person the tool hangs in front of the eyes and swings.
-      const inside = v.inside >= 0.6 && this.sets.length === 1; e.eye.visible = inside && !m.frozen;
+      const inside = v.inside >= 0.6 && this.sets.length === 1; e.eye.visible = inside && !m.frozen && !away;
       if (inside) {
         const cam = v.camera, bob = m.motor.grounded ? m.motor.pace : 0, t = g.time * 11, sw = m.swung > 0 ? Math.sin((m.swung / 0.3) * Math.PI) : 0; e.eye.position.copy(cam.position); e.eye.quaternion.copy(cam.quaternion);
         e.eyeTool.position.set(0.42 - sw * 0.2, -0.62 + Math.abs(Math.sin(t)) * 0.03 * bob + sw * 0.12, -0.78 - sw * 0.16); e.eyeTool.rotation.set(-0.35 - sw * 1.0, 0.25, 0.1); e.eyeTool.scale.setScalar(0.62); e.eyeBlock.position.set(-0.5, -0.42 + Math.abs(Math.cos(t)) * 0.03 * bob, -0.8); e.eyeBlock.rotation.set(0.1, 0.6, 0);

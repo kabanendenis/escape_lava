@@ -9,6 +9,7 @@ import { VoxelMotor } from './motor';
 import { Walker, footing } from './path';
 import type { Game } from './game';
 import type { Miner } from './miner';
+import type { Airship } from './props';
 import { s, type Key } from './strings';
 
 export type FolkState = 'wait' | 'follow' | 'go' | 'home' | 'lost';
@@ -25,11 +26,15 @@ export class Folk {
   get saved(): boolean { return this.state === 'home'; }
   say(k: Key, force = false): void { if (this.talkT > 0 && !force) return; this.talkT = 7; this.game.say(this.name, s(k), this.o.hero); }
   follow(m: Miner): void { this.leader = m; if (this.state === 'wait') { this.say(this.o.hello ?? 'hello1', true); this.game.sfx('npc_voice', this.motor.pos); this.body.anim.once('Cheering', { seconds: 0.8 }); } this.state = 'follow'; this.think = 0; }
+  /** Climb on deck: safe for good, and flies away with the ship. */
+  private ship: Airship | null = null;
+  board(ship: Airship): void { const p = this.motor.pos; this.game.ctx.fx.burst('snow_puff', p); this.ship = ship; ship.deck(this.index, p); this.motor.prev.copy(p); this.motor.vel.set(0, 0, 0); this.motor.yaw = this.motor.prevYaw = 0; this.game.ctx.fx.burst('snow_puff', p); this.game.sfx('double_jump', p, 0.7); this.body.anim.once('Cheering', { seconds: 1.2 }); }
   goTo(p: THREE.Vector3Like): void { this.goal.copy(p as THREE.Vector3); this.state = 'go'; this.think = 0; }
 
   step(dt: number): void {
     const { motor: m, intent: w, game: g } = this; w.x = w.z = 0; w.jump = w.jumpHeld = false; this.talkT = Math.max(0, this.talkT - dt);
     if (this.state === 'lost') { this.away += dt; m.prev.copy(m.pos); m.pos.y += Math.min(6, this.away * 5) * dt; m.pos.x += Math.sin(this.away * 1.3) * dt * 0.8; if (this.away > 9) this.body.visible = false; return; }
+    if (this.ship) { m.prev.copy(m.pos); this.ship.deck(this.index, m.pos); if ((this.wave -= dt) <= 0) { this.wave = 2.5 + this.index * 0.7; this.body.anim.once(this.index & 1 ? 'Cheering' : 'Waving', { seconds: 1.2 }); } return; }
     if (g.world.lavaDepth(m.pos.x, m.pos.y + 0.05, m.pos.z) > 0.15) { this.lose(); return; }
     const near = g.nearestMiner(m.pos), d = near ? near.motor.pos.distanceTo(m.pos) : 99;
     if (this.state === 'wait') {

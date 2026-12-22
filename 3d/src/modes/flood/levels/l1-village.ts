@@ -44,7 +44,7 @@ class Village extends Level {
     this.folk = [g.addFolk({ hero: 'engineer', name: 'nKuzma', at: mid(64, 13, 86), yaw: 0, home: home(0), hello: 'l1kuzma' }), g.addFolk({ hero: 'druid', name: 'nMira', at: mid(40, 9, 82), home: home(1), hello: 'l1mira' }), g.addFolk({ hero: 'mage', name: 'nTikhon', at: mid(94, 14, 72), yaw: facing(94, 72, 64, 72), home: home(2), hello: 'l1tikhon' })];
     g.world.pour(51, 12, 89, 7); g.world.pour(51, 12, 90, 7);
     g.tide.plan({ wait: 140, to: 15.6, speed: 0.35 }, { wait: 60, to: 24.6, speed: 0.4 }, { wait: 45, to: 36.5, speed: 0.4 });
-    g.goal('l1dig', mid(64, 14, 96)); g.onHome = () => { g.sfx('win', null, 0.5); };
+    g.goal('l1dig', mid(64, 14, 96)); g.onHome = (f) => { g.sfx('win', null, 0.5); f.board(this.ship!); };
   }
   override update(dt: number): void {
     const g = this.g, w = g.world; this.ship?.update(dt); if (g.over) return;

@@ -22,8 +22,8 @@ import { s } from './strings';
 
 /** Light of the sky and from the ground for the block shader, matched by eye to the presets of fx/sky.ts. */
 const AMBIENT: Record<string, { sky: string; bounce: string; k: number }> = {
-  islandDay: { sky: '#7fa9d8', bounce: '#a08562', k: 0.62 }, sunset: { sky: '#6f7fb4', bounce: '#8a5a4a', k: 0.62 }, volcano: { sky: '#54688f', bounce: '#7a3418', k: 0.42 },
-  night: { sky: '#4a68a8', bounce: '#2c3a50', k: 0.4 }, snow: { sky: '#8fb4e6', bounce: '#9fb2cc', k: 0.62 }, crater: { sky: '#7088b0', bounce: '#a05030', k: 0.5 },
+  islandDay: { sky: '#7fa9d8', bounce: '#a08562', k: 0.62 }, sunset: { sky: '#8a8fc0', bounce: '#a06a52', k: 0.95 }, volcano: { sky: '#9a94b8', bounce: '#b0603c', k: 0.92 },
+  night: { sky: '#4a68a8', bounce: '#2c3a50', k: 0.4 }, snow: { sky: '#8fb4e6', bounce: '#9fb2cc', k: 0.62 }, crater: { sky: '#8a94b8', bounce: '#b06040', k: 0.8 },
 };
 const _v = new THREE.Vector3(), _e = new THREE.Vector3();
 
@@ -109,12 +109,12 @@ class Flood implements GameMode {
   update(dt: number, alpha: number): void {
     const { g, ctx, world } = this; if (!this.ready) return;
     if (this.endT > 0) this.flight(); else for (const v of this.views) { const m = g.miners[this.views.indexOf(v)]; if (this.pilot && dt) v.follow(m.look, dt); v.update(dt, alpha, m, ctx.input.player(m.index as 0 | 1)); }
-    const cam = this.views[0].camera; if (this.spy) { const q = this.spy; cam.position.set(q[0], q[1], q[2]); cam.lookAt(q[3], q[4], q[5]); }
+    const cam = this.views[0].camera; if (this.spy) { const q = this.spy; cam.position.set(q[0], q[1], q[2]); cam.lookAt(q[3], q[4], q[5]); this.hud.finale(true); }
     for (let i = 0; i < g.miners.length; i++) { const m = g.miners[i]; m.body.update(dt, alpha, m.motor.asMotor, cam.position); m.body.root.visible = this.endT > 0 || this.views[i].inside < 0.6 || this.views.length > 1; m.body.ghost = m.invuln > 0 && m.invuln < 50 && Math.floor(g.time * 12) % 2 === 0; }
     for (const f of g.folk) f.body.update(dt, alpha, f.motor.asMotor, cam.position);
     for (const r of g.rivals) if (r.away < 9) r.m.body.update(dt, alpha, r.m.motor.asMotor, cam.position); else r.m.body.visible = false;
     for (const r of g.raiders) if (r.active) r.body.update(dt, alpha, r.motor.asMotor, cam.position);
-    this.level.draw(dt, alpha); this.hands.update(dt, alpha);
+    this.level.draw(dt, alpha); this.hands.update(dt, alpha, !!this.spy);
     const a = g.tide.alarm, u = world.uniforms.uTide.value; u.set(g.tide.next + 0.02, damp(u.y, a > 0.05 && !g.over ? Math.min(1, a * 1.25) : 0, 3, dt));
     g.miners[0]?.motor.at(alpha, _v); world.update(dt, alpha, cam, _v); ctx.fx.followShadow(_v, 34); this.mood(dt, cam); this.hud.draw(this.cams, dt);
   }
@@ -125,6 +125,7 @@ class Flood implements GameMode {
   /** Light, sound and glow that follow the danger. */
   private mood(dt: number, cam: THREE.PerspectiveCamera): void {
     if (HEADLESS) return; const { g, ctx, world } = this, l = world.lightAt(_e.copy(g.miners[0].motor.pos).setY(g.miners[0].motor.pos.y + 1.2)), p = cam.position; this.cave = damp(this.cave, Math.min(1, 0.16 + l.sky * 1.1 + l.torch * 0.5 + l.warm * 0.4), 3, dt);
+    const lamp = Math.max(this.level.lamp, 1 - this.cave * 1.15); if (lamp > 0.08) { LAMP[0] = 1.9 * lamp; LAMP[1] = 1.15 * lamp; LAMP[2] = 0.55 * lamp; _e.y += 0.6; world.carryLight(_e, 15, LAMP); } else world.carryLight(null);
     this.envI ??= ctx.scene.environmentIntensity; ctx.scene.environmentIntensity = this.envI * this.cave;
     let near = 0; const m = g.miners[0].motor.pos; for (let k = 0; k < 12; k++) { const x = Math.floor(m.x + RX[k]), z = Math.floor(m.z + RZ[k]); for (let y = 1; y > -5; y -= 2) if (world.lavaAt(x, Math.floor(m.y) + y, z)) { near = Math.max(near, 1 - Math.hypot(RX[k], RZ[k], y) / 13); break; } }
     this.tense = damp(this.tense, Math.min(1, Math.max(near * 0.7, g.tide.alarm, g.raiders.some((r) => r.active && r.fighter.alive) ? 0.8 : 0)), 1.2, dt); ctx.audio.intensity(this.tense); this.lavaLoop?.volume(near * 0.9); this.rumble?.volume(g.tide.alarm * 0.8); if (g.tide.rising && ctx.engine.shakeAmount < 0.12) ctx.engine.shake(0.12);
@@ -139,6 +140,7 @@ class Flood implements GameMode {
     for (const m of this.g?.miners ?? []) m.body.dispose(); for (const f of this.g?.folk ?? []) f.body.dispose(); for (const r of this.g?.rivals ?? []) r.m.body.dispose(); for (const r of this.g?.raiders ?? []) r.body.dispose(); this.world?.group.removeFromParent(); this.world?.dispose();
   }
 }
+const LAMP: [number, number, number] = [0, 0, 0];
 const FEW = { count: 6 }, RING = { to: 1.3 }, RX = [2, -2, 0, 0, 5, -5, 0, 0, 7, -7, 6, -6], RZ = [0, 0, 2, -2, 0, 0, 5, -5, 7, -7, -8, 8];
 const STEP = { stone: 'step_stone', metal: 'step_stone', ice: 'step_snow', snow: 'step_snow', grass: 'step_grass', sand: 'step_grass', wood: 'step_wood' } as const;
 /** A belt of fire on the horizon, before every tide. */

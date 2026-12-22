@@ -22,7 +22,7 @@ export class Pilot {
     let t = max, think = 0, bad = 0; while (t > 0) {
       t -= this.dt; if (this.dist(x, y, z) < near + 0.9 && this.m.motor.grounded) return true;
       if ((think -= this.dt) <= 0) { think = 0.8; if (!this.walker.seek(x + 0.5, y, z + 0.5, near) && this.walker.path.done) bad += 0.8; else bad = 0; if (bad > 3) return false; }
-      if (this.walker.drive(this.dt, this.m.intent) === 'stuck') think = 0; yield;
+      if (this.walker.drive(this.dt, this.m.intent) === 'stuck') think = 0; const i = this.m.intent, l = Math.hypot(i.x, i.z); if (l > 0.3) this.look(this.m.eye.x + i.x / l * 5, this.m.eye.y - 1, this.m.eye.z + i.z / l * 5); yield;
     } return false;
   }
   *dig(x: number, y: number, z: number, max = 12): Generator<void, boolean, void> {

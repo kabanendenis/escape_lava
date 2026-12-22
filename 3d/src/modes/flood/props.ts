@@ -43,6 +43,8 @@ export class Airship {
     if (fly) { if (this.lift.y === 0) this.lights?.remove?.(); this.lift.v = Math.min(3.4, this.lift.v + dt * 0.9); this.lift.y += this.lift.v * dt; }
     this.group.position.set(this.at.x + this.lift.y * 0.25, this.at.y + 0.35 + Math.sin(this.t * 0.9) * 0.18 + this.lift.y, this.at.z); this.group.rotation.set(Math.sin(this.t * 0.6) * 0.012, 0, Math.sin(this.t * 0.8 + 1) * 0.016); if (this.prop) this.prop.rotation.x += dt * (fly ? 16 : 1.6);
   }
+  /** A place on deck, moving with the ship. */
+  deck(k: number, out: THREE.Vector3): THREE.Vector3 { return out.set(this.at.x + (k * 1.7 - 0.6) * this.scale + this.lift.y * 0.25, this.at.y + 0.35 + Math.sin(this.t * 0.9) * 0.18 + this.lift.y + 2.72 * this.scale, this.at.z + (k & 1 ? -0.5 : 0.5) * this.scale); }
   get height(): number { return this.lift.y; }
   dispose(): void { this.group.removeFromParent(); this.group.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } }); }
 }

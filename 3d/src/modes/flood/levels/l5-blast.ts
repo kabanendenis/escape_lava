@@ -32,22 +32,22 @@ function build(l: Land): void {
   l.fill(57, 31, 63, 57, 31, 64, B.tnt); l.set(65, 31, 63, B.gift); l.dress(44, 0.3, 12); l.ore(B.gold_ore, 26, 5, 8, 26);
 }
 class Blast extends Level {
-  private full = 1; private lake = 1; private look = 0; private yard = 0; private walls = 0; private n0 = 0; private boom = 0; private king!: Folk; private hint = 0; private dead = 0; private fed = true;
+  private full = 1; private lake = 1; private look = 0; private yard = 0; private walls = 0; private n0 = 0; private boom = 0; private since = 0; private king!: Folk; private hint = 0; private dead = 0; private fed = true;
   private count(): number { const { x: X, z: Z, y } = YARD, b = this.g.world.grid; let n = 0; for (let k = y; k < y + 14; k++) for (let z = Z - 16; z <= Z + 16; z++) for (let x = X - 16; x <= X + 16; x++) if (SOLID[b.get(x, k, z)]) n++; return n; }
   private volume(): number { const w = this.g.world, L = w.lava, G = w.grid; let s = 0; for (let y = LAKE.y - 4; y < LAKE.top + 3; y++) for (let z = LAKE.z - 18; z <= LAKE.z + 18; z++) for (let x = LAKE.x - 17; x <= LAKE.x + 18; x++) s += L[G.index(x, y, z)]; return s / 240; }
   override begin(): void {
     const g = this.g; g.world.simRate = 20; this.focus.set(YARD.x, YARD.y + 7, YARD.z); this.view = 40; this.n0 = this.count(); this.full = this.volume(); for (const [x, z] of [[72, 29], [66, 28], [76, 32]]) g.world.pour(x, LAKE.y + 6, z, 7);
     this.king = g.addFolk({ hero: 'knight', name: 'nKing', at: mid(64, 31, 60), yaw: -Math.PI / 2, scale: 1.05 }); this.king.say('l5king', true); g.addFolk({ hero: 'ranger', name: 'nMira', at: mid(YARD.x + 2, YARD.y, YARD.z - 4), yaw: Math.PI, scale: 0.7 }); g.addFolk({ hero: 'mage', name: 'nTikhon', at: mid(YARD.x - 2, YARD.y, YARD.z - 2), yaw: Math.PI });
-    g.goal('l5place', mid(51, LAKE.y, 40)); g.clock = { key: 'l5full', left: 95 }; g.bar = { key: 'l5lake', value: 100, max: 100, icon: 'lava' };
-    const boom = g.world.on.onExplode; g.world.on.onExplode = (...a) => { this.boom++; boom?.(...a); };
+    g.goal('l5place', mid(51, LAKE.y, 40)); g.clock = { key: 'l5full', left: 95 }; g.bar = { key: 'l5lake', value: 100, max: 100, icon: 'lava', tone: 'lava' };
+    const boom = g.world.on.onExplode; g.world.on.onExplode = (...a) => { this.boom++; this.since = 0; boom?.(...a); };
   }
   override update(dt: number): void {
     const g = this.g, c = g.clock!; if (g.over) return; c.left = Math.max(0, c.left - dt); if (c.left <= 0) g.clock = c;
-    if ((this.look -= dt) > 0) return; this.look = 0.5; const w = g.world, v = this.volume(); this.full = Math.max(this.full, v); this.lake = v / this.full; if (this.boom && this.fed && this.runs()) { this.fed = false; w.stopSources(); } if (g.bar) g.bar.value = Math.min(100, Math.round(this.lake * 100));
+    if ((this.look -= dt) > 0) return; this.look = 0.5; const w = g.world, v = this.volume(); this.full = Math.max(this.full, v); this.lake = v / this.full; if (this.boom && this.fed && this.runs()) { this.fed = false; w.stopSources(); w.simRate = 30; g.siren(1); } if (g.bar) g.bar.value = Math.min(100, Math.max(0, Math.round((this.lake - 0.74) / 0.0026)));
     let hot = 0; for (let z = YARD.z - 12; z <= YARD.z + 12; z++) for (let x = YARD.x - 12; x <= YARD.x + 12; x++) if (w.lavaAt(x, YARD.y, z)) hot++; this.yard = Math.max(this.yard, hot); if (hot > 4 && this.hint === 0) { this.hint = 1; this.king.say('l5hot', true); g.siren(2); }
     let tnt = false; for (let y = LAKE.y - 2; y < LAKE.y + 8 && !tnt; y++) for (let z = 30; z <= 52 && !tnt; z++) for (let x = 42; x <= 56; x++) if (w.get(x, y, z) === B.tnt) { tnt = true; break; }
-    if (this.lake < 0.72 && this.boom) g.goal('l5drain', null); else if (tnt) g.goal('l5fire', mid(52, LAKE.y + 1, 40)); else g.goal(this.boom ? 'l5more' : 'l5place', mid(51, LAKE.y, 40));
-    if (this.lake < 0.64) { this.dead += 0.5; if (this.dead > 1) { this.walls = this.count() / this.n0; this.win(); } } else if (hot > 40) this.lose(g.text('l5lost'));
+    if (!this.fed) g.goal('l5drain', this.lake < 0.97 ? null : mid(52, LAKE.y + 1, 40)); else if (tnt) g.goal('l5fire', mid(52, LAKE.y + 1, 40)); else if (this.boom && (this.since += 0.5) < 5) g.goal('l5drain', null); else g.goal(this.boom ? 'l5more' : 'l5place', mid(51, LAKE.y, 40));
+    if (this.lake < 0.74) { this.dead += 0.5; if (this.dead > 1) { this.walls = this.count() / this.n0; this.win(); } } else if (hot > 40) this.lose(g.text('l5lost'));
   }
   /** Lava has found the way into the gorge: the springs above dry up. */
   private runs(): boolean { const w = this.g.world; for (let z = 34; z <= 48; z++) for (let y = 12; y < LAKE.y; y++) for (let x = 40; x <= 47; x++) if (w.lavaAt(x, y, z)) return true; return false; }
