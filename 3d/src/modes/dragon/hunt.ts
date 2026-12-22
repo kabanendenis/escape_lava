@@ -205,7 +205,7 @@ export class Hunt implements Variant {
   debugState(): Record<string, unknown> { const b = this.boss; return { state: this.state, phase: this.phase, hp: +b.hp.toFixed(1), t: +this.time.toFixed(1), move: b.move, chill: b.chill, ride: this.ride ? { i: this.ride.i, lean: +this.ride.lean.toFixed(2), roll: this.ride.roll } : null, boss: b.pos.toArray().map((v) => +v.toFixed(1)), players: this.players.map((p) => ({ p: p.pos.toArray().map((v) => +v.toFixed(1)), h: p.hearts, m: p.mode })), log: this.log, retries: this.retries, rides: this.rides, hits: this.hits, rescue: this.rescue ? { s: this.rescue.state, pull: +this.rescue.pull.toFixed(2) } : null, cine: this.cine.on }; }
   /** For screenshots: jump to a moment. */
   debugJump(what: string): void { if (/^p\d$/.test(what)) { this.cine.end(); this.begin(Number(what[1])); } else if (what === 'end') { this.cine.end(); this.begin(3); this.boss.hp = 0.001; this.boss.damage(1, this.boss.chest, null); } else { const g = (this.boss as unknown as Record<string, () => Generator<void, void, void>>)[what]; if (g) this.boss.run(g.call(this.boss), what); } }
-  dispose(): void { this.unLang?.(); for (const l of this.loops) l.stop(0); this.boss.dispose(); for (const p of this.players) p.dispose(); }
+  dispose(): void { this.arena.dispose(); this.unLang?.(); for (const l of this.loops) l.stop(0); this.boss.dispose(); for (const p of this.players) p.dispose(); }
 }
 const UP = new THREE.Vector3(0, 1, 0);
 let dot: THREE.Texture | null = null;

@@ -40,13 +40,13 @@ export class Isle {
   readonly root = new THREE.Group();
 
   constructor(private readonly ctx: Ctx, o: { night?: number; clouds?: number; lava?: boolean; /** Another height for the lake in the crater, and no smoke over it. */ lake?: number; /** Cloud colour, and how far they keep from the crater. */ cloud?: string; clear?: number } = {}) {
-    ctx.scene.add(this.root); this.terrain(); const sea = buildSea(ctx, o.night ?? 0), sm = sea.material as THREE.ShaderMaterial;
+    ctx.scene.add(this.root); this.terrain(); const sea = buildSea(ctx, o.night ?? 0), sm = this.sea = sea.material as THREE.ShaderMaterial;
     // The hub's sea looks up its depth by place: tell it the place is bigger.
     sm.fragmentShader = sm.fragmentShader.replace(/\(w\.xz-vec2\(0\.,([\d.]+)\)\)\/([\d.]+)\+\.5/, (_all, a: string, b: string) => `(w.xz-vec2(0.,${(Number(a) * K).toFixed(1)}))/${(Number(b) * K).toFixed(1)}+.5`); sm.needsUpdate = true;
     this.rocks(); this.woods(); this.village(); if (o.lava !== false) this.lava(o.lake); this.clouds = this.sky(o.clouds ?? 26, o.cloud ?? '#ffffff', o.clear ?? 70); this.birds = this.gulls();
   }
 
-  lake: Lava | null = null; readonly cloudTint = { value: new THREE.Color('#ffffff') };
+  private sea: THREE.ShaderMaterial; lake: Lava | null = null; readonly cloudTint = { value: new THREE.Color('#ffffff') };
 
   // ---- Land ----
   private terrain(): void {
@@ -155,7 +155,7 @@ export class Isle {
     }
     return o;
   }
-  dispose(): void { void this.clouds; }
+  dispose(): void { void this.clouds; (this.sea.uniforms.dep?.value as THREE.Texture | undefined)?.dispose(); }
 }
 
 export function tint(g: THREE.BufferGeometry, color: string): THREE.BufferGeometry { const f = g.index ? g.toNonIndexed() : g, c = C(color), n = f.getAttribute('position').count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } f.setAttribute('color', new THREE.BufferAttribute(a, 3)); f.deleteAttribute('uv'); if (f !== g) g.dispose(); return f; }

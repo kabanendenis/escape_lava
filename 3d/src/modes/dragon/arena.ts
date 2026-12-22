@@ -133,7 +133,7 @@ export class Arena {
 
   constructor(private readonly ctx: Ctx, seed: number) {
     const { scene, physics, quality } = ctx; this.rng = new Rng(seed + 40); const rng = new Rng(21);
-    const tex = floorTextures(quality.tier === 'low' ? 1024 : 2048), rock = (): THREE.MeshStandardMaterial => rockMaterial({ dark: '#2a2326', light: '#85756a', cracks: 1.3, crackHeight: 2.2, scale: 0.9 });
+    const tex = this.tex = floorTextures(quality.tier === 'low' ? 1024 : 2048), rock = (): THREE.MeshStandardMaterial => rockMaterial({ dark: '#2a2326', light: '#85756a', cracks: 1.3, crackHeight: 2.2, scale: 0.9 });
     const add = (ring: 0 | 1 | 2, r0: number, r1: number, a0: number, a1: number): void => {
       const a = (a0 + a1) / 2, r = ring ? (r0 + r1) / 2 : 0, x = Math.sin(a) * r, z = Math.cos(a) * r, { geo, hull } = slab(r0, r1, a0, a1, x, z, rng, ring === 2 ? 4.4 : 5.4);
       const mat = patchMaterial(new THREE.MeshStandardMaterial({ map: tex.map, normalMap: tex.normal, normalScale: new THREE.Vector2(0.9, 0.9), roughness: 0.88, emissiveMap: tex.glow, emissive: 0xffffff, emissiveIntensity: 0 }), { snow: false }), side = rock(); side.emissive = new THREE.Color('#ff4208'); side.emissiveIntensity = 0;
@@ -253,6 +253,8 @@ export class Arena {
     for (const b of this.ballistas) b.ready = Math.min(1, b.ready + dt / 3.4);
     for (const s of this.shards) { s.y = s.tile.mover.pos.y; if (!s.on && s.wait < 1e8 && (s.wait -= dt) <= 0 && s.tile.state === 'up' && s.y > -0.5) { s.on = true; this.ctx.fx.burst('ice', _p.set(s.x, s.y + 1, s.z), { count: 8 }); } if (s.on && s.tile.state === 'down') { s.on = false; s.wait = 4; } }
   }
+  private tex!: ReturnType<typeof floorTextures>;
+  dispose(): void { this.tex.map.dispose(); this.tex.normal.dispose(); this.tex.glow.dispose(); }
   draw(dt: number, eyes: readonly { cam: { camera: THREE.Camera }; pos: THREE.Vector3 }[] | null): void {
     for (const t of this.tiles) { const pulse = t.state === 'warn' ? 0.8 + 0.4 * Math.sin(this.t * 14) : 1; t.mat.emissiveIntensity = t.heat * 4.5 * pulse; t.side.emissiveIntensity = t.heat * 0.5 * pulse; t.mover.object!.visible = t.y > this.lavaY - 4; }
     for (const p of this.pillars) {

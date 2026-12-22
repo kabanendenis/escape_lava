@@ -170,7 +170,8 @@ export class Magnus {
     }
   }
   stopAction(): void { if (this.action) { this.action = null; this.boulder.visible = false; this.mix.start(0.5); this.emit('actionEnd', this.root); } }
-  dispose(): void { for (const m of this.meshes) { const k = m as THREE.Mesh; (k.material as THREE.Material).dispose(); } this.drips.mesh.geometry.dispose(); this.drips.mesh.dispose(); this.boulder.geometry.dispose(); this.bubble.geometry.dispose(); this.rig.skeleton.dispose(); this.root.removeFromParent(); }
+  /** Also frees what a mode hung on the sockets. */
+  dispose(): void { this.root.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh || (this.meshes as readonly THREE.Object3D[]).includes(m)) return; if (!m.geometry.userData.shared) m.geometry.dispose(); for (const q of Array.isArray(m.material) ? m.material : [m.material]) if (!q.userData.shared) q.dispose(); }); for (const m of this.meshes) { const k = m as THREE.Mesh; (k.material as THREE.Material).dispose(); } this.drips.mesh.geometry.dispose(); this.drips.mesh.dispose(); this.boulder.geometry.dispose(); this.bubble.geometry.dispose(); this.rig.skeleton.dispose(); this.root.removeFromParent(); }
 
   private emit(e: MagnusEvent, at: THREE.Object3D): void { if (this.onEvent) { tE.setFromMatrixPosition(at.matrixWorld); this.onEvent(e, tE); } }
   private once(bit: number, e: MagnusEvent, at: THREE.Object3D): void { if (!(this.fired & bit)) { this.fired |= bit; this.emit(e, at); } }

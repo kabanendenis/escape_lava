@@ -191,7 +191,8 @@ export class Dragon {
 
   flash(power = 1): void { this.flashV = power; }
 
-  dispose(): void { for (const m of this.meshes) (m.material as THREE.Material).dispose(); this.rig.skeleton.dispose(); this.root.removeFromParent(); }
+  /** Also frees what a mode hung on the sockets. */
+  dispose(): void { this.root.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh || (this.meshes as readonly THREE.Object3D[]).includes(m)) return; if (!m.geometry.userData.shared) m.geometry.dispose(); for (const q of Array.isArray(m.material) ? m.material : [m.material]) if (!q.userData.shared) q.dispose(); }); for (const m of this.meshes) (m.material as THREE.Material).dispose(); this.rig.skeleton.dispose(); this.root.removeFromParent(); }
 
   private emit(e: DragonEvent, at: THREE.Object3D): void { if (this.onEvent) { tmpE.setFromMatrixPosition(at.matrixWorld); this.onEvent(e, tmpE); } }
   private once(bit: number, e: DragonEvent, at: THREE.Object3D): boolean { if (this.fired & bit) return false; this.fired |= bit; this.emit(e, at); return true; }
