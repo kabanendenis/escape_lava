@@ -54,11 +54,11 @@ function pack(name) {
 
 const IMAGES = {
   dragon: { dragon_wild: 82, dragon_tame: 84, dragon_normal: 86, dragon_mask: 78, dragon_wing: 78 },
-  magnus: { magnus_rock: 86 },
+  magnus: { magnus_rock: 84, magnus_lava: 82 },
 };
 const which = process.argv.slice(2).length ? process.argv.slice(2) : ['dragon', 'magnus'];
 for (const w of which) {
-  pack(w);
+  pack(w); if (w === 'magnus') pack('hand');
   for (const [n, q] of Object.entries(IMAGES[w])) {
     if (!existsSync(`${IN}/${n}.png`)) { console.log('missing', n); continue; }
     const o = `${OUT}${n}.webp`;

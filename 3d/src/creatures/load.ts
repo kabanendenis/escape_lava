@@ -16,7 +16,7 @@ export interface CreatureFile {
 const url = (f: string): string => `${import.meta.env.BASE_URL}creatures/${f}`;
 
 /** Names three.js expects; the rest become custom attributes under their own name. */
-const RENAME: Record<string, string> = { joints: 'skinIndex', weights: 'skinWeight' };
+const RENAME: Record<string, string> = { joints: 'skinIndex', weights: 'skinWeight', color: 'rockTone', dir: 'drift' };
 
 export async function loadCreatureFile(name: string): Promise<CreatureFile> {
   const [res] = await Promise.all([fetch(url(`${name}.elc`)), MeshoptDecoder.ready]);

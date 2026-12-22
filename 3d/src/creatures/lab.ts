@@ -58,7 +58,7 @@ const flame = new THREE.Mesh(new THREE.ConeGeometry(1.5, 9, 20, 1, true).rotateX
 flame.visible = false;
 
 // ---------------------------------------------------------------- creatures behind one small interface
-interface Subject { root: THREE.Object3D; states: string[]; play(s: string): void; update(dt: number): void; reset(): void; look(t: number): void; size: number; centre: THREE.Vector3; face(out: THREE.Vector3, dir: THREE.Vector3): number; spheres(): readonly { name: string; position: THREE.Vector3; radius: number }[]; fly?: boolean }
+export interface Subject { root: THREE.Object3D; states: string[]; play(s: string): void; update(dt: number): void; reset(): void; look(t: number): void; size: number; centre: THREE.Vector3; face(out: THREE.Vector3, dir: THREE.Vector3): number; spheres(): readonly { name: string; position: THREE.Vector3; radius: number }[]; fly?: boolean }
 const events: string[] = [];
 const PATH = new THREE.CatmullRomCurve3([[0, 6, 40], [30, 9, 30], [42, 16, 0], [26, 24, -30], [0, 18, -38], [-22, 8, -28], [-30, 6, 0], [-20, 5, 26]].map((a) => new THREE.Vector3(...(a as [number, number, number]))), true, 'centripetal');
 const AIR = ['fly', 'glide', 'hover', 'dive'];
@@ -110,10 +110,10 @@ function dragonSubject(): Subject {
 }
 
 const makers: Record<string, { load: () => Promise<void>; make: () => Subject }> = { dragon: { load: loadDragon, make: dragonSubject } };
-export const register = (n: string, load: () => Promise<void>, make: () => Subject): void => { makers[n] = { load, make }; };
+export const register = (n: string, load: () => Promise<void>, make: (events: string[]) => Subject): void => { makers[n] = { load, make: () => make(events) }; };
 
 let who = q.get('who') ?? 'dragon', subject: Subject = null!, view = q.get('view') ?? 'hero', state = q.get('state') ?? 'stand', spin = q.get('spin') === '1' ? 0.4 : 0, angle = 0;
-const parseLook = (s: string | null): number => (s === 'tame' ? 1 : s === 'wild' || s === null ? 0 : Number(s));
+const parseLook = (s: string | null): number => (s === 'tame' ? 1 : s === 'wild' ? 0 : s === null ? (who === 'dragon' ? 0 : 0.4) : Number(s));
 
 const cp = new THREE.Vector3(), cd = new THREE.Vector3(), c0 = new THREE.Vector3();
 function frame(v: string, aspect: number): void {
