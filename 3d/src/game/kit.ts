@@ -14,6 +14,8 @@ export interface Body {
   /** Return false while untouchable. dir is a unit vector away from the hazard. */
   hazard?(kind: HazardKind, dir: THREE.Vector3, power: number): boolean | void;
   coin?(value: number): void;
+  /** Squared distance at which coins fly over. A magnet makes it bigger. Default 6.2. */
+  readonly reach?: number;
 }
 export type HazardKind = 'spikes' | 'saw' | 'hammer' | 'roller' | 'ball' | 'fire';
 interface Danger { kind: HazardKind; object: THREE.Object3D; /** local boxes or balls */ balls: { p: THREE.Vector3; r: number }[]; power: number; up: number; active: () => boolean }
@@ -201,7 +203,7 @@ export class Kit {
         } else c.p.addScaledVector(_p, Math.min(1, (24 * dt) / d));
         continue;
       }
-      for (const b of this.bodies) { if (!b.coin) continue; const p = b.motor.pos, dx = p.x - c.p.x, dz = p.z - c.p.z, dy = p.y + 1.1 - c.p.y; if (dx * dx + dz * dz + dy * dy < 6.2) { c.pull = b; break; } }
+      for (const b of this.bodies) { if (!b.coin) continue; const p = b.motor.pos, dx = p.x - c.p.x, dz = p.z - c.p.z, dy = p.y + 1.1 - c.p.y; if (dx * dx + dz * dz + dy * dy < (b.reach ?? 6.2)) { c.pull = b; break; } }
     }
   }
   /** Drawing only. */

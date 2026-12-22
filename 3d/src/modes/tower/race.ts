@@ -52,7 +52,7 @@ export class Race {
   register(from = 0): void {
     for (let k = from; k < this.tower.sections.length; k++) {
       const s = this.tower.sections[k];
-      for (const r of this.runners) s.b.kit.bodies.push({ motor: r.motor, hazard: () => this.hurtBy(r), coin: r.human ? (v) => { r.coins += v; } : undefined });
+      for (const r of this.runners) s.b.kit.bodies.push({ motor: r.motor, hazard: () => this.hurtBy(r), coin: r.human ? (v) => { r.coins += v; } : undefined, get reach() { return r.magnet > 0 ? 80 : 6.2; } });
       if (s.crystal) this.crystals.push({ p: s.crystal, got: false, section: s.b.index }); if (s.bonus) this.powers.push({ kind: s.bonus.kind, p: s.bonus.p, gone: 0 });
     }
   }
@@ -70,7 +70,7 @@ export class Race {
       r.boots = Math.max(0, r.boots - dt); r.magnet = Math.max(0, r.magnet - dt); r.shield = Math.max(0, r.shield - dt);
       if (this.running && r.state === 'run') steer(r, w); else { w.x = w.z = 0; w.jump = w.jumpHeld = w.dash = w.attack = w.attackHeld = w.block = false; }
       if (r.state === 'run' || r.state === 'home') {
-        combat.control(f, w, dt); m.jumpMult = r.boots > 0 ? 1.24 : 1; if (r.magnet > 0 && r.human) this.pull(r, dt);
+        combat.control(f, w, dt); m.jumpMult = r.boots > 0 ? 1.24 : 1;
         this.air(r, w, dt); m.step(dt, w); m.push.set(0, 0, 0); if (r.state === 'run') this.where(r);
       } else if (r.state === 'fly') this.fly(r, dt); else if (r.state === 'barrel') this.barrel(r, dt); else { m.prev.copy(m.pos); }
     }
@@ -142,7 +142,6 @@ export class Race {
     for (const q of this.powers) { if (q.gone > this.time || q.p.distanceToSquared(_v.copy(p).setY(p.y + 1.1)) > 3) continue; q.gone = this.time + (r.human ? 25 : 6); this.give(r, q.kind); this.on.power?.(r, q.kind, q.p); }
   }
   give(r: Runner, k: PowerKind): void { if (k === 'ice') this.freeze(r.human ? 7 : 3); else if (k === 'boots') r.boots = 10; else if (k === 'magnet') r.magnet = 14; else if (k === 'shield') r.shield = 14; else r.jet = 3; }
-  private pull(r: Runner, dt: number): void { for (const s of this.tower.sections) if (s.awake) (s.b.kit as unknown as { attract?(b: unknown, r: number): void }).attract?.(r, dt); }
   burn(r: Runner): void { r.hearts--; r.burns++; this.on.burn?.(r); if (r.hearts <= 0) { r.state = 'out'; r.outAt = this.time; r.motor.state = 'off'; this.on.out?.(r); return; } this.launch(r, 'lava'); }
   /** Up in an arc and back to the last good place above the lava. */
   launch(r: Runner, cause: FlyCause): void {

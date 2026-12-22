@@ -12,8 +12,9 @@ import type { ChunkDef } from './chunks/index';
 
 export interface PlanItem { def: ChunkDef; d: number; crystal?: boolean; bonus?: PowerKind; surge?: boolean; theme?: Theme['id'] }
 export interface Floor extends Builder { }
-export interface Section { b: Builder; def: ChunkDef; item: PlanItem; y0: number; y1: number; entry: Node; awake: boolean; crystal: THREE.Vector3 | null; bonus: { kind: PowerKind; p: THREE.Vector3 } | null }
+export interface Section { b: Builder; def: ChunkDef; item: PlanItem; y0: number; y1: number; entry: Node; awake: boolean; /** seconds since it began to fall */ fall: number; crystal: THREE.Vector3 | null; bonus: { kind: PowerKind; p: THREE.Vector3 } | null }
 
+const _c = new THREE.Vector3();
 const HP = Math.PI / 2, RANKS: SkillLevel[] = [1, 2, 3, 4, 5];
 export class Tower {
   readonly sections: Section[] = []; readonly shell: Shell;
@@ -40,7 +41,7 @@ export class Tower {
     if (def.exit === 'across') { this.shell.hall(f.y - 1, y1 + 6); def.build(b, E, X); const floor = b.node(-LANE, -1, LANE, 22, 22); b.link(floor, E.links[0].to as Node, { kind: 'jump', gap: 3 }); }
     else { this.shell.solid(last ? y1 - 1 : Math.max(f.y - 1, y1 - 1)); def.build(b, E, X); }
     if (!this.bare) b.theme.dress(b, def.h); if (this.theme.id === 1) this.shell.outer(y1 + 20);
-    const s: Section = { b, def, item, y0: f.y, y1, entry: E, awake: false, crystal: item.crystal ? b.crystals[0] ?? null : null, bonus: item.bonus && b.bonuses[0] ? { kind: item.bonus, p: b.bonuses[0] } : null };
+    const s: Section = { b, def, item, y0: f.y, y1, entry: E, awake: false, fall: 0, crystal: item.crystal ? b.crystals[0] ?? null : null, bonus: item.bonus && b.bonuses[0] ? { kind: item.bonus, p: b.bonuses[0] } : null };
     if (item.crystal && !s.crystal) throw new Error(`tower: chunk ${def.id} has no hidden place`);
     b.finish(); this.sections.push(s); this.height = y1; this.goal = last ? b.nodes[b.nodes.length - 1] : X; return s;
   }
@@ -60,9 +61,12 @@ export class Tower {
     }
   }
   touch(dt: number): void { for (const s of this.sections) if (s.awake) s.b.kit.touch(dt); }
+  /** For the escape: everything below y leans over and sinks. */
+  collapse(y: number, axis: number): void { this.shell.collapse(y, axis); for (const s of this.sections) if (s.y1 <= y && !s.fall) { s.fall = 0.02; s.b.group.userData.axis = axis + s.b.index; } }
   forget(y: number): void { while (this.sections.length > 3 && this.sections[0].y1 < y) { this.sections.shift()!.b.dispose(); } this.shell.forget(y); }
   update(dt: number, eyes: readonly THREE.Vector3[], lava: number): void {
     this.shell.update(dt, eyes, lava);
+    for (const s of this.sections) if (s.fall) { s.fall += dt * (0.5 + s.fall * 1.4); const a = s.b.group.userData.axis as number, g = s.b.group, k = s.fall * 0.1; g.rotation.set(Math.cos(a) * k, 0, Math.sin(a) * k); g.position.set(0, -s.fall * s.fall * 1.8, 0).sub(_c.set(0, s.y0, 0).applyEuler(g.rotation)).add(_c.set(0, s.y0, 0)); }
     for (const s of this.sections) { let near = false; for (const e of eyes) if (s.y1 > e.y - 46 && s.y0 < e.y + 48) near = true; s.b.group.visible = near && s.y1 + 8 > lava; if (near && s.awake) s.b.kit.update(dt); }
   }
 }
