@@ -33,7 +33,7 @@ export class ShoulderView {
     _q.addScaledVector(_r, this.shift); _q.y += this.first ? 0 : this.free(_q, UP, 0.75) * 0.6;
     const far = this.first ? 0 : (duo ? 8.6 : this.distance) * (1 + Math.max(0, this.pitch - 0.6) * 0.25); _d.negate(); room = far ? Math.max(0, this.back(_q, _d, far) - 0.28) : 0; _d.negate();
     this.dist = room < this.dist ? damp(this.dist, room, 34, dt) : damp(this.dist, room, 5, dt);
-    this.inside = this.first ? 1 : clamp((1.9 - this.dist) / 0.7);
+    this.inside = this.first ? 1 : clamp((2.7 - this.dist) / 1);
     if (this.inside > 0) { _q.x += (_p.x - _q.x) * this.inside; _q.z += (_p.z - _q.z) * this.inside; _q.y += (eyeY - _q.y) * this.inside; }
     this.camera.position.copy(_q).addScaledVector(_d, -this.dist * (1 - this.inside)); this.camera.lookAt(_r.copy(this.camera.position).add(_d));
     miner.eye.copy(this.camera.position); miner.look.copy(_d);

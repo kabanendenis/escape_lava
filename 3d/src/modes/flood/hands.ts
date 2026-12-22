@@ -47,8 +47,8 @@ export class Hands {
   }
   update(dt: number, alpha: number, away = false): void {
     const g = this.g;
-    for (const e of this.sets) {
-      const { m, v, cursor: c } = e, it = m.slot, id = it && it.n > 0 ? it.id : 0;
+    for (let s = 0; s < this.sets.length; s++) {
+      const e = this.sets[s], { m, v, cursor: c } = e, it = m.slot, id = it && it.n > 0 ? it.id : 0;
       if (id !== e.shown) { e.shown = id; const mt = this.material(id || 2); e.left.material = mt; e.eyeBlock.material = mt; e.left.visible = e.eyeBlock.visible = id > 0; }
       const armed = !!e.weapon && !!m.fighter && (m.fighter.busy || g.combat.aim(m.fighter, m.fighter.weapon.reach + 4, 2) !== null); if (armed !== e.armed) { e.armed = armed; e.weapon!.visible = armed; e.tool.visible = !armed; }
       if (m.aiming && !m.frozen && HARDNESS[m.hit.id] !== Infinity) c.aim(m.hit.x, m.hit.y, m.hit.z, m.progress); else c.clearAim();
@@ -62,10 +62,10 @@ export class Hands {
       m.swung = Math.max(0, m.swung - dt);
       m.motor.at(alpha, _p); const y = this.world.heightAt(_p.x, _p.z, _p.y + 0.3), gap = _p.y - y; e.mark.visible = y > 0 && gap > 0.25 && gap < 30 && !inside; e.mark.position.set(_p.x, y + 0.03, _p.z); e.mark.scale.setScalar(Math.max(0.55, 1 - gap * 0.02));
     }
-    let k = 0; for (const f of g.folk) if (f.state === 'lost' && k < this.balloons.length) { f.motor.at(alpha, _p); const b = this.balloons[k++]; b.position.copy(_p); b.visible = f.away < 9; b.rotation.z = Math.sin(f.away * 2) * 0.12; } for (; k < this.balloons.length; k++) this.balloons[k].position.y = -999;
-    let r = 0; for (const b of g.shots) if (b.on && b.kind === METEOR) { _p.lerpVectors(b.q, b.p, alpha); _q.setFromAxisAngle(_s.set(0.8, 0.6, 0), g.time * 5 + r); this.rocks.setMatrixAt(r, _m.compose(_p, _q, _s.setScalar(1))); const t = this.tails[r]; if (t) { t.active = true; t.position.copy(_p); } r++; } for (let i = r; i < this.tails.length; i++) this.tails[i].active = false; this.rocks.count = r; this.rocks.visible = r > 0; if (r) this.rocks.instanceMatrix.needsUpdate = true;
+    let k = 0; for (let i = 0; i < g.folk.length; i++) { const f = g.folk[i]; if (f.state !== 'lost' || k >= this.balloons.length) continue; f.motor.at(alpha, _p); const b = this.balloons[k++]; b.position.copy(_p); b.visible = f.away < 9; b.rotation.z = Math.sin(f.away * 2) * 0.12; } for (; k < this.balloons.length; k++) this.balloons[k].position.y = -999;
+    let r = 0; for (let i = 0; i < g.shots.length; i++) { const b = g.shots[i]; if (!b.on || b.kind !== METEOR) continue; _p.lerpVectors(b.q, b.p, alpha); _q.setFromAxisAngle(_s.set(0.8, 0.6, 0), g.time * 5 + r); this.rocks.setMatrixAt(r, _m.compose(_p, _q, _s.setScalar(1))); const t = this.tails[r]; if (t) { t.active = true; t.position.copy(_p); } r++; } for (let i = r; i < this.tails.length; i++) this.tails[i].active = false; this.rocks.count = r; this.rocks.visible = r > 0; if (r) this.rocks.instanceMatrix.needsUpdate = true;
     if (this.prizes.length) { _count[0] = _count[1] = _count[2] = 0; for (let i = 0; i < g.gemsAt.length; i++) { const e = g.gemsAt[i], j = e.kind === 'crystal' ? 0 : e.kind === 'heart' ? 1 : 2; if (!e.on) continue; _p.copy(e.p); _p.y += Math.sin(g.time * 2.2 + i) * 0.16; _q.setFromAxisAngle(_s.set(0, 1, 0), g.time * 1.6 + i); this.prizes[j].setMatrixAt(_count[j]++, _m.compose(_p, _q, _s.setScalar(1))); } for (let j = 0; j < 3; j++) { const q = this.prizes[j]; q.count = _count[j]; q.visible = q.count > 0; q.instanceMatrix.needsUpdate = true; } }
-    let n = 0; for (const b of g.shots) if (b.on && b.kind !== METEOR) { _p.lerpVectors(b.q, b.p, alpha); _q.setFromAxisAngle(_s.set(0.6, 0.8, 0), g.time * 9); this.bombs.setMatrixAt(n++, _m.compose(_p, _q, _s.setScalar(b.kind === SNOWBALL ? 0.8 : 1.15))); } this.bombs.count = n; this.bombs.visible = n > 0; if (n) this.bombs.instanceMatrix.needsUpdate = true;
+    let n = 0; for (let i = 0; i < g.shots.length; i++) { const b = g.shots[i]; if (!b.on || b.kind === METEOR) continue; _p.lerpVectors(b.q, b.p, alpha); _q.setFromAxisAngle(_s.set(0.6, 0.8, 0), g.time * 9); this.bombs.setMatrixAt(n++, _m.compose(_p, _q, _s.setScalar(b.kind === SNOWBALL ? 0.8 : 1.15))); } this.bombs.count = n; this.bombs.visible = n > 0; if (n) this.bombs.instanceMatrix.needsUpdate = true;
   }
   dispose(): void { for (const e of this.sets) { e.tool.removeFromParent(); if (e.cursor !== this.world.cursor) e.cursor.dispose(); } for (const m of this.layers.values()) { m.map?.dispose(); m.dispose(); } for (const r of this.mats.values()) for (const m of r) m.dispose(); this.box.dispose(); for (const t of this.tails) t.stop();
     for (const q of [this.bombs, this.rocks, ...this.prizes, ...this.balloons]) { q.removeFromParent(); q.geometry.dispose(); (q.material as THREE.Material).dispose(); if ((q as THREE.InstancedMesh).isInstancedMesh) (q as THREE.InstancedMesh).dispose(); }

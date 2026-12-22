@@ -348,16 +348,16 @@ export class VoxelWorld {
   }
   private near(s: Section): number { return tmpV.set(s.x + 16, s.y + 16, s.z + 16).distanceToSquared(this.focus); }
   private dispatch(): void {
-    let soft: Section | null = null, best = Infinity, batch: Batch | null = null, load = 0; for (const p of this.pool) load += p.busy;
-    for (const s of this.sections) {
-      if (s.dirty === 2 && s.flying < 3) { batch ??= { left: 1, apply: [], at: this.now }; this.meshSolid(s, batch); load++; }
+    let soft: Section | null = null, best = Infinity, batch: Batch | null = null, load = 0; const list = this.sections; for (let i = 0; i < this.pool.length; i++) load += this.pool[i].busy;
+    for (let i = 0; i < list.length; i++) {
+      const s = list[i]; if (s.dirty === 2 && s.flying < 3) { batch ??= { left: 1, apply: [], at: this.now }; this.meshSolid(s, batch); load++; }
       else if (s.dirty === 1 && s.flying === 0) { const q = this.near(s) / (1 + s.wait * s.wait * 0.02); s.wait++; if (q < best) { best = q; soft = s; } }
     }
     if (batch) { if (--batch.left === 0) this.inbox.push(...batch.apply); }
     if (soft && load < this.pool.length * 2) { soft.wait = 0; this.meshSolid(soft, null); load++; }
     if (load >= this.pool.length * 3) return;
     // Lava: a handful of the nearest changed sections together, so their shared edges glide as one.
-    const pick = this.lavaPick; pick.length = 0; for (const s of this.sections) if (s.lavaDirty && !s.lavaFlying) pick.push(s);
+    const pick = this.lavaPick; pick.length = 0; for (let i = 0; i < list.length; i++) if (list[i].lavaDirty && !list[i].lavaFlying) pick.push(list[i]);
     if (!pick.length || this.now - this.lavaAtMs < 60) return; this.lavaAtMs = this.now; if (pick.length > 8) { for (const s of pick) s.rank = this.near(s) / (1 + s.lavaWait * s.lavaWait); pick.sort((a, b) => a.rank - b.rank); for (let k = 8; k < pick.length; k++) pick[k].lavaWait++; }
     if (pick.length > 8) pick.length = 8; for (const s of pick) s.lavaWait = 0; this.meshLavaSections(pick);
   }

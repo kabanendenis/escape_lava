@@ -35,7 +35,7 @@ class Pane {
 const HANDS = { keys: 'k', pad: 'p', touch: 't' } as const, KEYS = [['F', 'Q', 'V'], ['Enter', 'K', 'U']] as const;
 const cap = (key: string, text: string): HTMLElement => h('span', null, h('kbd', null, key), text);
 export class FloodHud {
-  private clockKey: Key = 'tideIn';   readonly icons: BlockIcons; private panes: Pane[]; private goal = div('fl-goal'); private goalText = span(''); private shown = -1; private vars = ''; private tide: TimerWidget; private coins: CounterWidget; private keys: HTMLElement[] = []; private hand = ''; private bar: BarWidget | null = null; private fade = div('fl-fade'); private skip = div('fl-skip'); private off: () => void;
+  private clockKey: Key = 'tideIn';   readonly icons: BlockIcons; private panes: Pane[]; private goal = div('fl-goal'); private goalText = span(''); private shown = -1; private vars = ''; private tide: TimerWidget; private coins: CounterWidget; private keys: HTMLElement[] = []; private helpT = 0; private hand = ''; private bar: BarWidget | null = null; private fade = div('fl-fade'); private skip = div('fl-skip'); private off: () => void;
   constructor(readonly ctx: Ctx, readonly g: Game) {
     const u = ctx.ui.hud, duo = g.miners.length > 1; this.icons = new BlockIcons(g.world); if (duo) u.layout(ctx.engine.views); this.panes = g.miners.map((m, i) => new Pane(this, i as ViewId, m));
     const at = duo ? ('both' as const) : (0 as const); this.tide = u.timer({ view: at, zone: 'tc', icon: 'lava', low: 10000, label: s('tideIn') }); this.tide.el.hidden = true; this.goal.append(icon('flag'), this.goalText); this.goal.hidden = true;
@@ -47,13 +47,14 @@ export class FloodHud {
     if (this.ctx.ui.device === 'touch') return; const duo = this.g.miners.length > 1;
     this.g.miners.forEach((_, i) => {
       const pad = this.ctx.input.player(i as ViewId).device === 'pad', q = KEYS[i], e = pad ? div('fl-keys', cap('X', s('kDig')), cap('LT', s('kPlace'))) : duo ? div('fl-keys', cap(q[0], s('kDig')), cap(q[1], s('kPlace')), cap(q[2], s('kNext'))) : div('fl-keys', cap(s('mLeft'), s('kDig')), cap(s('mRight'), s('kPlace')), free ? null : cap('T', s('kView')), free ? cap('R', s('kAll')) : null, free ? cap(s('k2'), s('kFly')) : null);
-      this.ctx.ui.hud.zone('bc', i as ViewId).prepend(e); this.keys.push(e); setTimeout(() => e.classList.add('off'), duo ? 24000 : 14000); setTimeout(() => e.remove(), duo ? 24600 : 14600);
+      this.ctx.ui.hud.zone('bc', i as ViewId).prepend(e); this.keys.push(e); this.helpT = duo ? 24 : 14;
     });
   }
   draw(cams: readonly THREE.PerspectiveCamera[], dt: number): void {
     const g = this.g, t = g.tide; for (let i = 0; i < this.panes.length; i++) this.panes[i].draw(cams[i] ?? cams[0], dt); g.hudDirty = false; this.coins.set(g.coins);
     let hand = ''; for (let i = 0; i < g.miners.length; i++) hand += HANDS[this.ctx.input.player(i as ViewId).device]; if (hand !== this.hand) { this.hand = hand; this.shown = -1; this.dig = this.button(0); this.put = this.button(1); }
     if (this.shown !== g.goalId || (g.goalVars && this.vars !== String(Object.values(g.goalVars)))) { const pop = this.shown !== g.goalId; this.shown = g.goalId; this.vars = g.goalVars ? String(Object.values(g.goalVars)) : ''; this.goal.hidden = !g.goalKey; if (g.goalKey) this.goalText.textContent = s(g.goalKey, { dig: this.dig, put: this.put, ...g.goalVars }); if (pop) replay(this.goal, 'pop'); }
+    if (this.helpT > 0 && (this.helpT -= dt) <= 0) for (const k of this.keys) k.classList.add('off');
     const b = g.bar; if (b) { this.bar ??= this.ctx.ui.hud.bar({ view: 0, zone: 'tl', label: s(b.key), max: b.max, icon: b.icon, tone: b.tone ?? 'good' }); this.bar.set(b.value); }
     const c = g.clock, show = !g.over && (!!c || (!t.rising && t.left < 600)), key = c ? c.key : 'tideIn'; if (this.clockKey !== key) { this.clockKey = key; const l = this.tide.el.querySelector('.w-label'); if (l) l.textContent = s(key); } if (this.tide.el.hidden === show) this.tide.el.hidden = !show; if (show) this.tide.set(c ? Math.max(0, c.left * 1000) : Math.max(0, t.left * 1000));
     if (g.over && !this.goal.hidden) this.goal.hidden = true;
