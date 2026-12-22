@@ -154,6 +154,7 @@ export class Game {
 
   // ---- hearts are empty --------------------------------------------------------------------------------------------
   respawn(m: Miner): void {
+    if (this.level.fallen(m)) return;
     m.falls++; this.respawns++; const at = m.lastSafe() ?? this.level.haven?.(m) ?? (this.level.deep ? null : this.highest(m.motor.pos)); this.sfx('ko', m.motor.pos, 0.8);
     if (!at) { this.level.drowned?.(m); return; }
     this.ctx.fx.burst('smoke_puff', m.motor.pos); m.motor.teleport(at); m.hearts = m.maxHearts; m.invuln = 3; this.ctx.fx.burst('portal', at as THREE.Vector3); this.hudDirty = true; this.ctx.ui.toast(s('again'), { icon: 'heart', tone: 'bad' });

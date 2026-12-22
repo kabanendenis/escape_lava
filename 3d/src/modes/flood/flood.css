@@ -25,3 +25,4 @@
 .fl-world:focus { background: linear-gradient(#ffb13d, #e0560c); scale: 1.03; } .fl-world .pic { height: 13rem; background: #2a1c18 center / cover; display: grid; place-items: center; } .fl-world .pic .ico { width: 5rem; height: 5rem; color: var(--ember); } .fl-world strong { font-size: 2rem; }
 /* speech and the first hints stay above the hotbar */
 .ui:has(.fl-bar) .speech { bottom: calc(var(--sb) + 13.5rem); } .ui:has(.fl-bar):has(.say) .fl-keys { opacity: 0; }
+.hud .w-timer[hidden], .hud .fl-bar[hidden] { display: none; }

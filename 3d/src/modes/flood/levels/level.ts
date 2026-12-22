@@ -8,9 +8,12 @@ import type { Miner } from '../miner';
 import type { Land, Look } from '../shape';
 import type { Key } from '../strings';
 import { s } from '../strings';
+import type { ModeResult } from '../../../core/types';
 import { clock } from '../../../core/i18n';
 
 export interface Result { won: boolean; stars: [boolean, boolean, boolean]; rows: { label: string; value: string }[]; /** Extra coins on top of the crystals. */ bonus?: number; note?: string }
+/** What the result screen gets when a variant does not count crystals. */
+export type Finish = Pick<ModeResult, 'won' | 'title' | 'subtitle' | 'coins' | 'record'>;
 export interface Spec {
   id: number; name: Key; line: Key; seed: number; dims: Dims; look: Look; env: EnvPreset; sea: number; par: number; night?: boolean;
   spawn: [number, number, number?]; yaw: number; kit: () => Slot[]; build(l: Land): void; make(g: Game): Level;
@@ -34,6 +37,11 @@ export abstract class Level {
   lamp = 0;
   /** Under the ground: the surface is not a place to come back to. */
   readonly deep: boolean = false;
+  /** Hearts are gone. True = the level has dealt with it itself. */
+  fallen(_m: Miner): boolean { return false; }
+  /** This one is out for now: do not draw. */
+  gone(_m: Miner): boolean { return false; }
+  finish(): Finish | null { return null; }
   /** No dry place is left. */
   drowned(_m: Miner): void { this.lose(); }
   get tidy(): boolean { return this.g.respawns === 0; }

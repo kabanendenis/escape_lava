@@ -51,4 +51,14 @@ export const WINS: Record<number, Script> = {
     yield* roof(() => g.time > 44); while (p.m.motor.pos.y > 18) { p.m.intent.z = -1; yield; } yield* p.go(64, 16, 74, 1, 9);  for (const y of [17, 18, 19]) for (let x = 60; x <= 69; x++) yield* p.put(x, y, 69, B.stone_bricks, 0.5);
     for (;;) { yield* roof(() => false); yield; }
   },
+  /** Endless: gather blocks in the calm, climb when the lava is coming, never stand still. */
+  *100(p) {
+    const g = p.g, m = p.m, w = g.world, at = m.motor.pos, n = (): number => m.slots[0].n; for (;;) {
+      const need = g.tide.next + 3, soon = g.tide.rising || g.tide.left < 9;
+      if (at.y < need) { const h = g.highest(at, 22), y = h?.y ?? 0; if (h && y > at.y + 1.5) { const x = Math.floor(h.x), z = Math.floor(h.z); yield* p.go(x, Math.round(y), z, 2, 7); } else if (n() > 4) yield* p.pillar(Math.min(94, Math.ceil(need)), B.cobble, 9); }
+      const fx = Math.floor(at.x), fy = Math.floor(at.y + 0.05), fz = Math.floor(at.z);
+      if (n() < 70 && !soon) { let did = false; for (const [x, y, z] of [[1, 1, 0], [1, 0, 0], [-1, 1, 0], [-1, 0, 0], [0, 1, 1], [0, 0, 1], [0, 1, -1], [0, 0, -1], [2, 0, 0], [0, 0, 2], [1, -1, 0], [-1, -1, 0], [0, -1, 1], [0, -1, -1]]) if (w.isSolid(fx + x, fy + y, fz + z)) { yield* p.dig(fx + x, fy + y, fz + z, 2); did = true; break; } if (!did) yield* p.go(fx + g.rng.int(-6, 6), fy, fz + g.rng.int(-6, 6), 2, 2); }
+      else yield* p.go(fx + g.rng.int(-4, 4), fy, fz + g.rng.int(-4, 4), 1, 1.2); yield;
+    }
+  },
 };

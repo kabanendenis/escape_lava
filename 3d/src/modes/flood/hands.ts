@@ -52,7 +52,7 @@ export class Hands {
       if (id !== e.shown) { e.shown = id; const mt = this.material(id || 2); e.left.material = mt; e.eyeBlock.material = mt; e.left.visible = e.eyeBlock.visible = id > 0; }
       const armed = !!e.weapon && !!m.fighter && (m.fighter.busy || g.combat.aim(m.fighter, m.fighter.weapon.reach + 4, 2) !== null); if (armed !== e.armed) { e.armed = armed; e.weapon!.visible = armed; e.tool.visible = !armed; }
       if (m.aiming && !m.frozen && HARDNESS[m.hit.id] !== Infinity) c.aim(m.hit.x, m.hit.y, m.hit.z, m.progress); else c.clearAim();
-      const p = m.spot; if (p.on && !m.frozen && isBlock(id) && SOLID[id] && (m.assist || p.pillar || p.ny === 0 || m.intent.block)) c.preview(id, p.x, p.y, p.z, p.ok || p.pillar); else c.clearPreview();
+      const p = m.spot; if (p.on && !m.frozen && isBlock(id) && SOLID[id] && !p.pillar && (p.ok || m.intent.block) && (m.assist || p.ny === 0 || m.intent.block)) c.preview(id, p.x, p.y, p.z, p.ok); else c.clearPreview();
       // In first person the tool hangs in front of the eyes and swings.
       const inside = v.inside >= 0.6 && this.sets.length === 1; e.eye.visible = inside && !m.frozen && !away;
       if (inside) {

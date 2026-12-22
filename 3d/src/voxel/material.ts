@@ -263,7 +263,8 @@ void main() {
     col = mix(col, vec3(3.0, 2.8, 2.4), vInst.x);
   #endif
   #ifdef GHOST
-    float gr = min(min(fract(sp.x), fract(sp.y)), fract(sp.z)); col = col * uTint + uTint * 0.25; alpha = uOpacity * (0.8 + 0.2 * sin(uTime * 5.0));
+    vec3 gf = fract(vPos); gf = min(gf, 1.0 - gf); float ge = max(min(gf.x, gf.y), min(max(gf.x, gf.y), gf.z)); // distance to the nearest edge of the block
+    float gk = 1.0 - smoothstep(0.035, 0.06, ge); col = mix(col * uTint, uTint * 1.1, 0.25 + 0.6 * gk); alpha = mix(uOpacity * 0.3, 0.95, gk) * (0.85 + 0.15 * sin(uTime * 5.0));
   #endif
   if (!(col.r + col.g + col.b < 1e4)) col = alb * 0.2; // one bad pixel would turn the whole bloom black
   #if !defined(CUBE) && !defined(GHOST)
