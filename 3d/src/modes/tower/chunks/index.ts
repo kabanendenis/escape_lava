@@ -67,7 +67,7 @@ chunk('scaffold', 12, 1, 1, (b, E, X) => {
   const n = [b.wood(0, 2, 6.5, 4, 4), b.wood(5.4, 4, 8.5, 4, 4), b.wood(5.4, 6, 15, 4, 4), b.wood(0.4, 8, 17.5, 4, 4), b.wood(5, 10, 21.5, 4, 4)]; const last = b.wood(1, 11.2, 26, 4, 2); b.chain(E, ...n, last, X); b.link(n[4], X, { brave: 0.5, cost: 1.1 }); b.link(n[1], n[3], { brave: 0.75, gap: 8.5, cost: 1.6 });
   for (const m of n) for (const sx of [-1.7, 1.7]) for (const sz of [-1.7, 1.7]) b.deco('pillar_1x1x4', m.lx + sx, m.ly - 0.5 - 4.5, m.lz + sz, { s: [0.55, 1.1, 0.55] });
   for (const m of n.slice(0, 4)) b.deco('floor_wood_1x1', m.lx + 1.4, m.ly, m.lz - 1.4, { s: [0.8, 2, 0.8] });
-  b.coins(1, 2, 7, 4.5, 4, 8.5, 3, 1.2); b.coins(5.4, 6, 14, 1.5, 8, 17, 4, 1); b.crystal(5.4, 1.2, 15); b.solid(5.4, 0.7, 1.2, 15, 2, 2, { surface: 'wood' }); b.topped('floor_wood_2x2', 5.4, 1.2, 15); b.link(b.node(5.4, 1.2, 15, 2, 2, { safe: true }), n[1]); b.bonus(5, 10, 21.5);
+  b.coins(1, 2, 7, 4.5, 4, 8.5, 3, 1.2); b.coins(5.4, 6, 14, 1.5, 8, 17, 4, 1); b.crystal(9.6, 3.2, 12.4); b.link(b.wood(9.6, 3.2, 12.4, 2, 2), n[1]); b.bonus(5, 10, 21.5);
 });
 
 // ---- Riders -----------------------------------------------------------------------------------------------------
