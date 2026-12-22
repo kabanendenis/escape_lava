@@ -25,7 +25,7 @@ import { reward, type Variant } from './variant';
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3();
 const LIMIT = [100, 66.7, 33.4, 0];
-const LESSON: Record<string, 'behind' | 'overTail' | 'dodge' | undefined> = { fire: 'behind', sweep: 'behind', tail: 'overTail', charge: 'dodge', leap: 'dodge', strafe: 'dodge' };
+const LESSON: Record<string, 'behind' | 'overTail' | 'dodge' | undefined> = { claw: 'dodge', fire: 'behind', sweep: 'behind', tail: 'overTail', charge: 'dodge', leap: 'dodge', strafe: 'dodge' };
 type State = 'intro' | 'fight' | 'shift' | 'lost' | 'rescue' | 'over';
 
 export class Hunt implements Variant {
@@ -65,8 +65,8 @@ export class Hunt implements Variant {
   }
   private widgets(): void {
     const { hud } = this.ctx.ui; this.hud?.remove(); for (const a of this.arrows) a.remove(); this.arrows = [];
-    this.hud = hud.boss({ name: s('iskra'), portrait: 'dragon', phases: 3, view: this.n > 1 ? 'both' : 0 }); this.hud.set(this.boss.hp / 100, this.phase - 1);
-    for (const p of this.players) { p.hud(); this.arrows.push(hud.arrow({ view: p.id, portrait: 'dragon', tone: 'lava' })); }
+    this.hud = hud.boss({ name: s('iskra'), portrait: 'dragon_wild', phases: 3, view: this.n > 1 ? 'both' : 0 }); this.hud.set(this.boss.hp / 100, this.phase - 1);
+    for (const p of this.players) { p.hud(); this.arrows.push(hud.arrow({ view: p.id, portrait: 'dragon_wild', tone: 'lava' })); }
   }
   private views(): void { this.ctx.engine.setViews(this.players.map((p) => p.cam.camera)); this.ctx.ui.hud.layout(this.n > 1 ? this.ctx.engine.views : null); }
   /** A word at the right moment, not more often than needed. */
@@ -100,7 +100,7 @@ export class Hunt implements Variant {
     if (again) this.players.forEach((q, i) => { arena.refuge(this.n > 1 ? (i ? 2 : -2) : 0, -11, _a); q.revive(_a, q.max, 0); q.hero.character.anim.release(0); if (boss.air !== (p === 2) || p !== 2) { boss.pos.set(0, 0, 5); boss.yaw = Math.PI; } });
     else if (p > 1) for (const q of this.players) { if (q.mode === 'down') { arena.refuge(q.pos.x, q.pos.z, _a); q.revive(_a); } q.heal(2); }
     this.players.forEach((q) => q.cam.snap(q.motor, boss.pos)); if (p !== 2) { boss.air = false; boss.pos.y = 0; boss.base('stand'); if (Math.hypot(boss.pos.x, boss.pos.z) > 10) boss.pos.set(0, 0, 5); }
-    boss.run(p === 1 ? boss.ground() : p === 2 ? boss.sky() : boss.desperate(), 'phase'); ctx.ui.banner(s(`p${p}` as 'p1'), { sub: s(`p${p}s` as 'p1s'), tone: p === 2 ? 'ice' : 'lava', seconds: 2.8 }); ctx.audio.sfx('go');
+    boss.patience = again ? 1.4 : 3.4; boss.run(p === 1 ? boss.ground() : p === 2 ? boss.sky() : boss.desperate(), 'phase'); ctx.ui.banner(s(`p${p}` as 'p1'), { sub: s(`p${p}s` as 'p1s'), tone: p === 2 ? 'ice' : 'lava', seconds: 2.8 }); ctx.audio.sfx('go');
   }
   /** Won a phase: the mountain answers. */
   private shift(): void {
@@ -147,6 +147,7 @@ export class Hunt implements Variant {
   private push(p: Climber): void { if (this.boss.air) return; for (const i of [2, 3]) { const q = this.boss.dragon.hitSpheres[i].position, dx = p.pos.x - q.x, dz = p.pos.z - q.z, d = Math.hypot(dx, dz) || 1, r = 2.5; if (d < r && p.pos.y < q.y + 1.5) { const f = (r - d) * 9; p.motor.push.x += (dx / d) * f; p.motor.push.z += (dz / d) * f; } } }
 
   /** Crystals, crossbows, the jump onto her back. */
+  private swings = [0, 0];
   private interplay(p: Climber): void {
     const { ctx, boss, arena } = this; let hint: string | null = null; this.tipT[p.id] = Math.max(0, this.tipT[p.id] - 1 / 60);
     if (p.mode === 'play') {
@@ -156,6 +157,7 @@ export class Hunt implements Variant {
       if (p.crystal) { hint = target ? s('throwIt', { k: key(ctx, p.id, 'attack') }) : null; if (p.pad.attack && target) { p.crystal = false; this.held(p, false); p.pad.attack = false; _a.copy(p.pos).setY(p.pos.y + 2); p.hero.character.anim.once('Throw', { arms: true, seconds: 0.45, from: 0.25 }); p.motor.yaw = Math.atan2(boss.pos.x - p.pos.x, boss.pos.z - p.pos.z); this.shots.throwAt(_a, this.aimAt, p.id, 55, 0.9); ctx.audio.sfx('whoosh', { at: p.pos, pitch: 1.3 }); } }
       else if (bal && target) { bal.aim = this.aimYaw(bal); hint = bal.ready >= 1 ? s('shoot', { k: key(ctx, p.id, 'use') }) : null; if (bal.ready >= 1 && (p.pad.use || p.pad.attack)) { p.pad.attack = false; bal.ready = 0; bal.head.getWorldPosition(_a); this.shots.throwAt(_a, this.aimAt, p.id, 85, 1.35); ctx.audio.sfx('swing_heavy', { at: p.pos, pitch: 0.8 }); ctx.audio.sfx('item_use', { at: p.pos }); ctx.engine.shake(0.4); ctx.fx.burst('ice', _a, { count: 8 }); } }
       if (boss.rideable) { hint = s('wind'); this.spikes.at[1].getWorldPosition(_b); if (_b.distanceTo(p.pos) < 4.6 && p.pos.y > _b.y - 3.6 && !p.motor.grounded) { this.mount(p); return; } }
+      if (p.pad.attack) this.swings[p.id]++; if (!hint && this.swings[p.id] < 4 && !boss.air && Math.hypot(boss.pos.x - p.pos.x, boss.pos.z - p.pos.z) < 11) hint = s('hitKey', { k: key(ctx, p.id, 'attack') }); // until the hand knows the button
     } else if (p.mode === 'ride' && this.ride) { const r = this.ride; hint = r.roll === 'warn' || r.roll === 'roll' ? s('holdOn', { k: key(ctx, p.id, 'jump') }) : Math.abs(r.lean) > 0.55 ? s('balance') : s('spike', { k: key(ctx, p.id, 'attack') }); }
     else if (p.mode === 'down' && this.n > 1) hint = s('mate', { n: Math.max(0, Math.ceil(p.back)) });
     ctx.ui.prompt(hint, p.id);

@@ -183,8 +183,10 @@ export class Iskra {
   *roar(push = true): Script { this.move = 'roar'; this.act('roar'); yield* this.wait(DRAGON_TIMING.roar.hit / this.rate); this.ctx.engine.post.pulse({ chroma: 0.6 }, 0.8); yield* this.wait(1.5 / this.rate, () => { if (push) for (const q of this.prey) { const dx = q.pos.x - this.pos.x, dz = q.pos.z - this.pos.z, d = Math.hypot(dx, dz) || 1; if (d < 16) { q.vel.x += (dx / d) * 0.55; q.vel.z += (dz / d) * 0.55; } } }); }
 
   /** Phase 1: she keeps to the ground. Never the same trick twice in a row; the charge comes round often, it is your chance. */
+  /** Seconds before her first blow: long enough to read the title and find the keys, short after a loss. */
+  patience = 3.4;
   *ground(): Script {
-    let n = 0; yield* this.wait(1.7);
+    let n = 0; yield* this.wait(this.patience);
     for (;;) {
       const p = this.target(), far = this.dist(p) > 12, list = n < 1 ? ['claw'] : n === 1 ? ['fire'] : n % 4 === 2 ? ['charge'] : far ? ['fire', 'leap', 'claw'] : ['claw', 'tail', 'tail', 'fire']; let pick = this.rng.pick(list); if (pick === this.last && list.length > 1) pick = this.rng.pick(list.filter((x) => x !== this.last)); this.last = pick; n++;
       yield* pick === 'claw' ? this.claw(1 + (n > 3 ? this.rng.int(0, this.tune.combo - 1) + (this.tune.combo > 2 ? 1 : 0) : 0)) : pick === 'tail' ? this.tail() : pick === 'fire' ? this.breath() : pick === 'charge' ? this.charge() : this.leap();
