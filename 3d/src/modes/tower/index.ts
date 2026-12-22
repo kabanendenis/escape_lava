@@ -36,7 +36,9 @@ const POWER: Record<PowerKind, { icon: IconName; model: string; tone: 'ice' | 'g
   ice: { icon: 'ice', model: 'diamond_blue', tone: 'ice', time: 7 }, boots: { icon: 'jump', model: 'spring_pad_green', tone: 'good', time: 10 }, magnet: { icon: 'magnet', model: 'power_red', tone: 'lava', time: 14 }, shield: { icon: 'shield', model: 'star_yellow', tone: 'gold', time: 14 }, jetpack: { icon: 'rocket', model: 'bomb_B_red', tone: 'lava', time: 3 },
 };
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _m = new THREE.Matrix4();
-const HEAL = 30;
+const HEAL = 30, MAX_HEARTS = 5;
+/** The first levels forgive more; whoever loses a level gets one more heart for the next try. The other climbs are the same for everybody. */
+const heartsFor = (level: number, lost: number): number => Math.min(MAX_HEARTS, (level <= 3 ? 4 : 3) + lost);
 const TILTS = [-1, 0.16, 0.55, 0.75, 0.98];
 type Phase = 'wait' | 'fly' | 'count' | 'race' | 'escape' | 'over';
 interface Hud { hearts: HeartsWidget; place: PlaceWidget; coins: CounterWidget; gems: CounterWidget | null; gauge: GaugeWidget; rings: Map<PowerKind, RingWidget>; plates: { w: PlateWidget; r: Runner }[] }
@@ -46,6 +48,7 @@ class TowerMode implements GameMode {
   private ctx!: Ctx; private setup!: ModeSetup; private variant: 'levels' | 'endless' | 'daily' = 'levels'; private level = 1; private plan!: LevelPlan; private theme!: Theme;
   private tower!: Tower; private race!: Race; private combat!: Combat; private lava!: Lava; private rng = new Rng(1); private endless: Endless | null = null;
   private heroes: Hero[] = []; private people: Runner[] = []; private skins: string[] = []; private escape: Escape | null = null; private magnus: Magnus | null = null;
+  private hearts = 3; private readonly lostKey = 'towerLost';
   private phase: Phase = 'wait'; private t = 0; private startAt = 0; private counted = false; private over = 0; private auto: SkillLevel | 0 = 0;
   private readonly fly = new THREE.PerspectiveCamera(58, 1, 0.15, 900); private hud: Hud[] = []; private timer: TimerWidget | null = null;
   private readonly smoke: number[] = []; private readonly calm: number[] = [0, 0]; private readonly eyes: THREE.Vector3[] = [];
@@ -55,6 +58,7 @@ class TowerMode implements GameMode {
 
   async init(ctx: Ctx, setup: ModeSetup, progress: (p: number) => void): Promise<void> {
     this.ctx = ctx; this.setup = setup; const v = setup.variant; this.variant = v === 'endless' || v === 'daily' ? v : 'levels'; this.level = clamp(Math.round(setup.level ?? 1), 1, LEVELS); this.auto = clamp(Math.round(Number(setup.auto ?? 0)), 0, 5) as SkillLevel | 0;
+    const [at, lost] = String(ctx.save.data.flags[this.lostKey] ?? '').split(':').map(Number); this.hearts = this.variant === 'levels' ? heartsFor(this.level, at === this.level ? lost : 0) : 3;
     const seed = this.variant === 'daily' ? setup.seed ?? hashString(today()) : setup.seed ?? (Date.now() & 0xfffffff); this.rng = new Rng(seed ^ 0x51ed);
     await ctx.assets.load(['dungeon', 'platformer', 'nature', 'blocks', 'holiday', 'resources'], (p) => progress(p * 0.66)); await loadGiant();
     if (this.variant === 'endless') { this.endless = new Endless(seed); this.plan = { theme: this.endless.theme, items: Array.from({ length: 22 }, () => this.endless!.next()), lava: ENDLESS_LAVA, par: 0, mirror: false, seed, finale: false }; }
@@ -76,7 +80,7 @@ class TowerMode implements GameMode {
       const human = i < people, who = i === 0 ? { name: ctx.save.data.name, skin: eq.skin } : cast[i - 1];
       const h = new Hero(ctx, { at: { x: start.x + (i - (total - 1) / 2) * 1.15, y: 0.1, z: start.z - 2.2 - (i % 2) * 1.6 }, yaw: 0, skin: who.skin, decorations: i === 0 ? [eq.hat, eq.garland, eq.trail, eq.aura].filter((x): x is string => !!x) : !human && this.rng.chance(rank > 3 ? 0.8 : 0.45) ? [this.rng.pick(DECORATIONS).id] : undefined, armour: human ? ctx.save.data.armour : 0, view: human ? (i as 0 | 1) : undefined });
       const f = this.combat.add({ name: who.name, team: i, motor: h.motor, character: h.character, weapon: weaponFor(human ? eq.weapon : arms[(i + this.level) % arms.length]), human, armour: human ? shieldFor(ctx.save) : 0 }); h.fighter = f;
-      const r = new Runner(i, who.name, human, h.motor, f, tower.sections[0].entry, human ? this.auto || rank : rank); if (!human || this.auto) r.brain = new Brain(race, r, this.rng.fork(20 + i)); if (human) this.people.push(r);
+      const r = new Runner(i, who.name, human, h.motor, f, tower.sections[0].entry, human ? this.auto || rank : rank); if (!human || this.auto) r.brain = new Brain(race, r, this.rng.fork(20 + i)); if (human) { r.hearts = this.hearts; this.people.push(r); }
       race.addRunner(r); this.heroes.push(h); this.skins.push(who.skin); this.smoke.push(0);
     }
     for (const p of this.people) { const c = this.heroes[p.i].camera!; c.distance = 10; c.autoPitch = 0.34; c.pitch = 0.34; c.auto = 0.25; c.snap(p.motor, 0); this.eyes.push(c.camera.position); }
@@ -99,7 +103,7 @@ class TowerMode implements GameMode {
     this.people.forEach((p, k) => {
       const view = k as 0 | 1, rivals = this.race.runners.filter((r) => r !== p), rings = new Map<PowerKind, RingWidget>();
       this.hud.push({
-        hearts: hud.hearts({ view, max: 3 }), coins: hud.counter({ view, zone: 'tl', icon: 'coin', tone: 'gold', value: 0 }), gems: this.race.crystals.length ? hud.counter({ view, zone: 'tl', icon: 'crystal', tone: 'ice', value: 0, of: this.race.crystals.length }) : null,
+        hearts: hud.hearts({ view, max: this.hearts }), coins: hud.counter({ view, zone: 'tl', icon: 'coin', tone: 'gold', value: 0 }), gems: this.race.crystals.length ? hud.counter({ view, zone: 'tl', icon: 'crystal', tone: 'ice', value: 0, of: this.race.crystals.length }) : null,
         place: hud.place({ view, total }), gauge: hud.minimapLine({ view, rivals: rivals.map((r) => ({ color: COLORS[r.i], portrait: this.skins[r.i] })), unit: getLang() === 'ru' ? 'м' : 'm', color: COLORS[p.i] }), rings,
         plates: rivals.map((r) => ({ r, w: hud.plate({ view, name: r.name, color: COLORS[r.i] }) })),
       });
@@ -187,7 +191,7 @@ class TowerMode implements GameMode {
     if (this.variant === 'endless') this.grow(); else if (!this.escape && people.some((p) => p.active && p.motor.pos.y > this.tower.height - 45)) this.makeEscape();
     if (this.tick < 0.2) return; this.tick = 0;
     // Thirty coins mend a heart: a reason to pick them up, and mercy for small players.
-    for (const p of people) { if (p.hearts >= 3 || p.state !== 'run') { if (p.hearts >= 3) p.mended = p.coins; continue; } if (p.coins - p.mended < HEAL) continue; p.mended = p.coins; p.hearts++; this.ctx.ui.toast(s('heal', { n: HEAL }), { icon: 'heart', tone: 'good' }); this.ctx.audio.sfx('checkpoint'); this.ctx.fx.ring(p.motor.pos, { to: 3, color: '#ff5a6e' }); }
+    for (const p of people) { if (p.hearts >= this.hearts || p.state !== 'run') { if (p.hearts >= this.hearts) p.mended = p.coins; continue; } if (p.coins - p.mended < HEAL) continue; p.mended = p.coins; p.hearts++; this.ctx.ui.toast(s('heal', { n: HEAL }), { icon: 'heart', tone: 'good' }); this.ctx.audio.sfx('checkpoint'); this.ctx.fx.ring(p.motor.pos, { to: 3, color: '#ff5a6e' }); }
     const p = people[0]; if (this.variant === 'levels' && this.level <= 2 && p.state === 'run') {
       const k = p.node.chunk, say = (id: string, text: string): void => { if (!this.told.has(id)) { this.told.add(id); for (const q of people) this.hint(q, text.replace('{k}', this.key(q, id === 'dash' ? 'dash' : id === 'hit' ? 'attack' : 'jump')), 6); } };
       if (this.level === 1) { if (k === 0) say('jump', s('hJump')); else if (k === 1) say('double', s('hDouble')); else if (k === 3) say('dash', s('hDash')); else if (k === 5) say('hit', s('hHit')); }
@@ -211,6 +215,7 @@ class TowerMode implements GameMode {
       const h = Math.max(0, Math.floor(best.highest)); rows.push({ label: s('climbed'), value: s('metres', { n: num(h) }) }, { label: s('time'), value: clock((race.time - this.startAt) * 1000) }); if (!alone) rows.push({ label: s('place'), value: s('placeOf', { a: best.place, b: race.runners.length }) });
       ctx.finish({ mode: 'tower', setup: again, won: h >= 60, title: s('endTitle', { n: num(h) }), subtitle: s('endSub'), coins, rows, record: { board: 'tower.endless', value: h, better: 'high', format: 'meters' } }); return;
     }
+    if (this.variant === 'levels') { const [at, lost] = String(ctx.save.data.flags[this.lostKey] ?? '').split(':').map(Number); ctx.save.data.flags[this.lostKey] = home ? '' : `${this.level}:${at === this.level ? lost + 1 : 1}`; }
     const stars = home ? 1 + (got === race.crystals.length ? 1 : 0) + (third ? 1 : 0) : 0, par = this.par;
     if (home) rows.push({ label: s('time'), value: clock(ms) }); else rows.push({ label: s('climbed'), value: s('metres', { n: num(Math.max(0, Math.floor(best.highest))) }) });
     if (!alone) rows.push({ label: s('place'), value: s('placeOf', { a: best.place, b: race.runners.length }) }); rows.push({ label: s('secrets'), value: s('placeOf', { a: got, b: race.crystals.length }) }); if (home) rows.push({ label: s(alone ? 'thirdAlone' : 'third', { t: par }), value: s(third ? 'yes' : 'no') });
