@@ -38,7 +38,7 @@ const NAMES: Record<'ru' | 'en', string[]> = {
   ru: ['Уголёк', 'Гранит', 'Искорка', 'Борода', 'Пятка', 'Вулкан Петрович', 'Магма', 'Сквозняк', 'Кирпич', 'Ракета', 'Пельмень', 'Тапок', 'Гейзер', 'Клык', 'Шурупчик', 'Комета', 'Базальт', 'Чипс', 'Буря', 'Топтыжка'],
   en: ['Ember', 'Granite', 'Sparky', 'Beardo', 'Heels', 'Mr Volcano', 'Magma', 'Breeze', 'Brick', 'Rocket', 'Dumpling', 'Slipper', 'Geyser', 'Fang', 'Boltie', 'Comet', 'Basalt', 'Chips', 'Storm', 'Stomper'],
 };
-const SKINS = ['barbarian', 'mage', 'rogue', 'rogue_hooded', 'ranger', 'engineer', 'druid', 'magma', 'ninja', 'astro_cat', 'skeleton', 'phoenix', 'basslava', 'basalt_guardian', 'lava_surfer', 'obsidian_monarch', 'crater_keeper', 'crater_phoenix', 'abyss_champion'];
+const SKINS = ['hero_barbarian', 'hero_mage', 'hero_rogue', 'hero_ranger', 'hero_engineer', 'hero_druid', 'hero_rogue_hooded', 'magma', 'ninja', 'astro_cat', 'skeleton', 'phoenix', 'basslava', 'basalt_guardian', 'lava_surfer', 'obsidian_monarch', 'crater_keeper', 'crater_phoenix', 'abyss_champion'];
 /** Different names and looks for `n` bots. Better bots wear rarer skins. */
 export function botCast(rng: Rng, n: number, level: SkillLevel, lang: 'ru' | 'en', not: string[] = []): BotIdentity[] {
   const names = rng.shuffle([...NAMES[lang]]), cut = level <= 2 ? SKINS.slice(0, 10) : level === 3 ? SKINS.slice(3, 15) : SKINS.slice(9);

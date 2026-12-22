@@ -1,6 +1,7 @@
 // Turns a skin id from the catalogue into a dressed hero. Placeholder until the wardrobe task replaces it.
 import * as THREE from 'three';
 import type { Assets, HeroId } from '../core/assets';
+import { skinById } from '../core/catalog';
 
 export interface Outfit {
   hero: HeroId; model: THREE.Object3D;
@@ -11,7 +12,7 @@ export interface Outfit {
   dispose(): void;
 }
 export function dress(assets: Assets, o: { skin?: string; hero?: HeroId; decorations?: string[] }): Outfit {
-  const hero = o.hero ?? 'knight', model = assets.hero(hero);
+  const hero = o.hero ?? skinById(o.skin).hero, model = assets.hero(hero);
   const mats: THREE.MeshStandardMaterial[] = [];
   model.traverse((n) => { const m = (n as THREE.Mesh).material; if (m) mats.push(m as THREE.MeshStandardMaterial); });
   return {

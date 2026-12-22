@@ -48,13 +48,13 @@ export interface Hit { by: Fighter | null; damage: number; knock: THREE.Vector3;
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3();
 const _hit: Hit = { by: null, damage: 0, knock: new THREE.Vector3(), at: new THREE.Vector3(), heavy: false };
 
-export interface FighterOptions { name: string; team: number; motor: CharacterMotor; character: Character; weapon?: WeaponStats; shield?: string | null; maxHp?: number; armour?: number; human?: boolean }
+export interface FighterOptions { name: string; team: number; motor: CharacterMotor; character: Character; weapon?: WeaponStats; shield?: string | null; maxHp?: number; /** Armour points on top of health, from loadout.shieldFor(save). Hits eat them first. */ armour?: number; human?: boolean }
 
 export class Fighter implements Target {
   name: string; team: number; motor: CharacterMotor; character: Character;
   weapon: WeaponStats; maxHp: number; hp: number;
-  /** 0..n: every point removes about 4 % of incoming damage, never all of it. */
-  armour: number;
+  /** The armour layer over health: drawn as a second bar. While it holds, hits push less. */
+  armour: number; maxArmour: number;
   human: boolean;
   alive = true; radius = 0.7;
   /** Shield strength 0..1. Blocking drains it, rest refills it. */
@@ -69,7 +69,7 @@ export class Fighter implements Target {
   queued = false; swingId = 0;
 
   constructor(readonly combat: Combat, o: FighterOptions) {
-    this.name = o.name; this.team = o.team; this.motor = o.motor; this.character = o.character; this.maxHp = this.hp = o.maxHp ?? 100; this.armour = o.armour ?? 0; this.human = !!o.human;
+    this.name = o.name; this.team = o.team; this.motor = o.motor; this.character = o.character; this.maxHp = this.hp = o.maxHp ?? 100; this.armour = this.maxArmour = o.armour ?? 0; this.human = !!o.human;
     this.weapon = o.weapon ?? FISTS; this.hasShield = !!o.shield;
     this.equip(this.weapon); if (o.shield) o.character.hold('l', o.shield);
   }
@@ -87,9 +87,10 @@ export class Fighter implements Target {
     _a.copy(h.at).sub(this.motor.pos);
     const front = Math.cos(wrapAngle(Math.atan2(_a.x, _a.z) - this.motor.yaw)) > 0.15;
     const blocked = this.blocking && front && this.guard > 0;
-    let dmg = h.damage * (100 / (100 + this.armour * 4)), k = 1 + (1 - this.hp / this.maxHp) * 0.9;
+    let dmg = h.damage, k = this.armour > 0 ? 0.85 : 1 + (1 - this.hp / this.maxHp) * 0.9;
     if (blocked) { this.guard = Math.max(0, this.guard - h.damage / 55); dmg *= 0.12; k *= 0.4; if (this.guard === 0) { this.blocking = false; this.motor.state = 'frozen'; this.frozen = 0.7; } }
-    this.hp = Math.max(0, this.hp - dmg);
+    const eaten = Math.min(this.armour, dmg);
+    this.armour -= eaten; this.hp = Math.max(0, this.hp - (dmg - eaten));
     if (h.by) { this.lastBy = h.by; this.lastByAt = this.combat.time; h.by.dealt += dmg; }
     if (h.element === 'fire') this.burning = Math.max(this.burning, 2);
     if (h.element === 'ice' && !blocked) this.frozen = Math.max(this.frozen, 0.55);
@@ -108,7 +109,7 @@ export class Fighter implements Target {
   heal(v: number): void { this.hp = Math.min(this.maxHp, this.hp + v); }
   cancel(): void { this.swing = null; this.queued = false; this.charge = 0; this.motor.speedMult = 1; }
   revive(at: THREE.Vector3Like, yaw = 0): void {
-    this.alive = true; this.hp = this.maxHp; this.guard = 1; this.invuln = 2; this.frozen = this.burning = 0; this.lastBy = null; this.cancel();
+    this.alive = true; this.hp = this.maxHp; this.armour = this.maxArmour; this.guard = 1; this.invuln = 2; this.frozen = this.burning = 0; this.lastBy = null; this.cancel();
     this.motor.teleport(at, yaw); this.character.visible = true; this.character.anim.release(0);
   }
 }

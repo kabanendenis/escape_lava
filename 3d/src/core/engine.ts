@@ -15,6 +15,8 @@ const TIERS: Record<QualityTier, Omit<QualitySettings, 'tier'>> = {
 export const qualityFor = (tier: QualityTier): QualitySettings => ({ tier, ...TIERS[tier] });
 
 export interface EngineHooks {
+  /** First thing in a frame, in real time, also while paused: read the controls here. */
+  poll?(realDt: number): void;
   fixed(dt: number): void;
   frame(dt: number, alpha: number): void;
 }
@@ -102,6 +104,7 @@ export class Engine {
     const real = Math.min(0.1, Math.max(0, (now - this.last) / 1000));
     this.last = now;
     const t0 = performance.now();
+    this.hooks!.poll?.(real);
     let dt = real;
     if (this.stop > 0) { this.stop -= real; dt = 0; }
     else if (this.slowLeft > 0) { this.slowLeft -= real; dt = real * this.slow; }

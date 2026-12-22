@@ -16,7 +16,7 @@ class Lab implements GameMode {
   readonly id = 'lab' as const;
   private ctx!: Ctx; private kit!: Kit; private combat!: Combat; private lava!: Lava;
   private heroes: Hero[] = []; private motors: CharacterMotor[] = []; private rng = new Rng(1);
-  private wander: { x: number; z: number; t: number }[] = [];
+  private humans = 1; private wander: { x: number; z: number; t: number }[] = [];
 
   async init(ctx: Ctx, setup: ModeSetup, progress: (p: number) => void): Promise<void> {
     this.ctx = ctx; this.rng = new Rng(setup.seed ?? 1);
@@ -34,30 +34,31 @@ class Lab implements GameMode {
     kit.coinLine({ x: 20, y: 1.4, z: 0 }, { x: 29, y: 1.4, z: 0 }, 6); kit.coinLine({ x: 8, y: 4, z: -8 }, { x: 8, y: 11, z: -8 }, 6);
     for (let i = 0; i < 6; i++) kit.put(`Tree_${1 + (i % 4)}_A`, { x: -16 + i * 6, y: 0, z: -12 }, { solid: false });
     kit.finish();
+    this.humans = setup.players ?? 1;
     const cast = botCast(this.rng, 3, 3, 'ru');
     for (let i = 0; i < 4; i++) {
-      const human = i === 0, h = new Hero(ctx, { at: { x: i * 3 - 3, y: 0.2, z: -2 }, skin: human ? ctx.save.data.equipped.skin : cast[i - 1].skin, view: human ? 0 : undefined });
+      const human = i < this.humans, h = new Hero(ctx, { at: { x: i * 3 - 3, y: 0.2, z: -2 }, skin: human ? ctx.save.data.equipped.skin : cast[i - 1].skin, view: human ? (i as 0 | 1) : undefined });
       this.heroes.push(h); this.motors.push(h.motor); this.wander.push({ x: 0, z: 0, t: 0 });
-      const f = this.combat.add({ name: human ? ctx.save.data.name : cast[i - 1].name, team: i, motor: h.motor, character: h.character, weapon: weaponFor(human ? 'sword' : i === 1 ? 'hammer' : 'axe'), human });
+      const f = this.combat.add({ name: human ? ctx.save.data.name : cast[i - 1].name, team: i, motor: h.motor, character: h.character, weapon: weaponFor(human ? 'iron' : i === 1 ? 'hammer_basalt' : 'axe_iron'), human });
       h.fighter = f; kit.bodies.push({ motor: h.motor, hazard: () => f.invuln <= 0, coin: human ? () => {} : undefined });
     }
-    ctx.engine.setViews([this.heroes[0].camera!.camera]); this.heroes[0].camera!.snap(this.heroes[0].motor, 0);
+    const eyes = this.heroes.slice(0, this.humans); for (const h of eyes) h.camera!.snap(h.motor, 0);
+    ctx.engine.setViews(eyes.map((h) => h.camera!.camera));
   }
   start(): void { this.ctx.audio.music('battle'); }
   fixedUpdate(dt: number): void {
     this.kit.step(dt); this.combat.step(dt);
     this.heroes.forEach((h, i) => {
-      const w = i === 0 ? readIntent(this.ctx.input.player(0), h.camera!.yaw, h.intent) : Object.assign(h.intent, emptyIntent());
-      if (i > 0) { const g = this.wander[i]; if ((g.t -= dt) <= 0) { g.t = this.rng.range(0.5, 2); g.x = this.rng.range(-1, 1); g.z = this.rng.range(-1, 1); } w.x = g.x * 0.6; w.z = g.z * 0.6; if (Math.abs(h.motor.pos.x) > 14) w.x = -Math.sign(h.motor.pos.x); if (Math.abs(h.motor.pos.z) > 10) w.z = -Math.sign(h.motor.pos.z); }
+      const w = i < this.humans ? readIntent(this.ctx.input.player(i as 0 | 1), h.camera!.yaw, h.intent) : Object.assign(h.intent, emptyIntent());
+      if (i >= this.humans) { const g = this.wander[i]; if ((g.t -= dt) <= 0) { g.t = this.rng.range(0.5, 2); g.x = this.rng.range(-1, 1); g.z = this.rng.range(-1, 1); } w.x = g.x * 0.6; w.z = g.z * 0.6; if (Math.abs(h.motor.pos.x) > 14) w.x = -Math.sign(h.motor.pos.x); if (Math.abs(h.motor.pos.z) > 10) w.z = -Math.sign(h.motor.pos.z); }
       this.combat.control(h.fighter!, w, dt); h.motor.step(dt, w); h.motor.push.set(0, 0, 0);
       if (h.motor.pos.y < this.lava.heightAt(h.motor.pos.x, h.motor.pos.z)) { this.lava.splash(h.motor.pos, 1); this.ctx.audio.sfx('splash_lava', { at: h.motor.pos }); h.fighter!.revive({ x: 0, y: 3, z: 0 }); }
     });
     separate(this.motors); this.kit.touch(dt);
   }
   update(dt: number, alpha: number): void {
-    const cam = this.heroes[0].camera!;
-    cam.update(dt, alpha, this.heroes[0].motor, this.ctx.input.player(0));
-    for (const h of this.heroes) h.draw(dt, alpha, cam.camera.position);
+    for (let i = 0; i < this.humans; i++) this.heroes[i].camera!.update(dt, alpha, this.heroes[i].motor, this.ctx.input.player(i as 0 | 1));
+    for (const h of this.heroes) h.draw(dt, alpha, this.heroes[0].camera!.camera.position);
     this.kit.update(dt); this.ctx.fx.followShadow(this.heroes[0].character.root.position);
   }
   debugState(): Record<string, unknown> { return { heroes: this.heroes.map((h) => ({ p: h.motor.pos.toArray().map((v) => +v.toFixed(2)), hp: Math.round(h.fighter!.hp), s: h.motor.state, g: h.motor.grounded })) }; }
