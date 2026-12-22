@@ -49,4 +49,4 @@ class Mine extends Level {
   override stars(): [boolean, boolean, boolean] { return [true, this.g.gems >= 10, this.fast() && this.tidy]; }
   override rows(): { label: string; value: string }[] { return [{ label: this.g.text('rowGems'), value: `${this.g.gems} / 10` }]; }
 }
-export const L4: Spec = { id: 4, name: 'l4', line: 'l4line', seed: 44, dims: { w: 96, h: 96, d: 96 }, look: LOOKS.winter, env: 'snow', sea: 5, par: 150, spawn: [31, 48, 9], yaw: Math.PI / 2, kit: () => [slot(B.cobble), slot(B.ladder_px), slot(B.torch), slot(B.dirt)], build, make: (g) => new Mine(g, L4) };
+export const L4: Spec = { id: 4, name: 'l4', line: 'l4line', seed: 44, dims: { w: 96, h: 96, d: 96 }, look: LOOKS.winter, env: 'snow', sea: 5, par: 150, spawn: [36, 48, 9], yaw: Math.PI / 2, kit: () => [slot(B.cobble), slot(B.ladder_px), slot(B.torch), slot(B.dirt)], build, make: (g) => new Mine(g, L4) };

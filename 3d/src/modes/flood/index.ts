@@ -134,12 +134,14 @@ class Flood implements GameMode {
   private mood(dt: number, cam: THREE.PerspectiveCamera): void {
     if (HEADLESS) return; const { g, ctx, world } = this, l = world.lightAt(_e.copy(g.miners[0].motor.pos).setY(g.miners[0].motor.pos.y + 1.2)), p = cam.position; this.cave = damp(this.cave, Math.min(1, 0.16 + l.sky * 1.1 + l.torch * 0.5 + l.warm * 0.4), 3, dt);
     const lamp = Math.max(this.level.lamp, 1 - this.cave * 1.15); if (lamp > 0.08) { LAMP[0] = 1.9 * lamp; LAMP[1] = 1.15 * lamp; LAMP[2] = 0.55 * lamp; _e.y += 0.6; world.carryLight(_e, 15, LAMP); } else world.carryLight(null);
-    this.envI ??= ctx.scene.environmentIntensity; ctx.scene.environmentIntensity = this.envI * this.cave;
+    this.hemi ??= ctx.scene.getObjectByProperty('isHemisphereLight', true) as THREE.HemisphereLight;
+    if (this.envI === undefined) { this.envI = ctx.scene.environmentIntensity; this.hemiI = this.hemi.intensity; } const k = this.cave * (0.45 + 0.55 * Math.min(1, l.sky * 1.6)); ctx.scene.environmentIntensity = this.envI * k; this.hemi.intensity = this.hemiI * k;
     let near = 0; const m = g.miners[0].motor.pos; for (let k = 0; k < 12; k++) { const x = Math.floor(m.x + RX[k]), z = Math.floor(m.z + RZ[k]); for (let y = 1; y > -5; y -= 2) if (world.lavaAt(x, Math.floor(m.y) + y, z)) { near = Math.max(near, 1 - Math.hypot(RX[k], RZ[k], y) / 13); break; } }
     this.tense = damp(this.tense, Math.min(1, Math.max(near * 0.7, g.tide.alarm, g.raiders.some((r) => r.active && r.fighter.alive) ? 0.8 : 0)), 1.2, dt); ctx.audio.intensity(this.tense); this.lavaLoop?.volume(near * 0.9); this.rumble?.volume(g.tide.alarm * 0.8); if (g.tide.rising && ctx.engine.shakeAmount < 0.12) ctx.engine.shake(0.12);
     if (this.horizon) { const mat = this.horizon.material as THREE.ShaderMaterial; mat.uniforms.k.value = damp(mat.uniforms.k.value, g.tide.alarm, 1.5, dt); this.horizon.visible = mat.uniforms.k.value > 0.01; this.horizon.position.set(p.x, g.tide.level, p.z); }
   }
-  private envI: number | undefined;
+  /** Light of the sky on people and things: it fades in caves. */
+  private envI: number | undefined; private hemi: THREE.HemisphereLight | null = null; private hemiI = 1;
   debugState(): Record<string, unknown> {
     const { g, world } = this, m = g.miners[0]; return { level: this.spec.id, t: +g.time.toFixed(1), pos: m.motor.pos.toArray().map((v) => +v.toFixed(2)), yaw: +this.views[0].yaw.toFixed(2), hearts: m.hearts, slot: m.slot?.id, aim: m.aiming ? [m.hit.x, m.hit.y, m.hit.z, m.hit.id] : null, spot: m.spot.on ? [m.spot.x, m.spot.y, m.spot.z, m.spot.ok] : null, dug: m.dug, built: m.built, goal: g.goalKey, tide: { sea: +world.seaLevel.toFixed(2), left: Math.round(g.tide.left), next: g.tide.next }, folk: g.folk.map((f) => f.state), at: g.folk.map((f) => f.motor.pos.toArray().map(Math.round).join()), raiders: g.raiders.filter((r) => r.active).length, over: g.over ? { won: g.over.won, stars: g.over.stars } : null, coins: g.coins, bar: g.bar?.value, clock: g.clock && Math.round(g.clock.left), stats: { main: +world.stats.mainMs.toFixed(2), worst: +world.stats.mainWorst.toFixed(2), quads: world.stats.quads } };
   }

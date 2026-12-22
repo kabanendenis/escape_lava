@@ -151,7 +151,7 @@ vec3 shade(Surface s, vec3 flatN, vec4 lf, vec3 V) {
     float nl = dot(N, L), fl = dot(flatN, L), face = smoothstep(-0.02, 0.12, fl);
     float vis = (max(nl, 0.0) * face + s.through) > 0.0 ? sunShadow(vPos, lf.r) : 0.0;
     vec3 sun = directionalLights[0].color * vis;
-    vec3 H = normalize(L + V); float nh = max(dot(N, H), 0.0), d = nh * nh * (a2 - 1.0) + 1.0;
+    vec3 H = normalize(L + V + 1e-5); float nh = max(dot(N, H), 0.0), d = nh * nh * (a2 - 1.0) + 1.0;
     float D = a2 / (3.14159 * d * d), k = (s.rough + 1.0) * (s.rough + 1.0) * 0.125, nv = max(dot(N, V), 0.05), nlp = max(nl, 0.0) * face;
     float G = 1.0 / ((nlp * (1.0 - k) + k) * (nv * (1.0 - k) + k) * 4.0), vh = max(dot(V, H), 0.0);
     vec3 F = spec + (1.0 - spec) * p5(vh);
@@ -256,7 +256,7 @@ void main() {
   if (near > 0.0 && (kind == 1.0 || kind == 6.0 || kind == 3.0) && nm.a > 0.3) {
     // Sparks of light that wake up as the player walks past.
     vec2 sq = uv * 30.0, sf = fract(sq) - 0.5; vec3 sc = vec3(floor(sq), dot(floor(sp), vec3(3.0, 5.0, 7.0))); float r = hash31(sc + 3.7); vec3 rn = normalize(vec3(r, fract(r * 57.0), fract(r * 131.0)) - 0.5); float tw = pow(abs(dot(rn, normalize(V + vec3(0.2, 0.5, 0.1)))), 90.0);
-    glow += (kind == 1.0 ? vec3(5.0, 3.6, 1.3) : kind == 6.0 ? vec3(1.6, 5.0, 4.4) : vec3(1.8)) * tw * near * max(lf.r, max(lf.g, 0.35)) * step(0.55, fract(r * 311.0)) * smoothstep(0.34, 0.05, length(sf));
+    glow += (kind == 1.0 ? vec3(5.0, 3.6, 1.3) : kind == 6.0 ? vec3(1.6, 5.0, 4.4) : vec3(1.8)) * tw * near * max(lf.r, max(lf.g, 0.35)) * step(0.55, fract(r * 311.0)) * (1.0 - smoothstep(0.05, 0.34, length(sf)));
   }
   col += glow;
   #ifdef CUBE
@@ -269,7 +269,7 @@ void main() {
   if (!(col.r + col.g + col.b < 1e4)) col = alb * 0.2; // one bad pixel would turn the whole bloom black
   #if !defined(CUBE) && !defined(GHOST)
   if (uTide.y > 0.002) { // where the next tide will stop: a burning line, and a blush on everything below it
-    float d = vPos.y - uTide.x, w = fwidth(vPos.y) + 0.015, line = 1.0 - smoothstep(0.06, 0.06 + w, abs(d)), under = step(d, 0.02) * smoothstep(9.0, 0.0, -d) * (0.13 + 0.07 * sin(vPos.x * 0.5 + vPos.z * 0.4 - uTime * 3.0));
+    float d = vPos.y - uTide.x, w = fwidth(vPos.y) + 0.015, line = 1.0 - smoothstep(0.06, 0.06 + w, abs(d)), under = step(d, 0.02) * (1.0 - smoothstep(0.0, 9.0, -d)) * (0.13 + 0.07 * sin(vPos.x * 0.5 + vPos.z * 0.4 - uTime * 3.0));
     col = mix(col, vec3(2.6, 0.32, 0.05) * (0.8 + 0.2 * sin(uTime * 6.0)), clamp(line * 0.9 + under, 0.0, 0.9) * uTide.y);
   }
   #endif
@@ -381,7 +381,7 @@ void main() {
   #ifndef PLANE
     lf = lightField(vPos + N * 0.5); lf.g *= 0.3;
   #endif
-  vec3 col = shade(s, N, lf, V) * smoothstep(0.62, 0.3, T) + glow;
+  vec3 col = shade(s, N, lf, V) * (1.0 - smoothstep(0.3, 0.62, T)) + glow;
   if (!(col.r + col.g + col.b < 1e4)) col = glow;
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
