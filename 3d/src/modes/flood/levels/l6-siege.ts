@@ -7,7 +7,8 @@ import { Level, mid, type Spec } from './level';
 
 const C = 48, Y = 16, GIFTS: [number, number][] = [[-2, 1], [2, 1], [-1, -2], [1, -2], [-2, -1], [2, -1]];
 const CAMPS: [number, number][] = [[48, 12], [48, 84], [12, 48], [84, 48]];
-const WAVES = [{ n: 4, hp: 18, speed: 5, camps: 2 }, { n: 6, hp: 20, speed: 5.4, camps: 4 }, { n: 8, hp: 24, speed: 5.8, camps: 2 }];
+/** `n` at the middle difficulty: one skeleton fewer or more for each step. */
+const WAVES = [{ n: 3, hp: 18, speed: 5, camps: 2 }, { n: 5, hp: 20, speed: 5.4, camps: 4 }, { n: 7, hp: 22, speed: 5.6, camps: 2 }];
 
 function build(l: Land): void {
   l.terrain((x, z) => {
@@ -44,7 +45,7 @@ class Siege extends Level {
     }
     if (this.calm > 0) {
       this.calm -= dt; if (g.clock) g.clock.left = this.calm;
-      if (this.calm <= 0) { const v = WAVES[this.wave]; this.queue = v.n; this.spawnT = 0; this.t = 0; g.clock = null; g.siren(2); g.sfx('giant_roar', null, 0.5, 1.5); g.ctx.ui.banner(g.text('l6wave', { n: this.wave + 1 }), { tone: 'ice', seconds: 2 }); g.goal('l6fight', mid(C, Y + 2, C)); }
+      if (this.calm <= 0) { const v = WAVES[this.wave]; this.queue = v.n + g.difficulty - 3; this.spawnT = 0; this.t = 0; g.clock = null; g.siren(2); g.sfx('giant_roar', null, 0.5, 1.5); g.ctx.ui.banner(g.text('l6wave', { n: this.wave + 1 }), { tone: 'ice', seconds: 2 }); g.goal('l6fight', mid(C, Y + 2, C)); }
     } else if (this.queue === 0 && (n === 0 || this.t > 75)) {
       if (++this.wave >= WAVES.length) { this.win(); return; } this.calm = 20; g.clock = { key: 'l6calm', left: 20 }; g.goal('l6build', mid(C, Y + 2, C + 9)); g.sfx('checkpoint', null, 0.8); for (const m of g.miners) { m.heal(); m.give(LAVA, 1); m.give(ICE, 2); }
       g.tide.plan({ wait: 10, to: this.wave === 1 ? 11.6 : 13.6, speed: 0.4 });

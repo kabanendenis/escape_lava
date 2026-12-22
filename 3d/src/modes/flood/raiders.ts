@@ -33,7 +33,7 @@ export class Raider {
       this.stuck = m.pace < 0.08 && far > 2.2 ? this.stuck + dt : Math.max(0, this.stuck - dt * 2);
     }
     if (this.windup > 0 && (this.windup -= dt) <= 0 && foe && fd < 2.6) foe.hurt((foe.motor.pos.x - m.pos.x) * 4, 7, (foe.motor.pos.z - m.pos.z) * 4);
-    if (far < 2.2 && !this.loot && g.onRaid?.(this)) { this.loot = true; this.think = 0; m.tuning.speed *= 0.62; }
+    if (far < 2.2 && !this.loot && g.onRaid?.(this)) { this.loot = true; this.think = 0; m.tuning.speed *= 0.5; }
     else if (far < 2.4 && this.loot) { g.onEscape?.(this); g.ctx.fx.burst('smoke_puff', m.pos); this.active = false; this.body.visible = false; m.state = 'off'; f.alive = false; return; }
     g.combat.control(f, w, dt); m.step(dt, w); m.push.set(0, 0, 0);
   }
