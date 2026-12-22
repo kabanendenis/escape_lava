@@ -1,7 +1,7 @@
 // Sandbox of the block world: voxel-lab.html?seed=1&theme=volcano&view=ground|air|cave|house|crater&demo=flood|explode|house|tide&walk=1&clean=1&cam=x,y,z,yaw,pitch
 import * as THREE from 'three';
 import { BloomEffect, EffectComposer, EffectPass, RenderPass, SMAAEffect, ToneMappingEffect, ToneMappingMode, VignetteEffect } from 'postprocessing';
-import { VoxelWorld } from '../world';
+import { VoxelWorld, blockName } from '..';
 import { B, DEFS, HARDNESS, isTorch } from '../blocks';
 import { newMoveResult } from '../physics';
 import type { ThemeName } from '../terrain';
@@ -58,7 +58,7 @@ view(q.get('view') ?? (demo === 'house' || demo === 'explode' ? 'house' : 'groun
 if (q.has('cam')) { const c = (q.get('cam') as string).split(',').map(Number); pos.set(c[0], c[1], c[2]); yaw = c[3] ?? 0; pitch = c[4] ?? 0; fly = true; }
 
 const HOT = [B.grass, B.stone_bricks, B.planks, B.glass, B.sand, B.obsidian, B.ice, B.torch, B.ladder_px, B.tnt, B.sponge, B.crystal, B.wool_red, B.lantern];
-const bar = el('bar'); HOT.forEach((id, i) => { const d = document.createElement('div'); d.textContent = DEFS[id].name; if (!i) d.className = 'on'; bar.append(d); }); const pick = (i: number): void => { slot = (i + HOT.length) % HOT.length;[...bar.children].forEach((c, k) => c.classList.toggle('on', k === slot)); };
+const bar = el('bar'); HOT.forEach((id, i) => { const d = document.createElement('div'); d.textContent = blockName(id); if (!i) d.className = 'on'; bar.append(d); }); const pick = (i: number): void => { slot = (i + HOT.length) % HOT.length;[...bar.children].forEach((c, k) => c.classList.toggle('on', k === slot)); };
 el('help').textContent = 'WASD move · Space/Shift up/down · F fly/walk\nleft mouse dig · right place · wheel choose\nT light TNT · L pour lava · K stop · U/J tide · R remove lava';
 const keys = new Set<string>(), dir = new THREE.Vector3(), eyeV = new THREE.Vector3();
 window.addEventListener('keydown', (e) => { if (e.repeat) return; keys.add(e.code); if (e.code === 'KeyF') fly = !fly; if (e.code === 'KeyT') act('tnt'); if (e.code === 'KeyL') act('lava'); if (e.code === 'KeyK') world.stopSources(); if (e.code === 'KeyR') world.removeLava(); if (e.code === 'KeyU') world.rise(world.seaLevel + 3, 0.5); if (e.code === 'KeyJ') world.rise(world.seaLevel - 3, 1); if (/^Digit/.test(e.code)) pick(Number(e.code.slice(5)) - 1); });

@@ -24,6 +24,7 @@ void main() {
 export const enum Puff { Fire, Smoke, Steam, Ember }
 export class LabFx {
   mesh: THREE.Mesh; private geo = new THREE.InstancedBufferGeometry(); private a: THREE.InstancedBufferAttribute; private b: THREE.InstancedBufferAttribute; private p: { k: Puff; x: number; y: number; z: number; vx: number; vy: number; vz: number; s: number; g: number; t: number; l: number; seed: number; sp: number }[] = []; private mat: THREE.ShaderMaterial;
+  private warm = 3;
   constructor(noise: THREE.Texture, private sun: THREE.Vector3) {
     const q = new THREE.PlaneGeometry(2, 2); this.geo.index = q.index; this.geo.setAttribute('position', q.getAttribute('position')); this.geo.setAttribute('uv', q.getAttribute('uv')); this.a = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4); this.b = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4); this.geo.setAttribute('iPos', this.a); this.geo.setAttribute('iA', this.b);
     this.mat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { tNoise: { value: noise }, uSmoke: { value: new THREE.Color(0.75, 0.78, 0.82) }, uSunV: { value: new THREE.Vector3() }, uTime: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
@@ -38,7 +39,7 @@ export class LabFx {
     for (let i = this.p.length - 1; i >= 0; i--) { const p = this.p[i]; p.t += dt; if (p.t >= p.l) { this.p[i] = this.p[this.p.length - 1]; this.p.pop(); continue; } const d = Math.exp(-dt * (p.k === Puff.Ember ? 0.7 : 2.6)); p.vx *= d; p.vz *= d; p.vy = p.k === Puff.Ember ? p.vy - 5 * dt : p.vy * d + 1.6 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; }
     const c = cam.position; this.p.sort((a, b) => (b.x - c.x) ** 2 + (b.y - c.y) ** 2 + (b.z - c.z) ** 2 - (a.x - c.x) ** 2 - (a.y - c.y) ** 2 - (a.z - c.z) ** 2);
     for (const p of this.p) { const q = p.t / p.l; A.set([p.x, p.y, p.z, p.s * (1 + p.g * Math.sqrt(q))], n * 4); B.set([p.k, q, p.seed, p.t * p.sp], n * 4); n++; }
-    this.geo.instanceCount = n; this.mesh.visible = n > 0; this.a.needsUpdate = this.b.needsUpdate = true; (this.mat.uniforms.uSunV.value as THREE.Vector3).copy(this.sun).transformDirection(cam.matrixWorldInverse);
+    this.geo.instanceCount = n; this.mesh.visible = n > 0 || this.warm-- > 0; this.a.needsUpdate = this.b.needsUpdate = true; (this.mat.uniforms.uSunV.value as THREE.Vector3).copy(this.sun).transformDirection(cam.matrixWorldInverse);
   }
 }
 export function makeSky(noise: THREE.Texture, sun: THREE.Vector3, zenith: THREE.Color, horizon: THREE.Color, sunCol: THREE.Color, time: THREE.IUniform<number>): THREE.Mesh {

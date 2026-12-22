@@ -109,11 +109,13 @@ export class Cubes {
     for (let k = 0; k < 3; k++) { this.p[i * 3 + k] = this.p[l * 3 + k]; this.q[i * 3 + k] = this.q[l * 3 + k]; this.v[i * 3 + k] = this.v[l * 3 + k]; this.spin[i * 3 + k] = this.spin[l * 3 + k]; } for (let k = 0; k < 4; k++) this.rot[i * 4 + k] = this.rot[l * 4 + k];
     this.size[i] = this.size[l]; this.life[i] = this.life[l]; this.age[i] = this.age[l]; this.seed[i] = this.seed[l]; this.power[i] = this.power[l]; this.kind[i] = this.kind[l]; this.id[i] = this.id[l]; this.rest[i] = this.rest[l];
   }
+  /** Frames to draw even when empty, so that the shaders compile while loading and not at the first explosion. */
+  private warm = 3;
   clear(): void { this.count = 0; }
 
   update(alpha: number): void {
     const n = this.count, P = this.pos.array as Float32Array, Q = this.quat.array as Float32Array, T = this.tex.array as Float32Array, F = this.fx.array as Float32Array, { p, q } = this;
-    this.geo.instanceCount = n; this.mesh.visible = n > 0; if (!n) return;
+    this.geo.instanceCount = n; this.mesh.visible = n > 0 || this.warm-- > 0; if (!n) return;
     for (let i = 0; i < n; i++) {
       const a = i * 3, o = i * 4, k = this.kind[i], id = this.id[i]; let s = this.size[i], y = q[a + 1] + (p[a + 1] - q[a + 1]) * alpha;
       if (k === CubeKind.Drop) { const t = this.age[i] * 2.2 + this.seed[i] * 6; y += 0.12 + Math.sin(t) * 0.07; Q[o] = 0; Q[o + 1] = Math.sin(t * 0.4); Q[o + 2] = 0; Q[o + 3] = Math.cos(t * 0.4); } else { Q[o] = this.rot[o]; Q[o + 1] = this.rot[o + 1]; Q[o + 2] = this.rot[o + 2]; Q[o + 3] = this.rot[o + 3]; }

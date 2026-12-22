@@ -34,6 +34,7 @@ export class Flames {
   private geo = new THREE.InstancedBufferGeometry(); private pos: THREE.InstancedBufferAttribute; private seed: THREE.InstancedBufferAttribute;
   /** key = block index; value = x, y, z, size */
   private all = new Map<number, [number, number, number, number]>(); private stale = true; private lx = 1e9; private lz = 1e9;
+  private warm = 3;
   constructor(u: VoxelUniforms) {
     const q = new THREE.PlaneGeometry(1, 1); this.geo.index = q.index; this.geo.setAttribute('position', q.getAttribute('position')); this.geo.setAttribute('uv', q.getAttribute('uv'));
     this.pos = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4); this.seed = new THREE.InstancedBufferAttribute(new Float32Array(MAX), 1); this.geo.setAttribute('iPos', this.pos); this.geo.setAttribute('iSeed', this.seed); this.geo.instanceCount = 0;
@@ -48,7 +49,7 @@ export class Flames {
     this.stale = false; this.lx = cx; this.lz = cz; let n = 0; const P = this.pos.array as Float32Array, S = this.seed.array as Float32Array;
     let r = far ? 48 : 1e9; r *= r;
     for (const [i, f] of this.all) { if (n >= MAX) break; if ((f[0] - cx) ** 2 + (f[2] - cz) ** 2 > r) continue; P.set(f, n * 4); S[n++] = ((i * 7919) % 1013) / 1013; }
-    this.geo.instanceCount = n; this.mesh.visible = n > 0; this.pos.needsUpdate = true; this.seed.needsUpdate = true;
+    this.geo.instanceCount = n; this.mesh.visible = n > 0 || this.warm-- > 0; this.pos.needsUpdate = true; this.seed.needsUpdate = true;
   }
   dispose(): void { this.geo.dispose(); (this.mesh.material as THREE.Material).dispose(); }
 }

@@ -357,9 +357,9 @@ void main() {
   float t = uTime * 0.16, f1 = fract(t), f2 = fract(t + 0.5), w = abs(1.0 - 2.0 * f1);
   vec3 c1 = crustAt(p - flow * (f1 - 0.5) * 3.0), c2 = crustAt(p - flow * (f2 - 0.5) * 3.0 + 7.7), c = mix(c1, c2, w);
   float speed = clamp(length(vFlow) * 1.6, 0.0, 1.0), big = textureLod(tNoise, vPos.xz * 0.011 - uTime * 0.002, 0.0).a;
-  float crack = 1.0 - smoothstep(0.03, 0.34 + 0.12 * big, c.x), plate = smoothstep(0.22, 0.6, c.x);
+  float crack = 1.0 - smoothstep(0.03, 0.29 + 0.11 * big, c.x), plate = smoothstep(0.22, 0.6, c.x);
   float pulse = 0.5 + 0.5 * sin(uTime * 0.8 + c.y * 9.0 + vPos.x * 0.05);
-  float T = 0.27 + 0.2 * c.y + 0.1 * c.z - 0.19 * plate + 0.56 * crack + 0.16 * (big - 0.4) + 0.03 * pulse;
+  float T = 0.27 + 0.2 * c.y + 0.1 * c.z - 0.19 * plate + 0.5 * crack + 0.16 * (big - 0.4) + 0.03 * pulse;
   // Fast lava, its front edge and falls are younger and hotter, mostly in the gaps between the plates.
   float thin = 1.0 - smoothstep(0.05, 0.5, vDepth), young = speed * 0.17 + (vRim * 0.09 + thin * 0.07) * (1.0 - side) + hot * 0.2 + side * 0.07;
   T += young * (0.3 + 1.0 * (1.0 - plate) + 0.35 * c.y) - speed * 0.05;

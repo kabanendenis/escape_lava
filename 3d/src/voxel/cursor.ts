@@ -30,14 +30,14 @@ void main() {
 export class BlockCursor {
   readonly group = new THREE.Group();
   private frame: THREE.Mesh; private crack: THREE.Mesh; private ghosts = new Map<number, THREE.BufferGeometry>(); private ghost: THREE.Mesh;
-  private frameMat: THREE.ShaderMaterial; private crackMat: THREE.ShaderMaterial; private pop = 0;
+  private frameMat: THREE.ShaderMaterial; private crackMat: THREE.ShaderMaterial; private pop = 0; private warm = 4;
   constructor(private mats: VoxelMaterials) {
     const box = new THREE.BoxGeometry(1, 1, 1);
     this.frameMat = new THREE.ShaderMaterial({ vertexShader: FRAME_VERT, fragmentShader: FRAME_FRAG, uniforms: { uTime: mats.uniforms.uTime, uColor: { value: new THREE.Color(1, 0.96, 0.86) } }, transparent: true, depthWrite: false });
     this.crackMat = new THREE.ShaderMaterial({ vertexShader: FRAME_VERT, fragmentShader: CRACK_FRAG, uniforms: { uProgress: { value: 0 }, uSeed: { value: 0 } }, transparent: true, depthWrite: false });
-    this.frame = new THREE.Mesh(box, this.frameMat); this.crack = new THREE.Mesh(box, this.crackMat); this.ghost = new THREE.Mesh(new THREE.BufferGeometry(), mats.ghost); this.ghost.frustumCulled = false;
+    this.frame = new THREE.Mesh(box, this.frameMat); this.crack = new THREE.Mesh(box, this.crackMat); this.ghost = new THREE.Mesh(this.geometry(1), mats.ghost); this.ghost.frustumCulled = false;
     this.frame.scale.setScalar(1.006); this.crack.scale.setScalar(1.003); this.frame.renderOrder = 7; this.crack.renderOrder = 6; this.ghost.renderOrder = 7;
-    for (const m of [this.frame, this.crack, this.ghost]) { m.visible = false; this.group.add(m); }
+    for (const m of [this.frame, this.crack, this.ghost]) { m.position.y = -999; m.frustumCulled = false; this.group.add(m); } // drawn out of sight for a few frames so that the shaders are ready
     this.group.name = 'voxel-cursor';
   }
   /** Frame the block at (x, y, z); progress 0..1 draws cracks. */
@@ -48,12 +48,15 @@ export class BlockCursor {
   clearAim(): void { this.frame.visible = this.crack.visible = false; }
   /** Show where block `id` would go. ok = false paints it red. */
   preview(id: number, x: number, y: number, z: number, ok = true): void {
-    let g = this.ghosts.get(id); if (!g) { g = blockGeometry(id); this.ghosts.set(id, g); }
+    const g = this.geometry(id);
     if (this.ghost.position.x !== x || this.ghost.position.y !== y || this.ghost.position.z !== z || !this.ghost.visible) this.pop = 0.12;
     this.ghost.geometry = g; this.ghost.position.set(x, y, z); this.ghost.visible = true; const u = this.mats.ghost.uniforms; (u.uTint.value as THREE.Color).setRGB(...(ok ? [0.75, 1, 0.95] : [1.3, 0.25, 0.2]) as [number, number, number]); u.uOpacity.value = 0.55;
   }
+  private geometry(id: number): THREE.BufferGeometry { let g = this.ghosts.get(id); if (!g) { g = blockGeometry(id); this.ghosts.set(id, g); } return g; }
+  /** Build the ghosts of these blocks ahead of time (the inventory of the mode). */
+  prepare(ids: readonly number[]): void { for (const id of ids) this.geometry(id); }
   clearPreview(): void { this.ghost.visible = false; }
-  update(dt: number): void { if (this.pop > 0) this.pop = Math.max(0, this.pop - dt); }
+  update(dt: number): void { if (this.warm > 0 && --this.warm === 0) for (const m of [this.frame, this.crack, this.ghost]) if (m.position.y === -999) m.visible = false; if (this.pop > 0) this.pop = Math.max(0, this.pop - dt); }
   dispose(): void { this.frame.geometry.dispose(); this.frameMat.dispose(); this.crackMat.dispose(); for (const g of this.ghosts.values()) g.dispose(); }
 }
 /** Geometry of one single block in terrain format, for ghosts and icons. */

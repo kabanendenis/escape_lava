@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { B } from './blocks';
+import { B, DEFS } from './blocks';
+import { blockName } from './strings';
 import { Grid } from './grid';
 import { FULL, LavaSim, SEA } from './fluid';
 import { boxBlocked, moveBox, raycast } from './physics';
@@ -113,4 +114,8 @@ describe('raycast', () => {
       for (let t = 0; t < r.t - 0.002; t += 0.01) { const X = Math.floor(o.x + d.x * t), Y = Math.floor(o.y + d.y * t), Z = Math.floor(o.z + d.z * t); if (g.inside(X, Y, Z) && g.get(X, Y, Z)) throw new Error('passed through a block'); }
     }
   });
+});
+
+describe('names', () => {
+  it('every block has a name', () => { for (const d of DEFS) if (d.id) expect(blockName(d.id), d.name).toMatch(/[а-яё]/i); });
 });
