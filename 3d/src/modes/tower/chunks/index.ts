@@ -163,10 +163,12 @@ chunk('icicles', 9, 2, 3, (b, E, X) => {
   const c = b.slab(1, 3.2, 18.8, 4, 4), e = ice(4.4, 5.2, 23, 4, 4), f = b.slab(8, 7.1, 27.6, 4, 4); b.link(E, F); b.link(F, c, { hazards: hz }); b.chain(c, e, f, X); b.link(e, X, { brave: 0.7, cost: 1 });
   b.coins(0.4, 1.2, 6.5, 0.4, 1.2, 14.5, 4); b.coins(4.4, 5.2, 23, 8, 7.1, 27.6, 3, 1); b.crystal(8, 2.4, 13); const s = b.wood(8, 2.4, 13, 2, 2); b.link(F, s, { brave: 2 }); b.link(s, F); b.bonus(1, 3.2, 18.8);
 });
+/** Not drawn for a camera that has the curtain between itself and the hero who ran through. */
+const clearNear = (m: THREE.Mesh): void => { m.onBeforeRender = (_r, _s, cam, g) => { const e = cam.matrixWorld.elements; g.setDrawRange(0, Math.hypot(e[12] - m.position.x, e[14] - m.position.z) < 8.4 ? 0 : Infinity); }; };
 chunk('lavafall', 9, 3, 3, (b, E, X) => {
   const T = 3.6 - b.d * 0.7, B = b.slab(0, 1.4, 11.8, 4, 14), hz = [8.4, 14.6].map((z, i) => {
-    const on = (t: number): boolean => frac(t / T + i * 0.5) < 0.44, m = P.curtain(4.6, 9), rim = P.mesh(P.boxGeo(5, 0.7, 1.5), 'basalt'); b.mesh(m, 0, 1.4, z); b.mesh(rim, 0, 10.6, z); b.gallows(0, 10.9, z, 2.6); let k = 0; m.renderOrder = 2;
-    b.kit.tick((t, dt) => { const u = frac(t / T + i * 0.5), w = u < 0.44 ? 1 : 0; k += (w - k) * Math.min(1, dt * 14); m.visible = k > 0.03 || u > 0.86; m.scale.set(1, Math.max(0.04, k), u > 0.86 ? 0.25 : 1); m.position.y = b.frame.y + 1.4 + 9 * (1 - Math.max(0.04, k)); m.rotation.y = b.rot() + Math.sin(t * 9) * 0.02; });
+    const on = (t: number): boolean => frac(t / T + i * 0.5) < 0.44, fall = b.outer.fx.createLavafall({ points: [V(0, 0, 0), V(0, -4.6, 0), V(0, -9.3, 0)], width: 4.4, widthEnd: 5, facing: V(0, 0, -1), speed: 11, open: 0.75, glow: 1.15, thickness: 0.12, foot: false }), m = fall.mesh, rim = P.mesh(P.boxGeo(5, 0.7, 1.5), 'basalt'); b.mesh(m, 0, 10.6, z); m.castShadow = false; clearNear(m); b.onDrop(() => b.outer.fx.removeLavafall(fall)); b.mesh(rim, 0, 10.6, z); b.gallows(0, 10.9, z, 2.6); let k = 0;
+    b.kit.tick((t, dt) => { const u = frac(t / T + i * 0.5), w = u < 0.44 ? 1 : 0; k += (w - k) * Math.min(1, dt * 14); m.visible = k > 0.03 || u > 0.86; m.scale.set(u > 0.86 ? 0.3 : 1, Math.max(u > 0.86 ? 0.5 * (u - 0.86) / 0.14 : 0.04, k), 1); });
     b.danger('fire', 12, 0.7, (t, r, dir) => { if (!on(t)) return false; b.local(r.pos, _l); if (Math.abs(_l.z - z) > 0.85 || Math.abs(_l.x) > 2.6 || _l.y < 0.8 || _l.y > 10) return false; b.dir(0, _l.z < z ? -1 : 1, dir); return true; });
     return { p: b.to(0, 1.4, z), r: 1, clear: (t: number) => !on(t) && !on(t + 0.16) && !on(t - 0.1) }; });
   const c = b.slab(3.4, 3.3, 21.4, 4, 4), e = b.slab(0, 5.2, 25.4, 4, 2), f = b.wood(4.6, 7, 27.8, 2, 2); b.link(E, B); b.link(B, c, { hazards: hz }); b.chain(c, e, f, X); b.link(e, X, { brave: 0.35, cost: 0.8 });

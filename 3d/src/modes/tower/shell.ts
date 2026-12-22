@@ -5,7 +5,7 @@ import type { Rng } from '../../core/math';
 import type { RAPIER } from '../../core/physics';
 import { CORE, type Placed } from './build';
 import type { Theme } from './theme';
-import { mat, mesh, rod, boxGeo } from './props';
+import { fuse, mat, mesh, rod, boxGeo } from './props';
 
 const _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
 export interface Storey { group: THREE.Group; y0: number; y1: number; sides: THREE.Object3D[]; colliders: RAPIER.Collider[]; geometries: THREE.BufferGeometry[]; /** falling: speed of tilt, for finales */ fall: number; axis: number; outer: boolean }
@@ -35,7 +35,9 @@ export class Shell {
     for (let c = 0; c < 4; c++) for (let r = 0; r < rows; r++) { const a = (c * Math.PI) / 2; _q.setFromAxisAngle(Y, a); _p.set(CORE - 1.1, r * rh, CORE - 1.1).applyQuaternion(_q); items[c].push({ name: 'pillar', matrix: new THREE.Matrix4().compose(_p, _q, _s.set(2.1, rh / 4, 2.1)) }); }
     for (let side = 0; side < 4; side++) {
       const g = new THREE.Group(); g.userData.n = new THREE.Vector3(Math.sin((side * Math.PI) / 2), 0, Math.cos((side * Math.PI) / 2)); this.bake(s, items[side], g, false); s.sides.push(g); s.group.add(g);
-      for (const [x, y, sd, r] of glow) if (sd === side) { const m = mesh(boxGeo(6.6, 5.6, 0.1), 'warm'); m.scale.y = r / 8; _q.setFromAxisAngle(Y, (side * Math.PI) / 2); m.position.set(x, y, CORE - 1.9).applyQuaternion(_q); m.quaternion.copy(_q); g.add(m); }
+      const panes = new THREE.Group(); g.add(panes);
+      for (const [x, y, sd, r] of glow) if (sd === side) { const m = mesh(boxGeo(6.6, 5.6, 0.1), 'warm'); m.scale.y = r / 8; _q.setFromAxisAngle(Y, (side * Math.PI) / 2); m.position.set(x, y, CORE - 1.9).applyQuaternion(_q); m.quaternion.copy(_q); panes.add(m); }
+      fuse(panes, null); for (const c of panes.children) if (!(c as THREE.Mesh).geometry.userData.shared) s.geometries.push((c as THREE.Mesh).geometry);
     }
     // One plain box throws the shadow for all of it, and hides the inside.
     const core = new THREE.Mesh(boxGeo(1, 1, 1), mat('dark')); core.scale.set(CORE * 2 - 4.2, h, CORE * 2 - 4.2); core.position.y = h / 2; core.castShadow = true; s.group.add(core);

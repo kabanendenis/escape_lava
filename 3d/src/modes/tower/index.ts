@@ -260,7 +260,10 @@ class TowerMode implements GameMode {
   private pose(r: Runner, h: Hero): void {
     const c = h.character, ride = this.phase === 'escape' && r.human && r.state === 'home', bye = !r.human && r.state === 'home';
     c.pose = ride || (bye && r.motor.state === 'off') ? 'Fishing_Struggling' : r.state === 'fly' || r.state === 'barrel' ? 'Jump_Idle' : (r.state === 'home' || r.brain?.mood === 'cheer') && r.motor.grounded ? 'Cheering' : null;
-    c.ghost = r.state === 'run' && r.fighter.invuln > 0.05 && r.shield <= 0; if (r.state === 'out') c.visible = false; if (r.state === 'fly') c.root.rotation.x = 0;
+    c.ghost = r.state === 'run' && r.fighter.invuln > 0.05 && r.shield <= 0;
+    // A rival right in front of the lens would hide the way.
+    let lens = 99; if (this.phase === 'race') for (const p of this.people) if (p !== r) { const e = this.heroes[p.i].camera!.camera.position, m = r.motor.pos; lens = Math.min(lens, Math.hypot(e.x - m.x, e.y - m.y - 1.1, e.z - m.z)); }
+    if (lens < 5) c.ghost = true; if (!this.bye.some((b) => b.r === r)) c.visible = r.state !== 'out' && lens > 2.9; if (r.state === 'fly') c.root.rotation.x = 0;
     if (r.jet > 0 && r.intent.jumpHeld && r.motor.vel.y > 1) this.ctx.fx.burst('smoke_puff', r.motor.pos, { count: 1, scale: 0.6 });
   }
   private spin(): void {
