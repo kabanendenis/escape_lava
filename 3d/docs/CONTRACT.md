@@ -134,6 +134,25 @@ prompt(text | null): void;                             // “E — войти в
 ```
 App-level screens (title, loading, pause, result, mode setup, shop, wardrobe, settings, records) are also in `src/ui/` and are opened by the app or by the island.
 
-### Lead's modules (being written now; read the source once it is there)
-`Engine`: `renderer`, `views: View[]`, `time`, `slowmo(scale, seconds)`, `hitStop(seconds)`, `shake(power, seconds?)`. `Physics`: box/mesh/heightfield colliders, moving bodies, ray and shape casts, tags. `Input`: `player(0|1)` with `move`, `look`, `pressed(action)`, `held(action)`; keyboard + mouse, gamepad, touch.
-`Character` = model + animation + skin + held items. `CharacterMotor` = running, double jump, dash, ledge grab, knockback; the same for players and bots. `FollowCamera` = third-person camera.
+### Lead's modules (written and tried out; read the source, each file explains itself)
+| File | Use |
+|---|---|
+| `core/engine.ts` | `engine.setViews([cam])` or two cameras = split screen; `time`, `slowmo`, `hitStop`, `shake`, `post.pulse` |
+| `core/physics.ts` | `box/cylinder/mesh/hull/mover/dynamic`, `cast`, `sweepBall`, `overlapsBall`, `Tag` (surface, grip, bounce, belt, onStand, noGrab) |
+| `core/input.ts` | `input.player(0|1)`, `readIntent(player, camera.yaw, intent)` in `fixedUpdate`; buttons are consumed by reading |
+| `game/hero.ts` | `new Hero(ctx, { at, skin, decorations, view })` = motor + character + camera + footsteps, dust, sounds. People have `view: 0|1`, bots do not |
+| `game/motor.ts` | running 9.2 u/s, jump ≈ 2.9 up / 6.5 across, double jump ≈ 5 / 11.5, dash ≈ +4, ledge grab, `knock`, `bounce`, `teleport`, `separate()`; bots use exactly the same |
+| `game/camera.ts` | `FollowCamera`: turns by itself for children who only use the keyboard, `focus`, `autoPitch`, `rush` |
+| `game/combat.ts` | `Combat.add/control/step/aim`, `Fighter` (hp, armour layer, guard, combos, charged spin, falling smash), `targets` for bosses and crates |
+| `game/loadout.ts` | `weaponFor(save.data.equipped.weapon)`, `shieldFor(save)` |
+| `game/bots.ts` | `SKILL[1..5]`, `rankName`, `botCast` |
+| `game/kit.ts` | level pieces with colliders: `put`, `moving`, `turning`, `crumble`, `pad`, `hammer`, `roller`, `saw`, `spikes`, coins; machines are pure functions of `kit.time`, so a bot can look into the future; call `finish()` once |
+| `core/app.ts` | builds a mode in a fresh world, loading, pause, results. `ctx.finish(result)` pays coins, records, stars |
+| `modes/lab/index.ts` | **the example to copy**: a complete tiny mode with a hero, bots, machines, split screen |
+
+Order inside `fixedUpdate`: `kit.step(dt)` and your own movers → `combat.step` → for every hero: intent → `combat.control` → `motor.step` → `separate(motors)` → `kit.touch(dt)`. Inside `update`: cameras → `hero.draw` → `kit.update` → HUD.
+Weapon ids, skins, boards and prices are in `core/catalog.ts`; the save in `core/save.ts`.
+
+### Growing in parallel
+The branch `feat/escape-lava-3d` is where everything comes together. `src/fx/*`, `src/ui/ui.ts`, `src/core/audio.ts`, `src/core/shell.ts` and `index.html` there may still be **stand-ins** (plain light, flat orange lava, silent audio, no UI). Never edit them and do not judge the final look by them. When you are told the real ones have landed, commit and run `git merge feat/escape-lava-3d`, then tune light, effects, sound and HUD with the real thing. Code against the APIs in this file from the start, so nothing has to change.
+Run a mode directly: `/?mode=<id>&level=1&difficulty=3&players=1&seed=1`. `window.__game.app` is the App; `__game.ff(seconds)` simulates without drawing, thousands of times faster than playing.
