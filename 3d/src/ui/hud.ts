@@ -207,7 +207,7 @@ export class ArrowWidget implements Handle {
   at(x: number, y: number, behind = false): void {
     if (behind) { x = -x; y = -y; }
     const show = behind || x < -0.96 || x > 0.96 || y < -0.94 || y > 0.94; if (show !== this.on) { this.on = show; this.el.classList.toggle('on', show); } if (!show) return;
-    const v = this.hud.size_(this.view), k = 1 / Math.max(Math.abs(x) / 0.86, Math.abs(y) / 0.72, 1e-4), px = Math.round((x * k * 0.5 + 0.5) * v.w), py = Math.round((-y * k * 0.5 + 0.5) * v.h), r = Math.round((Math.atan2(-y * v.h, x * v.w) * 180) / Math.PI);
+    const v = this.hud.size_(this.view), t = this.hud.touching, k = 1 / Math.max(Math.abs(x) / (t ? 0.54 : 0.86), Math.abs(y) / (t ? 0.6 : 0.72), 1e-4), px = Math.round((x * k * 0.5 + 0.5) * v.w), py = Math.round((-y * k * 0.5 + 0.5) * v.h), r = Math.round((Math.atan2(-y * v.h, x * v.w) * 180) / Math.PI);
     if (px !== this.x || py !== this.y) { this.x = px; this.y = py; this.el.style.transform = `translate(${px}px,${py}px)`; }
     if (r !== this.r) { this.r = r; this.a.style.transform = `rotate(${r}deg)`; }
   }
@@ -282,6 +282,7 @@ export class Hud {
   /** @internal */ free_(el: HTMLElement, view: ViewId): void { this.pane(view).free.append(el); }
   /** @internal */ keep_(w: Handle): void { this.live.add(w); }
   /** @internal */ forget_(w: Handle): void { this.live.delete(w); }
+  /** Set by Ui: thumbs cover the lower corners, so arrows keep closer to the middle. */ touching = false;
   /** @internal */ size_(view: ViewId): { w: number; h: number } { return this.panes[view] ?? this.panes[0]; }
   private measure(): void { const w = innerWidth, hh = innerHeight; for (const p of this.panes) { p.w = w * p.fw; p.h = hh * p.fh; } }
   private pane(i: number): Pane { while (this.panes.length <= i) this.panes.push(this.make(`v${this.panes.length}`, POOL)); return this.panes[i]; }
