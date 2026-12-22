@@ -101,6 +101,7 @@ export function createShell(app: App): Shell & { begin(): Promise<void> } {
       if (r === 'resume') app.resume(); else if (r === 'restart') void app.start(mode, setup); else void app.start('hub');
     },
     async result(o: Outcome) {
+      app.audio.music(o.won ? 'victory' : 'defeat', 0.4);
       const r = await openResult(ui, { result: o, coinsBefore: data.coins - o.coins, isRecord: o.newRecord }).result;
       if (r === 'next' && o.next) void app.start(o.next.mode, o.next.setup); else if (r === 'again') void app.start(o.mode, o.setup); else void app.start('hub');
     },

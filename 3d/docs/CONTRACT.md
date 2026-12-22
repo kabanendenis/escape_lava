@@ -167,3 +167,9 @@ Run a mode directly: `/?mode=<id>&level=1&difficulty=3&players=1&seed=1`. `windo
 | dragon | `variant` hunt / fly / magnus, `difficulty`, `players` | `dragon.hunt`, `dragon.fly`, `dragon.magnus` (ms); taming sets `save.data.flags.dragon = true` |
 
 `stars` are kept per mode and `setup.level` (slope: put the track number into `level` as well). Times are milliseconds. Packs `heroes`, `skeletons`, `weapons` are always loaded before `init`.
+
+## Sound (landed)
+
+- Effect names are `SFX_NAMES` at the top of `src/core/audio.ts`; `tsc` rejects any other. Nearest match beats a new name.
+- A mode calls `audio.music('tower' | 'race' | 'battle' | 'boss' | 'flood')` in `start()`. The app plays `victory` / `defeat` under the results screen, muffles everything on pause and wakes the sound on the first click: modes do none of that.
+- `audio.intensity(0..1)` drives the layered `flood` track. `audio.loop(name, { at })` gives a handle; stop every loop in `dispose()`.
