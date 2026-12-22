@@ -61,7 +61,7 @@ export class Train {
     this.s += SPEED * dt; this.place(false); this.honk -= dt;
     for (const m of motors) {
       const dx = m.pos.x - this.front.x, dz = m.pos.z - this.front.z, along = dx * this.dir.x + dz * this.dir.z, side = dx * this.dir.z - dz * this.dir.x;
-      if (along > -1 && along < 9 && Math.abs(side) < 1.6 && this.honk <= 0) { this.honk = 4; this.ctx.audio.sfx('horn', { at: this.front }); }
+      if (along > -1 && along < 9 && Math.abs(side) < 1.6 && this.honk <= 0) { this.honk = 4; this.ctx.audio.sfx('bell', { at: this.front }); }
       if (along > -0.6 && along < 1 && Math.abs(side) < 1.45 && m.pos.y < this.front.y + 2 && m.state !== 'off') { const w = side >= 0 ? 1 : -1; m.knock((this.dir.x + this.dir.z * w) * 9, 9, (this.dir.z - this.dir.x * w) * 9, 0.35); this.ctx.audio.sfx('hit', { at: m.pos }); }
     }
   }

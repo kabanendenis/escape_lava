@@ -65,7 +65,8 @@ async function one(): Promise<void> {
   const id = q.get('hero') as HeroId, h = assets.hero(id), clip = q.get('clip') ?? 'Idle_A'; scene.add(h); play(h, clip, q.has('t') ? Number(q.get('t')) : null);
   if (q.has('r')) h.getObjectByName(BONES.handR)!.add(assets.model(q.get('r')!));
   if (q.has('l')) h.getObjectByName(BONES.handL)!.add(assets.model(q.get('l')!));
-  look(3.2, 2.4, 6.4, 0, 1.2, 0);
+  if (q.has('hide')) for (const p of q.get('hide')!.split(',')) setPartVisible(h, p, false);
+  const s = rigOf(id) === 'large' ? 1.8 : 1; look(3.2 * s, 2.4 * s, 6.4 * s, 0, 1.2 * s, 0);
   info(`${id} · ${clip} · parts ${heroData(h).parts.join(' ')} · clips ${[...assets.clips(rigOf(id)).keys()].join(' ')}`.slice(0, 260));
 }
 
@@ -83,13 +84,15 @@ async function held(): Promise<void> {
 async function check(): Promise<void> {
   const warn: string[] = [], old = console.warn; console.warn = (...a: unknown[]) => { warn.push(a.join(' ')); };
   let last = 0, calls = 0; await assets.load([...PACK_IDS], (p) => { if (p < last - 1e-9) warn.push('progress went back'); last = p; calls++; });
-  const loadMs = performance.now() - t0; let binds = 0;
+  const loadMs = performance.now() - t0; let binds = 0; const parts: Record<string, string> = {};
   for (const id of HERO_IDS) {
     const h = assets.hero(id), m = new THREE.AnimationMixer(h);
     for (const c of assets.clips(rigOf(id)).values()) {
       const a = m.clipAction(c); a.play(); m.update(0.01); a.stop(); binds += c.tracks.length;
       for (const t of c.tracks) { const p = THREE.PropertyBinding.parseTrackName(t.name); if (!THREE.PropertyBinding.findNode(h, p.nodeName)) warn.push(`${id} ${c.name}: ${t.name}`); }
     }
+    let meshes = 0; h.traverse((o) => { if ((o as THREE.Mesh).isMesh) meshes++; }); if (meshes !== 1) warn.push(`${id}: ${meshes} meshes, expected one`);
+    parts[id] = heroData(h).parts.join(' ');
     for (const b of Object.values(BONES)) if (!(h.getObjectByName(b) as THREE.Bone | undefined)?.isBone) warn.push(`${id}: no bone ${b}`);
   }
   const t1 = performance.now(), multi: string[] = [], packs: Record<string, number> = {}; let models = 0;
@@ -104,11 +107,11 @@ async function check(): Promise<void> {
   const mats = [0, 1, 2].map((x) => new THREE.Matrix4().makeTranslation(x * 4, 0, 0)), merged = assets.merged([{ name: 'platform_4x4x1_blue', matrix: mats[0] }, { name: 'platform_4x4x1_red', matrix: mats[1] }, { name: 'chest_green', matrix: mats[2] }, { name: 'Tree_1_A_Color4', matrix: mats[2] }]);
   const wrong: string[] = []; for (const f of [() => assets.model('platform_4x4_blue'), () => assets.model('Tree1A'), () => assets.hero('wizard' as HeroId), () => new Assets().model('sword_A')]) try { f(); wrong.push('no error!'); } catch (e) { wrong.push((e as Error).message); }
   console.warn = old;
-  const res = { loadMs: Math.round(loadMs), partMs: Math.round(partMs), progressCalls: calls, binds, models, packs, multi, mergedMeshes: merged.length, wrong, warnings: warn.length, first: warn.slice(0, 12), chests: [assets.part('chest').size.x, assets.part('blocks/chest').size.x] };
+  const res = { loadMs: Math.round(loadMs), partMs: Math.round(partMs), progressCalls: calls, binds, models, packs, multi, mergedMeshes: merged.length, wrong, parts, warnings: warn.length, first: warn.slice(0, 12), chests: [assets.part('chest').size.x, assets.part('blocks/chest').size.x] };
   win.__check = res; $('board').style.display = 'block'; $('board').innerHTML = `<pre>${JSON.stringify(res, null, 1)}</pre>`;
 }
 
-const run = q.has('pack') ? () => grid(q.get('pack') as PackId) : q.has('heroes') ? lineup : q.has('hero') ? one : q.has('held') ? held : q.has('audio') ? async () => { (await import('./audio-lab')).board($('board')); } : q.has('check') ? check : () => grid('platformer');
+const run = q.has('pack') ? () => grid(q.get('pack') as PackId) : q.has('heroes') ? lineup : q.has('hero') ? one : q.has('held') ? held : q.has('audio') ? async () => { await (await import('./audio-lab')).board($('board')); } : q.has('check') ? check : () => grid('platformer');
 const clock = new THREE.Timer(), v = new THREE.Vector3();
 function frame(): void {
   clock.update(); const dt = Math.min(0.05, clock.getDelta());

@@ -31,19 +31,19 @@ const DEFS: Record<EnvPreset, EnvDef> = {
     exposure: 1.0, contrast: 1.06, saturation: 1.12, vignette: 0.22, shadows: C('#eef4ff'), highlights: C('#fffaf0'), bloom: 0.62,
   },
   sunset: {
-    sunAz: -0.55, sunEl: 0.16, sun: C('#ff9d4d'), sunI: 4.0, disc: 1.5, discCol: C('#ffb45e', 12), shadow: 0.9,
-    zenith: C('#27386f'), mid: C('#c06a6c'), horizon: C('#f2925a', 0.92), horizonSun: C('#ffb454', 1.35), ground: C('#6b3d33'), fogPow: 3.5, fog: 0.0042,
-    hemiSky: C('#8f8fd0'), hemiGround: C('#c4693c'), hemiI: 0.50, envI: 0.62, rim: C('#ffb070', 0.60),
-    clouds: { cover: 0.47, density: 0.9, scale: 0.00036, seed: 8.4, base: 800, top: 1900, wisp: 0.35 }, cloudLit: C('#ffb06a', 1.45), cloudShade: C('#8a5a7e', 0.70), cirrus: 0.8,
-    volcano: V({ low: C('#3b3a3a'), rock: C('#2a2026'), rock2: C('#6d4a4a'), lava: 0.8, height: 0.33, seed: 0.62 }), plumeLit: C('#ffae70', 1.15), plumeShade: C('#6e4a66', 0.6), plume: [-0.55, 0.8, 1], glow: 0.35,
+    sunAz: -0.55, sunEl: 0.16, sun: C('#ffb471'), sunI: 4.4, disc: 1.5, discCol: C('#ff9030', 3.2), shadow: 0.9,
+    zenith: C('#1d4488'), mid: C('#b8705f', 0.9), horizon: C('#f0804a', 0.9), horizonSun: C('#ffb454', 1.35), ground: C('#6b3d33'), fogPow: 3.5, fog: 0.0042,
+    hemiSky: C('#8398f0'), hemiGround: C('#7474ac'), hemiI: 1.8, envI: 0.36, rim: C('#ffb884', 0.6),
+    clouds: { cover: 0.47, density: 0.9, scale: 0.00036, seed: 8.4, base: 800, top: 1900, wisp: 0.35 }, cloudLit: C('#ffb06a', 1.45), cloudShade: C('#6a5a78', 0.62), cirrus: 0.55,
+    volcano: V({ low: C('#3b3a3a'), rock: C('#2a2026'), rock2: C('#6d4a4a'), lava: 0.8, height: 0.33, seed: 0.62 }), plumeLit: C('#ffae70', 1.15), plumeShade: C('#6e5054', 0.6), plume: [-0.55, 0.8, 1], glow: 0.35,
     hills: C('#8d5a68', 0.75), hillsH: 0.045, stars: 0, aurora: 0, moon: false, crater: false, weather: 'dust', weatherN: 0.5,
-    exposure: 1.0, contrast: 1.07, saturation: 1.10, vignette: 0.32, shadows: C('#eef0ff'), highlights: C('#fff4e4'), bloom: 0.8,
+    exposure: 1.02, contrast: 1.09, saturation: 1.12, vignette: 0.28, shadows: C('#e9edff'), highlights: C('#fff8ee'), bloom: 0.8,
   },
   volcano: {
     sunAz: 1.15, sunEl: 0.85, sun: C('#a9c2ee'), sunI: 1.7, disc: 0, discCol: C('#8ea6cc', 1.4), shadow: 0.88,
     zenith: C('#141c30'), mid: C('#33282f'), horizon: C('#5c2415', 0.80), horizonSun: C('#7d3218', 0.95), ground: C('#8a2a08', 1.3), fogPow: 2, fog: 0.0058,
     hemiSky: C('#6f8fc8'), hemiGround: C('#ff5a1c'), hemiI: 0.62, envI: 0.85, rim: C('#86aef0', 0.42),
-    clouds: { cover: 0.68, density: 1.0, scale: 0.00034, seed: 5.7, base: 700, top: 2300, wisp: 0.95 }, cloudLit: C('#8b9cc4', 0.62), cloudShade: C('#8c3410', 0.46), cirrus: 0.0,
+    clouds: { cover: 0.68, density: 1.0, scale: 0.00034, seed: 5.7, base: 700, top: 2300, wisp: 0.95 }, cloudLit: C('#7d8ba6', 0.34), cloudShade: C('#7a2c0a', 0.30), cirrus: 0.0,
     volcano: V({ height: 0.40, spread: 0.66, low: C('#1d1616'), rock: C('#120e10'), rock2: C('#3f3230'), lava: 2.0, seed: 0.81 }), plumeLit: C('#6d6673', 0.55), plumeShade: C('#3a1a14', 0.55), plume: [0.30, 1.35, 1.25], glow: 1.5,
     hills: C('#2a1614', 0.9), hillsH: 0.06, stars: 0, aurora: 0, moon: false, crater: false, weather: 'ash', weatherN: 1,
     exposure: 1.18, contrast: 1.08, saturation: 1.05, vignette: 0.38, shadows: C('#eaf0ff'), highlights: C('#fff1e6'), bloom: 0.9,
@@ -67,9 +67,9 @@ const DEFS: Record<EnvPreset, EnvDef> = {
     exposure: 0.94, contrast: 1.06, saturation: 1.08, vignette: 0.2, shadows: C('#e9f1ff'), highlights: C('#fffaf2'), bloom: 0.55,
   },
   crater: {
-    sunAz: 0.5, sunEl: 1.18, sun: C('#ffe2b8'), sunI: 2.7, disc: 1, discCol: C('#fff1d8', 9), shadow: 0.9,
+    sunAz: 0.5, sunEl: 1.18, sun: C('#ffe2b8'), sunI: 2.0, disc: 1, discCol: C('#fff1d8', 9), shadow: 0.9,
     zenith: C('#4d8fd0'), mid: C('#a8d0ea'), horizon: C('#4a1d10', 0.85), horizonSun: C('#6b2a12', 0.95), ground: C('#a83408', 1.2), fogPow: 2, fog: 0.0062,
-    hemiSky: C('#9fc0ee'), hemiGround: C('#ff6a2a'), hemiI: 0.95, envI: 1.25, rim: C('#b8d4ff', 0.42),
+    hemiSky: C('#a9c6f0'), hemiGround: C('#e08a62'), hemiI: 1.55, envI: 1.25, rim: C('#b8d4ff', 0.42),
     clouds: { cover: 0.52, density: 0.95, scale: 0.0005, seed: 3.1, base: 620, top: 1900, wisp: 0.2 }, cloudLit: C('#fff4e2', 1.05), cloudShade: C('#8fb4d8', 0.85), cirrus: 0.2,
     volcano: null, plumeLit: C('#fff'), plumeShade: C('#888'), plume: [0, 0, 0], glow: 0,
     hills: C('#000'), hillsH: 0, stars: 0, aurora: 0, moon: false, crater: true, weather: 'embers', weatherN: 0.9,
@@ -99,7 +99,7 @@ void main() {
   vec3 ro = vec3(clamp(cameraPosition.x, -uCr.x * 0.6, uCr.x * 0.6), cameraPosition.y, clamp(cameraPosition.z, -uCr.x * 0.6, uCr.x * 0.6));
   float a = dot(d.xz, d.xz), b = dot(ro.xz, d.xz), cc = dot(ro.xz, ro.xz) - uCr.x * uCr.x; float t = (-b + sqrt(max(b * b - a * cc, 0.0))) / max(a, 1e-5);
   vec3 hp = ro + d * t; float wa = atan(hp.x, hp.z);
-  float ragged = (texture2D(elNoise, vec2(wa * 0.318, 0.2)).r - 0.5) * 70.0 + (texture2D(elNoise, vec2(wa * 1.592, 0.6)).a - 0.5) * 22.0;
+  float ragged = (texture2D(elNoise, vec2(wa * 0.318, 0.2)).r - 0.5) * 70.0 + (texture2D(elNoise, vec2(wa * 1.592, 0.6), 2.5).a - 0.5) * 20.0;
   float rimH = uCr.y + ragged;
   if (hp.y > rimH) {
     float e = clamp((d.y - 0.35) / 0.65, 0.0, 1.0); vec3 sky = mix(uMid, uZen, e * e);
@@ -117,14 +117,14 @@ void main() {
     vec4 sm = texture2D(elCrust, q * vec2(0.021, 0.013)); vec4 sn = texture2D(elCrustN, q * vec2(0.021, 0.013)) - 0.5019;
     float flu = texture2D(elNoise, vec2(q.x * 0.0052, q.y * 0.0009)).a; // fluted basalt
     vec3 inw = vec3(-sin(wa), 0.0, -cos(wa)), tn = vec3(cos(wa), 0.0, -sin(wa));
-    float led = texture2D(elNoise, vec2(q.x * 0.0011, q.y * 0.012 + 0.104)).r - step3;
-    vec3 n = normalize(inw - tn * (bn.r * 3.2 + sn.r * 1.6) - vec3(0.0, 1.0, 0.0) * (bn.g * 3.2 + sn.g * 1.6 + led * 14.0));
+    vec3 n = normalize(inw - tn * (bn.r * 2.6 + sn.r * 1.6) - vec3(0.0, 1.0, 0.0) * (bn.g * 3.2 + sn.g * 1.6));
     float strata = texture2D(elNoise, vec2(0.4, q.y * 0.0066 + step3 * 0.09)).g;
-    vec3 alb = mix(vec3(0.060, 0.050, 0.052), vec3(0.34, 0.235, 0.18), clamp(sm.a * 0.4 + strata * 1.1 - 0.45 + (flu - 0.5) * 0.5, 0.0, 1.0)) * (0.35 + 0.65 * smoothstep(0.0, 0.22, big.r)) * (0.5 + 0.5 * smoothstep(0.0, 0.2, sm.r));
+    vec3 alb = mix(vec3(0.060, 0.050, 0.052), vec3(0.34, 0.235, 0.18), clamp(sm.a * 0.4 + strata * 0.55 - 0.17 + (flu - 0.5) * 0.5, 0.0, 1.0)) * (0.35 + 0.65 * smoothstep(0.0, 0.22, big.r)) * (0.5 + 0.5 * smoothstep(0.0, 0.2, sm.r));
     float hh = max(hp.y, 0.0); float up = clamp(hh / uCr.y, 0.0, 1.0);
     // light falls in from the disc of sky; the sunny side of the rim catches the sun
     float cold = (0.22 + 1.6 * up * up) * (0.55 + 0.45 * n.y);
-    float lit = max(dot(n, elSunDir), 0.0) * smoothstep(rimH - 120.0 * (0.35 + 0.9 * max(dot(-inw, -normalize(vec3(elSunDir.x, 0.0, elSunDir.z))), 0.0)), rimH, hp.y);
+    vec3 n2 = normalize(inw - tn * (bn.r * 1.7 + sn.r * 0.45) - vec3(0.0, 1.0, 0.0) * (bn.g * 1.9 + sn.g * 0.45)); // broad facets only: fine ones turn to fur in raking sun
+    float lit = max(dot(n2, elSunDir) + 0.16, 0.0) * 0.86 * smoothstep(rimH - 120.0 * (0.35 + 0.9 * max(dot(-inw, -normalize(vec3(elSunDir.x, 0.0, elSunDir.z))), 0.0)), rimH, hp.y);
     vec3 w = alb * (uMid * cold * 1.5 + elSunColor * lit * 0.55) + alb * vec3(1.0, 0.27, 0.05) * (3.4 * exp(-hh / 42.0) * (0.55 - 0.45 * n.y));
     float ck = (1.0 - smoothstep(0.02, 0.085, big.r)) * smoothstep(0.50, 0.70, texture2D(elNoise, q * 0.0041).r + 0.26 * exp(-hh / 45.0));
     w += elHeat(ck * (0.34 + 0.42 * exp(-hh / 70.0)));
@@ -155,12 +155,12 @@ void main() {
   if (d.y > 0.04) {
     vec3 au = vec3(0.0); float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
     for (int i = 0; i < 18; i++) {
-      float h = 1.0 + (float(i) + jit) * 0.039; vec2 p = d.xz / (d.y + 0.10) * h * 0.55;
-      p += (texture2D(elNoise, p * 0.07 + elTime * 0.0030, 3.0).rg - 0.5) * 2.2;
-      float r = texture2D(elNoise, p * vec2(0.10, 0.17) + vec2(elTime * 0.0011, 0.0)).r; float cur = exp(-pow((r - 0.5) * 21.0, 2.0)) * smoothstep(0.30, 0.62, texture2D(elNoise, p * 0.06 + 0.6, 2.0).g); float ray = 0.25 + 1.5 * pow(texture2D(elNoise, p * vec2(0.62, 0.62) + elTime * 0.006).r, 2.0);
+      float h = 1.0 + (float(i) + jit) * 0.027; vec2 p = d.xz / (d.y + 0.10) * h * 0.55;
+      p += (elSoft(p * 0.07 + elTime * 0.0030).rg - 0.5) * 2.2;
+      float r = texture2D(elNoise, p * vec2(0.10, 0.17) + vec2(elTime * 0.0011, 0.0)).r; float cur = exp(-elSq((r - 0.5) * 15.0)) * smoothstep(0.30, 0.62, texture2D(elNoise, p * 0.06 + 0.6, 2.0).g); float ray = 0.25 + 1.5 * pow(texture2D(elNoise, p * vec2(0.62, 0.62) + elTime * 0.006).r, 2.0);
       float k = (float(i) + jit) / 18.0; au += cur * ray * mix(vec3(0.10, 1.0, 0.48), vec3(0.16, 0.42, 1.0), smoothstep(0.25, 0.95, k)) * exp(-k * 2.1);
     }
-    col += au * 0.24 * uSk.w * smoothstep(0.04, 0.30, d.y) * smoothstep(1.02, 0.55, d.y);
+    col += au * 0.17 * uSk.w * smoothstep(0.04, 0.30, d.y) * smoothstep(1.02, 0.55, d.y);
   }
   #endif
   if (uSk.x > 0.0 && d.y > 0.03) {
@@ -176,7 +176,7 @@ void main() {
       col = mix(col, uDisc * sh * (0.55 + 0.5 * smoothstep(0.42, 0.58, ma) + 0.25 * cr) * 0.62, smoothstep(1.0, 0.96, r)); }
     col += uDisc * (0.045 * exp(-max(r - 1.0, 0.0) * 0.55) + 0.02 * pow(mu, 30.0)); }
   #elif !defined(EL_ENV)
-  col += uDisc * smoothstep(0.99964, 0.99980, mu) + uSunC * 0.5 * pow(mu, 700.0);
+  col += uDisc * smoothstep(0.99955, 0.99984, mu) + uSunC * (0.5 * pow(mu, 700.0) + 0.9 * pow(mu, 5200.0));
   #endif
   #ifdef EL_CLOUDS
   if (d.y > 0.0) { vec4 c = cloudsAt(az, el, d); vec3 cc = c.rgb;

@@ -62,7 +62,7 @@ const HUDS: Record<string, () => (t: number) => void> = {
   },
 };
 const OPEN: Record<string, () => void> = {
-  title: () => { openTitle(ui); }, loading: () => { const l = openLoading(ui, { title: L('Башня', 'Tower'), tip: q.get('tip') ?? undefined }); if (q.get('p')) l.progress(Number(q.get('p'))); else { let p = 0; setInterval(() => l.progress((p += 0.03)), 120); } },
+  title: () => { openTitle(ui); }, loading: () => { const l = openLoading(ui, { title: L('Башня', 'Tower'), tip: q.get('tip') || undefined }); if (q.get('p')) l.progress(Number(q.get('p'))); else { let p = 0; setInterval(() => l.progress((p += 0.03)), 120); } },
   name: () => { openName(ui, { name: 'Эрик' }).result.then((r) => ui.toast(JSON.stringify(r))); }, gift: () => { const h = openGift(ui, { name: 'Эрик' }); if (q.get('tab') === 'letter') (h.el.querySelector('.gift-box') as HTMLElement).click(); },
   pause: () => { openPause(ui, { title: L('Башня, уровень 7', 'Tower, level 7'), save }); }, result: () => { openResult(ui, { result: result(true), coinsBefore: 1845, isRecord: true }); }, lose: () => { openResult(ui, { result: result(false), coinsBefore: 1845 }); },
   tower: () => { openSetup(ui, setup()).result.then((r) => { console.log('[shot]', JSON.stringify(r)); }); }, slope: () => { openSetup(ui, setup()).result.then((r) => { console.log('[shot]', JSON.stringify(r)); }); }, arena: () => { openSetup(ui, setup()).result.then((r) => { console.log('[shot]', JSON.stringify(r)); }); },

@@ -57,8 +57,8 @@ export function makeAtlas(): THREE.CanvasTexture {
     const main = 1 - st(0.04, 0.09, ay), tw = Math.min(1 - st(0.03, 0.08, Math.abs(ay - (ax - 0.42) * 0.9)), ax > 0.42 && ax < 0.72 ? 1 : 0), hex = 1 - st(0.02, 0.07, Math.abs(px - 0.26 + py * 0.0));
     return [Math.max(main, tw, r < 0.36 ? hex : 0) * (1 - st(0.82, 0.92, r)), 1];
   }));
-  cell('drop', (d) => field(d, (x, y) => { const r = Math.hypot(x, y); return [1 - st(0.72, 0.86, r), 0.35 + 0.65 * (1 - st(0, 0.8, r)) + 0.5 * Math.exp(-((x + 0.25) ** 2 + (y - 0.28) ** 2) * 26)]; }));
-  cell('twinkle', (d) => field(d, (x, y) => { const r = Math.hypot(x, y), c4 = 0.018 / (Math.abs(x * y) + 0.018 + 0.05 * r * r); return [Math.min(1, c4 * (1 - st(0.15, 0.98, r)) + Math.exp(-r * r * 30)), 1]; }));
+  cell('drop', (d) => field(d, (x, y) => { const a = Math.atan2(y, x), r = Math.hypot(x, y) / (0.74 + 0.10 * Math.sin(a * 3 + 0.6) + 0.07 * Math.sin(a * 5 + 2)); return [1 - st(0.86, 1.0, r), 0.95 * (1 - st(0.15, 1.0, r)) + 0.06]; }));
+  cell('twinkle', (d) => field(d, (x, y) => { const r = Math.hypot(x, y), c4 = 0.018 / (Math.abs(x * y) + 0.018 + 0.05 * r * r); return [Math.min(1, c4 * (1 - st(0.05, 0.92, r)) ** 2 + Math.exp(-r * r * 30)), 1]; }));
   cell('bubble', (d) => field(d, (x, y) => { const r = Math.hypot(x, y); return [(st(0.55, 0.84, r) * 0.9 + 0.12) * (1 - st(0.86, 0.92, r)) + Math.exp(-((x + 0.32) ** 2 + (y - 0.36) ** 2) * 60), 1]; }));
   cell('cross', (d) => field(d, (x, y) => { const e = Math.min(Math.max(Math.abs(x) - 0.24, Math.abs(y) - 0.74), Math.max(Math.abs(y) - 0.24, Math.abs(x) - 0.74)); return [1 - st(0, 0.05, e), e < -0.09 ? 1 : 0.7]; }));
   cell('streak', (d) => field(d, (x, y) => [(1 - st(0.02, 0.3, Math.abs(x))) * (1 - st(0.3, 0.98, Math.abs(y))), 1]));
