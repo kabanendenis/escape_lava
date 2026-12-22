@@ -253,7 +253,7 @@ export class Arena {
     for (const b of this.ballistas) b.ready = Math.min(1, b.ready + dt / 3.4);
     for (const s of this.shards) { s.y = s.tile.mover.pos.y; if (!s.on && s.wait < 1e8 && (s.wait -= dt) <= 0 && s.tile.state === 'up' && s.y > -0.5) { s.on = true; this.ctx.fx.burst('ice', _p.set(s.x, s.y + 1, s.z), { count: 8 }); } if (s.on && s.tile.state === 'down') { s.on = false; s.wait = 4; } }
   }
-  draw(dt: number, view: THREE.Camera | null, hero: THREE.Vector3 | null): void {
+  draw(dt: number, eyes: readonly { cam: { camera: THREE.Camera }; pos: THREE.Vector3 }[] | null): void {
     for (const t of this.tiles) { const pulse = t.state === 'warn' ? 0.8 + 0.4 * Math.sin(this.t * 14) : 1; t.mat.emissiveIntensity = t.heat * 4.5 * pulse; t.side.emissiveIntensity = t.heat * 0.5 * pulse; t.mover.object!.visible = t.y > this.lavaY - 4; }
     for (const p of this.pillars) {
       const m = p.mesh, y = p.mover.pos.y; m.position.set(p.x, y, p.z); m.rotation.x = m.rotation.z = 0; m.scale.set(1, 1, 1); m.visible = p.alive || p.fall > 0 || p.melt > 0;
@@ -261,7 +261,7 @@ export class Arena {
       if (p.melt > 0) { const k = smooth(p.melt / 1.8); m.scale.set(1 + k * 0.35, 1 - k * 0.93, 1 + k * 0.35); if (p.melt > 4) { m.position.y = y - (p.melt - 4) * 0.3; if (p.melt > 6) m.visible = false; } }
       p.mat.emissiveIntensity = damp(p.mat.emissiveIntensity, p.melt > 0 ? Math.max(0, 1.5 - p.melt * 0.2) : clamp(p.heat / 2.1) * 1.3, 8, dt);
       // A pillar between the camera and the hero steps aside: it turns to glass.
-      let see = 1; if (view && hero && p.alive) { const cx = view.position.x, cz = view.position.z, dx = hero.x - cx, dz = hero.z - cz, l = Math.hypot(dx, dz) || 1, al = ((p.x - cx) * dx + (p.z - cz) * dz) / l, off = Math.abs((p.x - cx) * dz - (p.z - cz) * dx) / l; if (al > -1 && al < l - 0.8 && off < 2.2) see = 0.22; }
+      let see = 1; if (eyes && p.alive) for (const e of eyes) { const view = e.cam.camera, hero = e.pos, cx = view.position.x, cz = view.position.z, dx = hero.x - cx, dz = hero.z - cz, l = Math.hypot(dx, dz) || 1, al = ((p.x - cx) * dx + (p.z - cz) * dz) / l, off = Math.abs((p.x - cx) * dz - (p.z - cz) * dx) / l; if (al > -1 && al < l - 0.8 && off < 2.2) see = 0.22; }
       p.k = damp(p.k, see, 10, dt); const tr = p.k < 0.97; if (tr !== p.mat.transparent) { p.mat.transparent = tr; p.mat.needsUpdate = true; } p.mat.opacity = tr ? p.k : 1;
     }
     for (const b of this.ballistas) { const y = b.tile.mover.pos.y; b.root.position.y = y; b.yaw = b.yaw + (b.aim - b.yaw) * Math.min(1, dt * 7); b.root.rotation.y = 0; b.head.rotation.set(b.tilt, b.yaw, 0, 'YXZ'); const k = smooth((b.ready - 0.55) / 0.45); b.bolt.visible = k > 0.02; b.bolt.scale.set(0.42 * k, 0.42 * k, 1.5 * k); }

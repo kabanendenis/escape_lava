@@ -193,7 +193,7 @@ export class Hunt implements Variant {
       if (this.ride?.who === p) { this.ride.draw(dt); continue; } if (this.rescue?.riding) continue; p.draw(dt, alpha); if (this.cine.on || this.rescue) continue;
       p.cam.weight = p.mode === 'down' ? 0.4 : boss.ridden ? 0.55 : 1; p.cam.update(dt, alpha, p.motor, this.bots.length ? null : ctx.input.player(p.id), boss.chest, 6);
     }
-    this.rescue?.draw(dt); this.cine.draw(dt); this.shots.draw(dt, alpha); this.marks.draw(dt); const v = this.cine.on || this.rescue ? null : players[0]; arena.draw(dt, v && this.n === 1 ? v.cam.camera : null, v ? v.pos : null);
+    this.rescue?.draw(dt); this.cine.draw(dt); this.shots.draw(dt, alpha); this.marks.draw(dt); arena.draw(dt, this.cine.on || this.rescue ? null : players);
     if (!this.cine.on && !this.rescue) for (const p of players) { const c = this.ride?.who === p ? null : p.cam.camera, a = this.arrows[p.id]; if (!a) continue; if (!c) { a.hide(); continue; } _a.copy(boss.chest).project(c); a.at(_a.x, _a.y, _a.z > 1); }
     const near = players[0].hero.character.root.position; this.mid.copy(near); if (boss.pos.y < 14 && !boss.ridden) this.mid.lerp(boss.pos, 0.5); if (this.ride) this.mid.copy(boss.pos); ctx.fx.followShadow(this.mid, this.ride ? 22 : 26);
   }
