@@ -66,9 +66,9 @@ export class Ui {
   private updateTouch(): void { const on = this.touchMode === 'on' || (this.touchMode === 'auto' && matchMedia('(pointer: coarse)').matches); this.touch.show(on && this.playing && !this.modal); this.el.classList.toggle('touching', on); this.hud.touching = on; }
   /** @internal */ modalChanged_(): void { const m = this.modal; if (m === this.wasModal) return; this.wasModal = m; this.el.classList.toggle('modal', m); this.updateTouch(); this.onModal?.(m); }
   /** @internal A screen opens: words that were on the way out of date leave at once instead of lying under it. */
-  hush_(): void { clearTimeout(this.sayT); for (const e of [...this.speech.children, ...this.toasts.children]) { e.classList.add('quick'); e.classList.remove('in'); setTimeout(() => e.remove(), 160); } }
+  hush_(): void { this.room(0); clearTimeout(this.sayT); for (const e of [...this.speech.children, ...this.toasts.children]) { e.classList.add('quick'); e.classList.remove('in'); setTimeout(() => e.remove(), 160); } }
   /** Between modes: no widgets, no speech, no countdown. Open screens stay. */
-  clear(): void { this.hud.clear(); this.countId++; this.count.replaceChildren(); clearTimeout(this.sayT); clearTimeout(this.bannerT); this.speech.replaceChildren(); this.banners.replaceChildren(); this.prompts.forEach((p) => p.el.remove()); this.prompts.clear(); }
+  clear(): void { this.hud.clear(); this.countId++; this.count.replaceChildren(); clearTimeout(this.sayT); clearTimeout(this.bannerT); this.speech.replaceChildren(); this.room(0); this.banners.replaceChildren(); this.prompts.forEach((p) => p.el.remove()); this.prompts.clear(); }
 
   toast(text: string, o: ToastOptions = {}): void {
     const tone = o.tone ?? 'info', e = div(`toast t-${tone}`, icon(o.icon ?? (tone === 'good' ? 'check' : tone === 'bad' ? 'warning' : 'info')), span('', text));
@@ -94,9 +94,11 @@ export class Ui {
   }
   /** Speech line at the bottom. `portrait`: a hero or skin id, 'magnus' or 'dragon'. A new line replaces the old one. */
   say(name: string, text: string, o: SayOptions = {}): void {
-    clearTimeout(this.sayT); const e = div('say', o.portrait ? div('w-face', portrait(o.portrait)) : null, div('say-t', h('strong', null, name), h('p', null, text))); this.speech.replaceChildren(e); void e.offsetWidth; e.classList.add('in'); this.sound('say');
-    this.sayT = setTimeout(() => { e.classList.remove('in'); setTimeout(() => e.remove(), 260); }, (o.seconds ?? 1.8 + text.length * 0.06) * 1000) as unknown as number;
+    clearTimeout(this.sayT); const e = div('say', o.portrait ? div('w-face', portrait(o.portrait)) : null, div('say-t', h('strong', null, name), h('p', null, text))); this.speech.replaceChildren(e); this.room(e.offsetHeight); e.classList.add('in'); this.sound('say');
+    this.sayT = setTimeout(() => { this.room(0); e.classList.remove('in'); setTimeout(() => e.remove(), 260); }, (o.seconds ?? 1.8 + text.length * 0.06) * 1000) as unknown as number;
   }
+  /** Prompts move up while somebody speaks, so that neither covers the other. */
+  private room(px: number): void { this.el.style.setProperty('--say', `${px}px`); }
   /** “E — войти в портал”: the part before the dash becomes a key cap (a hand on touch screens). Safe to call every frame. */
   prompt(text: string | null, view: ViewId = 0): void {
     let p = this.prompts.get(view); if (!p) { if (!text) return; p = { el: div('prompt'), text: null }; this.hud.zone('bc', view).append(p.el); this.prompts.set(view, p); }
