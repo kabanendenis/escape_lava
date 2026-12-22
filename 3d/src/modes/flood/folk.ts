@@ -8,22 +8,23 @@ import type { Character } from '../../game/character';
 import { VoxelMotor } from './motor';
 import { Walker, footing } from './path';
 import type { Game } from './game';
+import type { Miner } from './miner';
 import { s, type Key } from './strings';
 
 export type FolkState = 'wait' | 'follow' | 'go' | 'home' | 'lost';
 export interface FolkOptions { hero: HeroId; name: Key; at: THREE.Vector3Like; yaw?: number; scale?: number; /** Where this person wants to be in the end. */ home?: THREE.Vector3Like; /** Words when found. */ hello?: Key }
-const _v = new THREE.Vector3();
+const _v = new THREE.Vector3(), _step = new THREE.Vector3();
 
 export class Folk {
   readonly motor: VoxelMotor; readonly walker: Walker; readonly intent: MoveIntent = emptyIntent(); state: FolkState = 'wait'; readonly home = new THREE.Vector3(); readonly goal = new THREE.Vector3();
-  leader: { motor: VoxelMotor } | null = null; private think = 0; private noWay = 0; private talkT = 0; private wave = 0; /** Height the balloon has carried them. */ away = 0; panic = false; hurry = 0; private slot: number;
+  leader: Miner | null = null; private think = 0; private noWay = 0; private talkT = 0; private wave = 0; /** Height the balloon has carried them. */ away = 0; panic = false; hurry = 0; private slot: number;
   constructor(readonly game: Game, readonly body: Character, readonly o: FolkOptions, readonly index: number) {
     this.motor = new VoxelMotor(game.world, o.at, { speed: 8.6 }); this.motor.yaw = this.motor.prevYaw = o.yaw ?? 0; this.walker = new Walker(game.world, this.motor); this.home.copy((o.home ?? o.at) as THREE.Vector3); this.think = index * 0.13; this.slot = index;
   }
   get name(): string { return s(this.o.name); }
   get saved(): boolean { return this.state === 'home'; }
   say(k: Key, force = false): void { if (this.talkT > 0 && !force) return; this.talkT = 7; this.game.say(this.name, s(k), this.o.hero); }
-  follow(m: { motor: VoxelMotor }): void { this.leader = m; if (this.state === 'wait') { this.say(this.o.hello ?? 'hello1', true); this.game.sfx('npc_voice', this.motor.pos); this.body.anim.once('Cheering', { seconds: 0.8 }); } this.state = 'follow'; this.think = 0; }
+  follow(m: Miner): void { this.leader = m; if (this.state === 'wait') { this.say(this.o.hello ?? 'hello1', true); this.game.sfx('npc_voice', this.motor.pos); this.body.anim.once('Cheering', { seconds: 0.8 }); } this.state = 'follow'; this.think = 0; }
   goTo(p: THREE.Vector3Like): void { this.goal.copy(p as THREE.Vector3); this.state = 'go'; this.think = 0; }
 
   step(dt: number): void {
@@ -51,7 +52,7 @@ export class Folk {
   private travel(dt: number, d: number): void {
     const { motor: m, walker: k, game: g } = this, target = this.state === 'go' ? this.goal : this.leader!.motor.pos, far = _v.copy(target).sub(m.pos).length(), keep = this.state === 'go' ? 1 : 2.2 + this.slot * 0.9;
     if ((this.think -= dt) <= 0 && (this.state === 'go' ? far > 0.8 : far > keep)) {
-      this.think = 0.55 + this.index * 0.07; const ok = g.pathBudget() && k.seek(target.x, target.y, target.z, this.state === 'go' ? 0 : 1);
+      this.think = 0.55 + this.index * 0.07; _step.copy(target); if (this.state === 'follow' && far > 15) this.leader!.footprint(m.pos, 13, _step); const ok = g.pathBudget() && k.seek(_step.x, _step.y, _step.z, this.state === 'go' ? 0 : 1);
       if (!ok && far > 6) { this.noWay += this.think; if (this.noWay > 5 && d < 26) { this.noWay = -6; this.say('noWay', true); } } else this.noWay = Math.max(0, this.noWay - 1);
     }
     if (this.state === 'follow' && far < keep) { k.stop(); this.intent.x = this.intent.z = 0; return; }

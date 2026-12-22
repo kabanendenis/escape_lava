@@ -31,7 +31,7 @@ function build(l: Land): void {
   l.house(50, 74, 3); l.house(46, 62, 5); l.hut(72, 58, B.wool_teal); l.stamp('well', 58, l.top(58, 70), 70); l.mark(58, 70, 3);
   l.newYearTree(70, 13, 74); l.garland(55, 17, 78, 70, 18, 74); l.stamp('tower', 90, l.top(96, 62), 62); l.mark(96, 62, 5);
   // Second neighbour: an old cellar. Third: across the river.
-  l.fill(39, 9, 80, 42, 13, 83, 0); l.fill(39, 8, 80, 42, 8, 83, B.cobble); l.set(39, 9, 80, B.lantern); l.mark(40, 81, 3);
+  l.pad(42, 81, 6, 13); l.fill(39, 9, 80, 42, 13, 83, 0); l.fill(39, 8, 80, 42, 8, 83, B.cobble); l.set(39, 9, 80, B.lantern); l.mark(40, 81, 3);
   l.pad(94, 72, 4, 14); l.set(96, 14, 74, B.gift); l.set(40, 13, 77, B.gift); l.set(74, 13, 104, B.gift); l.path([[66, 72, 13], [76, 72, 13]], 2.4, [B.gravel, B.dirt]); l.path([[56, 74, 13], [44, 80, 13]], 2.4, [B.gravel, B.dirt]);
   l.dress(34, 0.34, 12); l.ore(B.gold_ore, 26, 5, 9, 26); l.ore(B.crystal_ore, 12, 4, 6, 20);
 }

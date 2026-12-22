@@ -134,7 +134,7 @@ export class Miner {
     const { motor: m, game: g } = this, p = m.pos, w = g.world;
     const deep = w.lavaDepth(p.x, p.y + 0.06, p.z); if (deep > 0.04) this.burn();
     if (p.y < -4) this.burn(true);
-    if ((this.safeT -= dt) <= 0 && m.grounded) { this.safeT = 0.8; const x = Math.floor(p.x), y = Math.floor(p.y + 0.05), z = Math.floor(p.z); if (standable(w, x, y, z)) { this.trail.push(w.grid.index(x, y, z)); if (this.trail.length > 40) this.trail.shift(); } }
+    if ((this.safeT -= dt) <= 0 && m.grounded) { this.safeT = 0.8; const x = Math.floor(p.x), y = Math.floor(p.y + 0.05), z = Math.floor(p.z); if (standable(w, x, y, z)) { this.trail.push(w.grid.index(x, y, z)); if (this.trail.length > 110) this.trail.shift(); } }
   }
   /** For computer players: out of the race at the first touch of lava. */
   onOut: (() => void) | null = null;
@@ -149,6 +149,11 @@ export class Miner {
   /** Something heavy hit. */
   hurt(kx: number, ky: number, kz: number): void { if (this.onOut) { this.motor.knock(kx, ky, kz, 0.4); return; } if (this.invuln > 0 || this.frozen) return; const g = this.game; this.hearts--; this.burns++; this.invuln = 1.6; g.hudDirty = true; g.sfx('hurt', this.motor.pos, 0.8); g.ctx.engine.shake(0.5); this.body.flash(); this.motor.knock(kx, ky, kz, 0.4); if (this.hearts <= 0) g.respawn(this); }
   heal(n = 1): void { this.hearts = clamp(this.hearts + n, 0, this.maxHearts); this.game.hudDirty = true; }
+  /** Followers who are far behind walk in the footsteps: the newest one within reach, or else the nearest. */
+  footprint(p: THREE.Vector3, reach: number, out: THREE.Vector3): boolean {
+    const G = this.game.world.grid; let best = -1, d = Infinity; for (let k = this.trail.length - 1; k >= 0; k--) { const i = this.trail[k], q = Math.hypot((i % G.w) + 0.5 - p.x, ((i / G.sy) | 0) - p.y, (((i / G.w) | 0) % G.d) + 0.5 - p.z); if (q < reach) { best = i; break; } if (q < d) { d = q; best = i; } }
+    if (best < 0) return false; out.set((best % G.w) + 0.5, (best / G.sy) | 0, (((best / G.w) | 0) % G.d) + 0.5); return true;
+  }
   /** The newest place on the trail that is dry and will stay so for a while. */
   lastSafe(): THREE.Vector3 | null {
     const w = this.game.world, G = w.grid, wet = Math.max(w.seaLevel, this.game.tide.rising ? this.game.tide.next : 0);

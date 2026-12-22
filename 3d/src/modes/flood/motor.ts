@@ -101,7 +101,7 @@ export class VoxelMotor {
     this.pos.set(m.x, m.y - t.height / 2, m.z);
     if (m.stepped > 0) this.stepLift += m.stepped;
     if (m.hitX) this.vel.x = 0; if (m.hitZ) this.vel.z = 0;
-    if (m.hitY && this.vel.y > 0) this.vel.y = 0;
+    if (m.hitY && this.vel.y > 0 && !this.nudge(dt)) this.vel.y = 0;
     let on = m.grounded && this.vel.y <= 0.01 && this.snapOff <= 0;
     if (!on && was && this.vel.y <= 0 && this.snapOff <= 0 && !this.flying && !this.climbing) {
       _c.set(this.pos.x, this.pos.y + t.height / 2, this.pos.z); _d.set(0, -1.05, 0); const d = this.world.moveBox(_c, _h, _d, 0, mv);
@@ -114,6 +114,11 @@ export class VoxelMotor {
       const h = Math.hypot(this.vel.x, this.vel.z); this.stride += h * dt; if (this.stride > 2.6 && h > 1.5) { this.stride = 0; this.onEvent?.('step', h / t.speed); }
     } else { this.airTime += dt; this.peak = Math.max(this.peak, this.pos.y); }
     this.pace = Math.hypot(this.vel.x, this.vel.z) / t.speed;
+  }
+  /** The head caught the rim of a hole: slide under the middle of it instead of stopping. */
+  private nudge(dt: number): boolean {
+    const { x, y, z } = this.pos, cx = Math.floor(x) + 0.5, cz = Math.floor(z) + 0.5, H = this.tuning.height; if (this.world.isSolid(cx, y + H + 0.12, cz)) return false;
+    const k = 5 * dt, X = x + Math.max(-k, Math.min(k, cx - x)), Z = z + Math.max(-k, Math.min(k, cz - z)); if (Math.abs(X - x) + Math.abs(Z - z) < 1e-4 || this.blockedAt(X, y, Z)) return false; this.pos.x = X; this.pos.z = Z; this.vel.y = Math.max(this.vel.y, 4); return true;
   }
   /** Set by the mode while the "down" button is held in flight. */
   sink = false;

@@ -40,7 +40,7 @@ export class Pilot {
     this.select(id); let t = max; while (t > 0) { t -= this.dt; const p = this.m.motor.pos, dx = x + 0.5 - p.x, dz = z + 0.5 - p.z, d = Math.hypot(dx, dz); if (d < 0.6) return true; const w = this.m.intent; w.x = dx / d * 0.8; w.z = dz / d * 0.8; this.look(p.x + dx / d * 1.6, p.y, p.z + dz / d * 1.6); w.block = true; yield; } return false;
   }
   /** Straight up on one's own blocks: jump and build held together. */
-  *pillar(toY: number, id: number, max = 60): Generator<void, boolean, void> { this.select(id); let t = max; while (this.m.motor.pos.y < toY && t > 0) { t -= this.dt; const p = this.m.motor.pos; this.look(p.x + 0.01, p.y - 2, p.z); this.m.intent.block = this.m.intent.jumpHeld = true; yield; } return this.m.motor.pos.y >= toY; }
+  *pillar(toY: number, id: number, max = 60): Generator<void, boolean, void> { this.select(id); let t = max; while (!(this.m.motor.pos.y > toY - 0.06 && this.m.motor.grounded) && t > 0) { t -= this.dt; const p = this.m.motor.pos; this.look(p.x + 0.01, p.y - 2, p.z); this.m.intent.block = this.m.intent.jumpHeld = true; yield; } return this.m.motor.pos.y > toY - 0.06; }
   /** Dig a staircase in one direction until `until` says stop. */
   *stairs(dx: number, dz: number, until: () => boolean, max = 60): Generator<void, void, void> {
     let t = max; while (!until() && t > 0) { const p = this.m.motor.pos, x = Math.floor(p.x), y = Math.floor(p.y + 0.05), z = Math.floor(p.z); for (const [X, Y, Z] of [[x, y + 2, z], [x + dx, y + 1, z + dz], [x + dx, y + 2, z + dz]]) yield* this.dig(X, Y, Z, 6); if (!SOLID[this.g.world.get(x + dx, y, z + dz)]) yield* this.put(x + dx, y, z + dz, B.dirt); yield* this.go(x + dx, y + 1, z + dz, 0, 3); t -= 1; yield; }

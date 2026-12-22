@@ -45,12 +45,12 @@ class Flood implements GameMode {
     const g = (this.g = new Game(ctx, world, setup, Number(setup.seed ?? spec.seed)));
     const e = ctx.save.data.equipped, deco = [e.hat, e.garland, e.trail, e.aura].filter((x): x is string => !!x), looks = [e.skin, e.skin === 'hero_rogue' ? 'hero_mage' : 'hero_rogue'];
     for (let i = 0; i < (duo ? 2 : 1); i++) {
-      const x = spec.spawn[0] + (duo ? i * 2 - 1 : 0), z = spec.spawn[1], at = { x: x + 0.5, y: world.heightAt(x, z) + 0.02, z: z + 0.5 };
+      const x = spec.spawn[0] + (duo ? i * 2 - 1 : 0), z = spec.spawn[1], at = { x: x + 0.5, y: world.heightAt(x, z, spec.spawn[2]) + 0.02, z: z + 0.5 };
       const m = new Miner(g, makeBody(ctx, { skin: looks[i], decorations: i ? [] : deco }), at, i); m.motor.yaw = m.motor.prevYaw = spec.yaw; m.slots = spec.kit(); m.name = i ? '2' : ctx.save.data.name;
       const w = weaponFor(i ? 'none' : e.weapon); m.fighter = g.combat.add({ name: m.name, team: 1, motor: m.motor.asMotor, character: m.body, weapon: { ...w, model: null }, human: true }); m.motor.onEvent = (ev, p) => this.step(m, ev, p);
       g.addMiner(m); const v = new ShoulderView(ctx.engine, world); v.snap(m.motor, spec.yaw); if (duo) v.auto = true; this.views.push(v); this.cams.push(v.camera);
     }
-    this.level = g.level = spec.make(g); this.level.begin(); world.cursor.prepare(spec.kit().map((k) => k.id).filter((k) => k < 256));
+    this.level = g.level = spec.make(g); await this.level.load(); this.level.begin(); world.cursor.prepare(spec.kit().map((k) => k.id).filter((k) => k < 256));
     ctx.engine.setViews(this.views.map((v) => v.camera)); this.hands = HEADLESS ? nothing<Hands>() : new Hands(ctx, g, this.views); this.hud = HEADLESS ? nothing<FloodHud>() : new FloodHud(ctx, g);
     if (!HEADLESS) { this.horizon = glowRing(spec.dims.w / 2, spec.dims.d / 2); ctx.scene.add(this.horizon); window.addEventListener('keydown', this.key); this.shadowBox(); }
     this.ready = true; progress(1);
@@ -63,6 +63,8 @@ class Flood implements GameMode {
   }
 
   // ---- sixty times a second ----------------------------------------------------------------------------------------
+  /** For looking at a level from outside: [x, y, z, tx, ty, tz]. */
+  spy: number[] | null = null;
   /** A test may drive the hands instead of the controls. */
   pilot: ((g: Game, dt: number) => void) | null = null;
   fixedUpdate(dt: number): void {
@@ -107,7 +109,7 @@ class Flood implements GameMode {
   update(dt: number, alpha: number): void {
     const { g, ctx, world } = this; if (!this.ready) return;
     if (this.endT > 0) this.flight(); else for (const v of this.views) { const m = g.miners[this.views.indexOf(v)]; if (this.pilot && dt) v.follow(m.look, dt); v.update(dt, alpha, m, ctx.input.player(m.index as 0 | 1)); }
-    const cam = this.views[0].camera;
+    const cam = this.views[0].camera; if (this.spy) { const q = this.spy; cam.position.set(q[0], q[1], q[2]); cam.lookAt(q[3], q[4], q[5]); }
     for (let i = 0; i < g.miners.length; i++) { const m = g.miners[i]; m.body.update(dt, alpha, m.motor.asMotor, cam.position); m.body.root.visible = this.endT > 0 || this.views[i].inside < 0.6 || this.views.length > 1; m.body.ghost = m.invuln > 0 && m.invuln < 50 && Math.floor(g.time * 12) % 2 === 0; }
     for (const f of g.folk) f.body.update(dt, alpha, f.motor.asMotor, cam.position);
     for (const r of g.rivals) if (r.away < 9) r.m.body.update(dt, alpha, r.m.motor.asMotor, cam.position); else r.m.body.visible = false;
@@ -130,7 +132,7 @@ class Flood implements GameMode {
   }
   private envI: number | undefined;
   debugState(): Record<string, unknown> {
-    const { g, world } = this, m = g.miners[0]; return { level: this.spec.id, t: +g.time.toFixed(1), pos: m.motor.pos.toArray().map((v) => +v.toFixed(2)), yaw: +this.views[0].yaw.toFixed(2), hearts: m.hearts, slot: m.slot?.id, aim: m.aiming ? [m.hit.x, m.hit.y, m.hit.z, m.hit.id] : null, spot: m.spot.on ? [m.spot.x, m.spot.y, m.spot.z, m.spot.ok] : null, dug: m.dug, built: m.built, goal: g.goalKey, tide: { sea: +world.seaLevel.toFixed(2), left: Math.round(g.tide.left), next: g.tide.next }, folk: g.folk.map((f) => f.state), raiders: g.raiders.filter((r) => r.active).length, over: g.over ? { won: g.over.won, stars: g.over.stars } : null, coins: g.coins, stats: { main: +world.stats.mainMs.toFixed(2), worst: +world.stats.mainWorst.toFixed(2), quads: world.stats.quads } };
+    const { g, world } = this, m = g.miners[0]; return { level: this.spec.id, t: +g.time.toFixed(1), pos: m.motor.pos.toArray().map((v) => +v.toFixed(2)), yaw: +this.views[0].yaw.toFixed(2), hearts: m.hearts, slot: m.slot?.id, aim: m.aiming ? [m.hit.x, m.hit.y, m.hit.z, m.hit.id] : null, spot: m.spot.on ? [m.spot.x, m.spot.y, m.spot.z, m.spot.ok] : null, dug: m.dug, built: m.built, goal: g.goalKey, tide: { sea: +world.seaLevel.toFixed(2), left: Math.round(g.tide.left), next: g.tide.next }, folk: g.folk.map((f) => f.state), at: g.folk.map((f) => f.motor.pos.toArray().map(Math.round).join()), raiders: g.raiders.filter((r) => r.active).length, over: g.over ? { won: g.over.won, stars: g.over.stars } : null, coins: g.coins, bar: g.bar?.value, clock: g.clock && Math.round(g.clock.left), stats: { main: +world.stats.mainMs.toFixed(2), worst: +world.stats.mainWorst.toFixed(2), quads: world.stats.quads } };
   }
   dispose(): void {
     this.lavaLoop?.stop(); this.rumble?.stop(); this.ctx.audio.intensity(0); this.level?.dispose(); this.hud?.dispose(); this.hands?.dispose(); if (!HEADLESS) { window.removeEventListener('keydown', this.key); this.ctx.ui.touch.setIcon('attack', 'sword'); this.ctx.ui.touch.setIcon('use', 'hand'); }

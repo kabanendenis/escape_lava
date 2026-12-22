@@ -13,7 +13,7 @@ import { clock } from '../../../core/i18n';
 export interface Result { won: boolean; stars: [boolean, boolean, boolean]; rows: { label: string; value: string }[]; /** Extra coins on top of the crystals. */ bonus?: number; note?: string }
 export interface Spec {
   id: number; name: Key; line: Key; seed: number; dims: Dims; look: Look; env: EnvPreset; sea: number; par: number; night?: boolean;
-  spawn: [number, number]; yaw: number; kit: () => Slot[]; build(l: Land): void; make(g: Game): Level;
+  spawn: [number, number, number?]; yaw: number; kit: () => Slot[]; build(l: Land): void; make(g: Game): Level;
 }
 export type P3 = { x: number; y: number; z: number };
 
@@ -24,10 +24,14 @@ export abstract class Level {
   abstract update(dt: number): void;
   abstract stars(): [boolean, boolean, boolean];
   rows(): { label: string; value: string }[] { return []; }
+  /** Models that only this level needs. */
+  async load(): Promise<void> {}
   /** Called once when everything stands and the picture is on. */
   begin(): void {}
   /** A place to come back to that no trail knows of. */
   haven(_m: Miner): THREE.Vector3 | null { return null; }
+  /** Under the ground: the surface is not a place to come back to. */
+  readonly deep: boolean = false;
   /** No dry place is left. */
   drowned(_m: Miner): void { this.lose(); }
   get tidy(): boolean { return this.g.respawns === 0; }
