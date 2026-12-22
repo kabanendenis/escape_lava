@@ -10,14 +10,14 @@ import { prop, type PropName } from './props';
 import { Swarm, axes, frame, v3 } from './swarm';
 
 interface Kind { geo: () => THREE.BufferGeometry; mat: () => THREE.Material | THREE.Material[]; far: number; cap: number; cast: boolean; tint?: boolean }
-type KindName = 'palm' | 'fern' | 'bloom' | 'cactus' | 'basalt' | 'char' | 'crystal' | 'gold' | 'ice' | 'spike' | 'umbrella' | 'timber' | 'mesa' | 'post' | 'orb' | 'chevronL' | 'chevronR' | 'snowman'
+type KindName = 'palm' | 'fern' | 'bloom' | 'cactus' | 'basalt' | 'char' | 'crystal' | 'gold' | 'ice' | 'spike' | 'umbrella' | 'timber' | 'mesa' | 'post' | 'orb' | 'chevronL' | 'chevronR' | 'snowman' | 'magma'
   | 'leafy' | 'round' | 'firA' | 'firB' | 'bareA' | 'bush' | 'bushB' | 'grass' | 'rockA' | 'rockB' | 'rockC' | 'cane' | 'lantern';
-const KINDS: KindName[] = ['palm', 'fern', 'bloom', 'cactus', 'basalt', 'char', 'crystal', 'gold', 'ice', 'spike', 'umbrella', 'timber', 'mesa', 'post', 'orb', 'chevronL', 'chevronR', 'snowman', 'leafy', 'round', 'firA', 'firB', 'bareA', 'bush', 'bushB', 'grass', 'rockA', 'rockB', 'rockC', 'cane', 'lantern'];
+const KINDS: KindName[] = ['palm', 'fern', 'bloom', 'cactus', 'basalt', 'char', 'crystal', 'gold', 'ice', 'spike', 'umbrella', 'timber', 'mesa', 'post', 'orb', 'chevronL', 'chevronR', 'snowman', 'magma', 'leafy', 'round', 'firA', 'firB', 'bareA', 'bush', 'bushB', 'grass', 'rockA', 'rockB', 'rockC', 'cane', 'lantern'];
 
 /** Per 64 m: [what, how many, metres from the lip from..to, size from..to, how deep in the ground, tint] */
 type Row = [KindName, number, number, number, number, number, number?, number?];
 const PLANTS: Row[][] = [
-  /* ash    */ [['basalt', 5, 5, 40, 0.8, 2.1, 0.6], ['char', 7, 2.5, 30, 1, 1.9, 0.3], ['rockA', 5, 1, 26, 0.9, 2.4, 0.5, 0x6d6260], ['rockB', 7, 0.8, 12, 0.7, 1.6, 0.4, 0x5c5250], ['crystal', 0.6, 2, 10, 0.7, 1, 0.3]],
+  /* ash    */ [['basalt', 5, 5, 40, 0.8, 2.1, 0.6], ['char', 7, 2.5, 30, 1, 1.9, 0.3], ['rockA', 5, 1, 26, 0.9, 2.4, 0.5, 0xb09a94], ['rockB', 7, 0.8, 12, 0.7, 1.6, 0.4, 0x9c8a86], ['magma', 5, 0.9, 22, 0.9, 2.3, 0.35], ['crystal', 0.6, 2, 10, 0.7, 1, 0.3]],
   /* jungle */ [['palm', 8, 2, 30, 1.1, 1.9, 0.3], ['leafy', 6, 5, 46, 1.6, 2.8, 0.3], ['round', 5, 6, 46, 1.7, 2.8, 0.3], ['fern', 22, 0.5, 14, 0.9, 1.9, 0.05], ['bush', 9, 0.8, 22, 1.2, 2.2, 0.1], ['bloom', 9, 0.5, 9, 1, 1.7, 0.05], ['grass', 46, 0.4, 10, 1.3, 2.4, 0.05], ['rockB', 4, 1, 20, 0.8, 1.8, 0.4, 0xa39a88]],
   /* beach  */ [['palm', 11, 1.6, 34, 1.1, 2, 0.3], ['umbrella', 2.2, 2, 14, 1.1, 1.3], ['fern', 7, 2, 20, 1, 1.7, 0.05], ['rockA', 1.8, 4, 30, 1, 2, 0.6, 0xd9c4a0], ['bush', 4, 3, 26, 1.2, 2, 0.1], ['bloom', 3, 1, 12, 1.1, 1.6, 0.05], ['grass', 12, 1, 16, 1.3, 2, 0.05]],
   /* snow   */ [['firA', 9, 3, 44, 1.1, 2.1, 0.4, 0x9fc4c0], ['firB', 9, 2.4, 50, 1, 2, 0.4, 0x9fc4c0], ['bareA', 2, 3, 24, 1.2, 1.9, 0.3, 0x8f8a94], ['rockA', 3.4, 2, 36, 1, 2.6, 0.7, 0xc3d0e0], ['rockB', 3, 1, 14, 0.8, 1.6, 0.5, 0xc3d0e0], ['cane', 1, 1, 5, 1.2, 1.7, 0.1], ['snowman', 0.5, 2.5, 7, 1, 1.3], ['bushB', 4, 0.8, 14, 1, 1.8, 0.1, 0x9fc4c0]],
@@ -38,7 +38,7 @@ export class Scatter {
     const own = (n: PropName, far: number, cap: number, cast = true): Kind => ({ geo: () => prop(n), mat: paintMaterial, far, cap, cast }), pack = (n: string, far: number, cap: number, cast = true): Kind => ({ geo: () => assets.part(n).geometry, mat: () => assets.part(n).material, far, cap, cast, tint: true });
     const map: Record<KindName, Kind> = {
       palm: own('palm', 420, 130), fern: own('fern', 150, 130, false), bloom: own('bloom', 130, 60, false), cactus: own('cactus', 300, 60), basalt: own('basalt', 420, 60), char: own('char', 300, 70), crystal: own('crystal', 300, 60), gold: own('gold', 200, 50), ice: own('ice', 360, 130), spike: own('spike', 280, 80),
-      umbrella: own('umbrella', 260, 20), timber: own('timber', 260, 26), mesa: own('mesa', 560, 26), post: own('post', 260, 60), orb: { geo: () => prop('orb'), mat: () => glowMat, far: 460, cap: 160, cast: false, tint: true }, chevronL: own('chevronL', 420, 60, false), chevronR: own('chevronR', 420, 60, false), snowman: own('snowman', 200, 12),
+      umbrella: own('umbrella', 260, 20), timber: own('timber', 260, 26), mesa: own('mesa', 560, 26), post: own('post', 260, 60), orb: { geo: () => prop('orb'), mat: () => glowMat, far: 460, cap: 160, cast: false, tint: true }, chevronL: own('chevronL', 420, 60, false), chevronR: own('chevronR', 420, 60, false), snowman: own('snowman', 200, 12), magma: own('magma', 360, 60),
       leafy: pack('Tree_1_B', 420, 70), round: pack('Tree_3_A', 420, 60), firA: pack('Tree_4_B', 440, 100), firB: pack('Tree_5_C', 440, 100), bareA: pack('Tree_Bare_1_B', 260, 30), bush: pack('Bush_4_C', 180, 60), bushB: pack('Bush_2_C', 160, 40), grass: pack('Grass_1_B_Singlesided', 110, 260, false),
       rockA: pack('Rock_3_M', 420, 80), rockB: pack('Rock_3_H', 200, 60), rockC: pack('Rock_1_G', 200, 40), cane: pack('candycane_large', 200, 16), lantern: pack('lantern', 200, 16),
     };

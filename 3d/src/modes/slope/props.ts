@@ -36,7 +36,8 @@ export const PROPS = {
   orb: (): G => new THREE.IcosahedronGeometry(0.21, 1),
   chevronL: chevron(1),
   chevronR: chevron(-1),
-  gift: P((p) => { p.box(1.5, 1.35, 1.5, '#e8352c', {}).box(1.62, 0.34, 1.62, '#ff5a40', { y: 0.62 }); for (const [w, d] of [[1.66, 0.36], [0.36, 1.66]]) p.box(w, 1.72, d, '#ffd23d', { y: 0.05, glow: true }); for (const s of [-1, 1]) p.add(new THREE.TorusGeometry(0.3, 0.1, 5, 10), '#ffe27a', { x: s * 0.3, y: 1.05, rz: s * 0.5, sx: 1.25, glow: true }); p.ball(0.17, 1, '#fff3b0', { y: 0.95, glow: true }); }),
+  gift: P((p) => { p.box(1.5, 1.35, 1.5, '#e8352c', {}).box(1.62, 0.34, 1.62, '#ff5a40', { y: 0.62 }); for (const [w, d] of [[1.66, 0.36], [0.36, 1.66]]) p.box(w, 1.72, d, '#ffcf3a', { y: 0.05 }); for (const s of [-1, 1]) p.add(new THREE.TorusGeometry(0.3, 0.1, 5, 10), '#ffd95a', { x: s * 0.3, y: 1.05, rz: s * 0.5, sx: 1.25 }); p.ball(0.17, 1, '#fff3b0', { y: 0.95, glow: true }); }),
+  magma: P((p) => { p.add(lump(1, 0.8, 0.95, 2, 0.5, 3), '#3a2f33', { flat: true } as never).add(lump(0.93, 0.76, 0.9, 1, 0.12, 9), '#ff6a14', { glow: true }).add(lump(0.5, 0.42, 0.46, 1, 0.4, 5), '#45383a', { x: 0.95, y: -0.15, z: -0.4 }); }),
   coin: P((p) => { p.add(new THREE.CylinderGeometry(0.58, 0.58, 0.13, 20), GOLD, { rx: Math.PI / 2 }); const g = '#ffdf6a'; p.add(new THREE.TorusGeometry(0.5, 0.075, 5, 20), g, { glow: true }); for (const s of [-1, 1]) p.add(oct(0.3), g, { z: s * 0.05, sz: 0.3, glow: true }); }),
   /** 1 wide, 1 high at the lip, 5 long, lip at z = 0. */
   ramp: P((p) => {

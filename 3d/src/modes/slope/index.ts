@@ -65,7 +65,8 @@ class Slope implements GameMode {
 
   private sky(): void {
     const { fx, scene } = this.ctx, m = this.track.main, f = Math.min(m.n - 1, Math.round(this.track.finish)) * 3, head = Math.atan2(m.T[f], m.T[f + 2]), foot = m.P[f + 1], theme = this.endless ? 'endless' : COURSES[this.n - 1].theme, plane6 = (mat: THREE.Material): THREE.Mesh => { const o = new THREE.Mesh(new THREE.PlaneGeometry(7000, 7000).rotateX(-Math.PI / 2), mat); o.frustumCulled = false; o.renderOrder = -8; scene.add(o); return o; };
-    if (theme === 'ash') { fx.environment('sunset', { sunAzimuth: head + 0.22, volcanoAzimuth: head + Math.PI + 0.3, fog: 0.62, weather: 'embers', weatherAmount: 0.7 }); this.ocean = fx.createLava({ shape: 'ocean', level: this.track.floorAt(0), open: 0.45, light: false }); this.sea = plane6(seaMaterial('water', '#0c5f86', '#2fb6c2')); this.seaLevel = foot - 2.2; this.sea.visible = false; }
+    const [top, low, k] = FILL[theme]; scene.add(new THREE.HemisphereLight(top, low, k)); // the slope is ridden against the light: its shadows need air
+    if (theme === 'ash') { fx.environment('sunset', { sunAzimuth: head + 0.5, volcanoAzimuth: head + Math.PI + 0.3, fog: 0.62, weather: 'embers', weatherAmount: 0.7 }); this.ocean = fx.createLava({ shape: 'ocean', level: this.track.floorAt(0), open: 0.45, light: false }); this.sea = plane6(seaMaterial('water', '#0c5f86', '#2fb6c2')); this.seaLevel = foot - 2.2; this.sea.visible = false; }
     else if (theme === 'ice') { fx.environment('night', { sunAzimuth: head + 0.7, volcanoAzimuth: Math.PI + 0.2, fog: 0.62, snow: 0.85, weather: 'snow', weatherAmount: 0.75 }); this.clouds = plane6(seaMaterial('cloud', '#132a4a', '#6f97cc')); }
     else if (theme === 'mine') { fx.environment('islandDay', { sunAzimuth: 0.9, volcanoAzimuth: Math.PI + 0.35, fog: 0.75, weather: 'dust', weatherAmount: 0.8 }); this.clouds = plane6(seaMaterial('cloud', '#b8763f', '#ffd9a0')); }
     else { fx.environment('volcano', { volcanoAzimuth: Math.PI + 0.1, sunAzimuth: 0.6, fog: 0.55, weather: 'embers', weatherAmount: 0.8 }); this.ocean = fx.createLava({ shape: 'ocean', level: this.track.floorAt(0), open: 0.5, light: false }); }
@@ -133,7 +134,7 @@ class Slope implements GameMode {
   update(dt: number, alpha: number): void { this.look(dt, alpha); }
   private look(dt: number, alpha: number): void {
     const { sim, ctx } = this, { engine, fx } = ctx, calm = ctx.save.data.settings.calm, a = this.phase === 'race' || this.phase === 'over' ? alpha : 1; if (this.phase === 'intro' && dt) sim.ava = -46 + smooth(this.t / INTRO) * 6;
-    for (const f of this.figures) { const r = f.r, x = this.seat(r.id); let d = 1e9; for (const y of this.seats) d = Math.min(d, y.chase.camera.position.distanceToSquared(f.rig.position)); f.update(dt, a, { back: x ? ctx.input.player(x.view).held('recenter') : false, happy: r.done || this.phase === 'intro' && r.id % 2 === 0, far: d > 3600 }); }
+    for (const f of this.figures) { const r = f.r, x = this.seat(r.id); let d = 1e9; for (const y of this.seats) d = Math.min(d, y.chase.camera.position.distanceToSquared(f.rig.position)); f.update(dt, a, { back: x ? ctx.input.player(x.view).held('recenter') : false, happy: r.done || this.phase === 'intro' && r.id % 2 === 0, far: d > 3600 }); f.rig.visible = d > 8 || !!x; }
     // --- cameras
     let gap = 1e9, top = 0;
     for (const x of this.seats) {
@@ -158,7 +159,7 @@ class Slope implements GameMode {
   private tailsOut(dt: number): void {
     const { fx } = this.ctx; if (!dt) return;
     for (const f of this.figures) {
-      const r = f.r, t = this.tails[r.id], x = this.seat(r.id), go = r.mode === 'ride' && r.stunT <= 0 && r.v > 17 && this.sim.running, boost = r.boostT > 0; if (go && (x || boost || r.drift || r.air)) { t.trail.life = boost ? 0.55 : 0.34; if (r.driftLv) t.trail.color.copy(r.driftLv === 2 ? HOT : BLUE).multiplyScalar(2.6); else t.trail.color.set(boardById(r.init.board).glow).multiplyScalar(boost ? 2.6 : 1.1); w.lerpVectors(f.tailL, f.tailR, 0.18); v.lerpVectors(f.tailL, f.tailR, 0.82); t.trail.push(w, v); } else t.trail.clear();
+      const r = f.r, t = this.tails[r.id], x = this.seat(r.id), go = r.mode === 'ride' && r.stunT <= 0 && r.v > 17 && this.sim.running, boost = r.boostT > 0; if (go && (x || boost || r.drift || r.air)) { t.trail.life = boost ? 0.55 : 0.34; if (r.driftLv) t.trail.color.copy(r.driftLv === 2 ? HOT : BLUE).multiplyScalar(2.6); else t.trail.color.set(boardById(r.init.board).glow).multiplyScalar(boost ? 2.2 : 0.5); const e = boost || r.driftLv ? 0.2 : 0.38; w.lerpVectors(f.tailL, f.tailR, e); v.lerpVectors(f.tailL, f.tailR, 1 - e); t.trail.push(w, v); } else t.trail.clear();
       t.jet.active = go && boost; if (boost) { t.jet.position.lerpVectors(f.tailL, f.tailR, 0.5); t.jet.dir.copy(f.fwd).negate(); }
       if (!go || r.air) continue; const steer = Math.abs(r.ctl.steer) * 0.5 + (r.drift ? 1 : 0) + (r.slide * r.slide > 9 ? 0.4 : 0) + 0.12; if ((t.spray -= dt * steer * (r.v / 30) * (x ? 26 : 11)) > 0) continue; t.spray = 1;
       const surf = r.q.surf, p = this.tail(r.id); w.copy(f.fwd).multiplyScalar(-0.6).addScaledVector(up, 0.9); if (surf === SURF.metal || r.driftLv) fx.burst('spark', p, { count: 3, color: r.driftLv === 2 ? HOT : r.driftLv === 1 ? BLUE : undefined, dir: w }); if (surf === SURF.snow || surf === SURF.ice) fx.burst('snow_puff', p, { count: 2, scale: 0.9, dir: w }); else if (surf !== SURF.metal) fx.burst('dust', p, { count: 2, scale: 1.1, dir: w, color: DUST[surf] });
@@ -185,6 +186,8 @@ class Slope implements GameMode {
     for (const t of this.tails) t.jet.stop(); for (const f of this.figures) f.dispose(); for (const x of this.seats) x.rush.dispose(); this.wave.dispose(); this.stage.dispose(); this.scatter.dispose(); this.ribbon.dispose(); this.orbs.dispose(); for (const o of Object.values(this.mats) as THREE.MeshStandardMaterial[]) { o.map?.dispose(); o.normalMap?.dispose(); o.dispose(); }
   }
 }
+/** Light from everywhere: sky, ground, strength. */
+const FILL: Record<string, [number, number, number]> = { ash: [0xffc9a8, 0xb0705c, 1.5], ice: [0x9fc4ff, 0x4a6f9c, 0.9], mine: [0xffe6c0, 0xb88a5c, 0.5], endless: [0xffa980, 0xc0502c, 1.1] };
 const DUST = ['#5f5552', '#e8f2ff', '#e8f2ff', '#a07a50', '#f0d8a4', '#c49a70', '#9aa4b0'];
 const tick = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 export const create = (): GameMode => new Slope();

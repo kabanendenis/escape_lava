@@ -12,10 +12,10 @@ export function noise3(x: number, y: number, z: number): number {
 /** Craggy, -1..1. */
 export const crag = (x: number, y: number, z: number): number => { const a = noise3(x, y, z) * 2 - 1, b = 1 - Math.abs(noise3(x * 2.3 + 7, y * 2.3, z * 2.3 - 3) * 2 - 1) * 2, c = noise3(x * 5.1, y * 5.1 + 9, z * 5.1) * 2 - 1; return a * 0.55 + b * 0.32 + c * 0.13; };
 
-/** Noise that repeats after `p` cells. */
-const tiled = (x: number, y: number, p: number, seed: number): number => {
-  const X = Math.floor(x), Y = Math.floor(y); let a = x - X, b = y - Y; a = a * a * (3 - 2 * a); b = b * b * (3 - 2 * b); const m = (v: number): number => ((v % p) + p) % p;
-  return lerp(lerp(h3(m(X), m(Y), seed), h3(m(X + 1), m(Y), seed), a), lerp(h3(m(X), m(Y + 1), seed), h3(m(X + 1), m(Y + 1), seed), a), b);
+/** Noise that repeats after `p` cells across and `r` along. */
+const tiled = (x: number, y: number, p: number, seed: number, r = p): number => {
+  const X = Math.floor(x), Y = Math.floor(y); let a = x - X, b = y - Y; a = a * a * (3 - 2 * a); b = b * b * (3 - 2 * b); const m = (v: number, n: number): number => ((v % n) + n) % n, x0 = m(X, p), x1 = m(X + 1, p), y0 = m(Y, r), y1 = m(Y + 1, r);
+  return lerp(lerp(h3(x0, y0, seed), h3(x1, y0, seed), a), lerp(h3(x0, y1, seed), h3(x1, y1, seed), a), b);
 };
 
 /** Height field → albedo (grey, multiplied by vertex colours) and normal map. `h` gets u, v in 0..1 and must repeat. */
@@ -30,18 +30,18 @@ function paint(size: number, bump: number, h: (u: number, v: number) => number, 
   const make = (d: Uint8Array<ArrayBuffer>, srgb: boolean): THREE.DataTexture => { const t = new THREE.DataTexture(d, size, size); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; };
   return { map: make(A, true), normalMap: make(N, false) };
 }
-/** Raked ground: ruts along the way of travel (v), gravel between them. */
-export const groundTexture = (): ReturnType<typeof paint> => paint(512, 5, (u, v) => {
-  const rut = Math.abs(Math.sin(u * Math.PI * 14 + tiled(u * 4, v * 3, 4, 5) * 1.3)), grit = tiled(u * 64, v * 64, 64, 1), clod = tiled(u * 16, v * 10, 16, 2) * tiled(u * 7, v * 7, 7, 3);
-  return rut * 0.34 + grit * 0.26 + clod * 0.7;
-}, (h, u, v) => 0.6 + h * 0.34 + (tiled(u * 3, v * 3, 3, 9) - 0.5) * 0.12);
+/** Swept ground: long soft streaks along the way of travel (v), pebbles here and there. Nothing regular: it goes by at 45 m/s. */
+export const groundTexture = (): ReturnType<typeof paint> => paint(512, 3.4, (u, v) => {
+  const wave = tiled(u * 4, v * 2, 4, 5, 2) * 0.12, long = tiled((u + wave) * 18, v * 2, 18, 4, 2), fine = tiled(u * 46, v * 7, 46, 6, 7), soft = tiled(u * 6, v * 6, 6, 3), peb = tiled(u * 30, v * 30, 30, 1);
+  return long * 0.42 + fine * 0.16 + soft * 0.5 + Math.max(0, peb - 0.72) * 1.7;
+}, (h, u, v) => 0.66 + h * 0.2 + (tiled(u * 3, v * 3, 3, 9) - 0.5) * 0.16);
 /** Ice: long scratches and pale clouds under a smooth skin. */
 export const iceTexture = (): ReturnType<typeof paint> => paint(512, 2.2, (u, v) => {
-  const a = Math.abs(tiled(u * 22, v * 3, 22, 4) - 0.5), b = Math.abs(tiled(u * 5 + 3, v * 5, 5, 6) - 0.5); return Math.min(1, a * 4) * 0.35 + Math.min(1, b * 9) * 0.5;
+  const a = Math.abs(tiled(u * 22, v * 3, 22, 4, 3) - 0.5), b = Math.abs(tiled(u * 5 + 3, v * 5, 5, 6) - 0.5); return Math.min(1, a * 4) * 0.35 + Math.min(1, b * 9) * 0.5;
 }, (h, u, v) => 0.66 + h * 0.26 + (tiled(u * 4, v * 4, 4, 8) - 0.5) * 0.2);
 /** Boards lying across the way, nails and gaps. One tile = 4 boards. */
 export const woodTexture = (): ReturnType<typeof paint> => paint(512, 4, (u, v) => {
-  const k = v * 4, f = k - Math.floor(k), edge = Math.min(f, 1 - f), gap = clamp(edge * 22), grain = tiled(u * 5, v * 90, 90, 11 + Math.floor(k)) * 0.5 + tiled(u * 22, v * 60, 60, 3) * 0.2; return gap * (0.6 + grain * 0.4);
+  const k = v * 4, f = k - Math.floor(k), edge = Math.min(f, 1 - f), gap = clamp(edge * 22), grain = tiled(u * 5, v * 88, 5, 11 + Math.floor(k), 88) * 0.5 + tiled(u * 22, v * 60, 22, 3, 60) * 0.2; return gap * (0.6 + grain * 0.4);
 }, (h, u, v) => 0.2 + h * 0.62 + h3(Math.floor(v * 4), 3, 1) * 0.14);
 /** Chevrons for boost strips: alpha in all channels, v runs forward. */
 export function chevronTexture(): THREE.CanvasTexture {

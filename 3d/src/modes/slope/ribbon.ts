@@ -91,7 +91,7 @@ export class Ribbon {
         // groomed middle, rough shoulders; big soft patches so that it never looks printed
         const e = smooth((Math.abs(x) - Math.min(q.fl, q.fr) + 1.6) / 3.2) * (q.rad > 8 ? 0.45 : 1), n = noise3(v.x * 0.07, v.y * 0.07, v.z * 0.07), m = 0.8 + n * 0.32;
         pick(zone, 'road', col).lerp(pick(zone, 'edge', col2), e); if (q.surf === SURF.metal) col.lerp(col2.setHex(0x8f9aa6), 0.7); if (deck) col.multiplyScalar(0.25);
-        C[o] = col.r * m; C[o + 1] = col.g * m; C[o + 2] = col.b * m; UV[u] = x / 7; UV[u + 1] = (s + sink) / 7; o += 3; u += 2;
+        C[o] = col.r * m; C[o + 1] = col.g * m; C[o + 2] = col.b * m; UV[u] = x / 9; UV[u + 1] = (s + sink) / 14; o += 3; u += 2;
       }
     }
     pc.road.material = gloss > ROWS / 2 ? this.mats.gloss : this.mats.ground; done(g);
