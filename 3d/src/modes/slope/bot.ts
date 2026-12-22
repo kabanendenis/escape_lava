@@ -7,9 +7,9 @@ import { lower, type Rider, type Sim } from './sim';
 export interface Brain { seed: number; think: number; aim: number; dodge: number; dodgeT: number; pace: number; start: number; fork: number; trickPlan: number; hold: number; oops: number; oopsX: number; hop: number; driftFor: number; boxLane: number }
 export const newBrain = (): Brain => ({ seed: 0, think: 0, aim: 0, dodge: 0, dodgeT: 0, pace: 1, start: 0, fork: -1, trickPlan: 0, hold: 0, oops: 0, oopsX: 0, hop: 0, driftFor: 0, boxLane: 0 });
 
-const PACE = [0.75, 0.77, 0.86, 0.93, 1];
+const PACE = [0.75, 0.77, 0.82, 0.91, 1];
 /** Metres of lead for the full discount, and the discount. */
-const EASY = [[900, 0.03], [250, 0.15], [500, 0.12]];
+const EASY = [[900, 0.03], [250, 0.15], [120, 0.24]];
 const q1 = new Spot(), _d: Danger = { ds: 0, x: 0, y: 0, on: 0, spin: 0 };
 
 export function drive(sim: Sim, r: Rider, dt: number): void {

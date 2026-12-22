@@ -63,7 +63,7 @@ export class Fly implements Variant {
 
   private widgets(): void {
     const { hud } = this.ctx.ui, o = this.w; o?.timer.remove(); o?.rings.remove(); o?.pops.remove(); o?.purse.remove(); o?.turbo.remove(); o?.arrow.remove();
-    this.w = { timer: hud.timer({}), rings: hud.counter({ icon: 'infinity', tone: 'gold', label: s('rings'), value: this.got, of: RINGS }), pops: hud.counter({ icon: 'target', tone: 'lava', value: this.pops, of: this.marks.length }), purse: hud.counter({ icon: 'coin', tone: 'gold', value: this.purse }), turbo: hud.ring({ icon: 'bolt', key: key(this.ctx, 0, 'dash'), tone: 'ice' }), arrow: hud.arrow({ icon: 'infinity', tone: 'gold' }) };
+    this.w = { timer: hud.timer({}), rings: hud.counter({ icon: 'ring', tone: 'gold', label: s('rings'), value: this.got, of: RINGS }), pops: hud.counter({ icon: 'target', tone: 'lava', value: this.pops, of: this.marks.length }), purse: hud.counter({ icon: 'coin', tone: 'gold', value: this.purse }), turbo: hud.ring({ icon: 'bolt', key: key(this.ctx, 0, 'dash'), tone: 'ice' }), arrow: hud.arrow({ icon: 'ring', tone: 'gold' }) };
   }
 
   // ---- The game ----
@@ -128,6 +128,7 @@ export class Fly implements Variant {
     const first = !data.flags.dragonFlown, good = clamp((this.got / RINGS) * 0.7 + (this.pops / this.marks.length) * 0.3); data.flags.dragonFlown = true; ctx.save.commit();
     ctx.finish({ mode: 'dragon', setup: this.setup, won: true, title: s('flyTitle'), subtitle: s('flySub'), coins: reward(2, good, !first) - 60 + Math.round(this.purse * 0.5), stars: this.missed <= 2 ? 3 : this.missed <= 8 ? 2 : 1, rows: [{ label: s('rFlyTime'), value: clock(ms) }, { label: s('rRings'), value: `${this.got} / ${RINGS}` }, { label: s('rTargets'), value: `${this.pops} / ${this.marks.length}` }, { label: s('coins'), value: String(this.purse) }], record: { board: 'dragon.fly', value: ms, better: 'low', format: 'time' }, next: { label: s('toMagnus'), mode: 'dragon', setup: { variant: 'magnus', difficulty: 2, players: this.n } } });
   }
+  earned(): number { return this.free ? Math.min(60, this.purse) : Math.round(this.purse * 0.5); }
   debugState(): Record<string, unknown> { const r = this.rider; return { state: this.state, t: +this.time.toFixed(1), ring: this.i, got: this.got, missed: this.missed, bull: this.bull, pops: this.pops, purse: this.purse, speed: +r.speed.toFixed(1), pos: r.pos.toArray().map((v) => +v.toFixed(1)), log: { missed: this.late.join(' '), pops: this.pops, coins: this.purse }, note: `rings ${this.got}/${RINGS}` }; }
   /** For screenshots: put her right before a ring. */
   debugJump(i: number): void { this.cine.end(); this.state = 'race'; this.rider.auto = null; this.i = i; const p = this.at[i], t = this.tan[i]; this.rider.place(p.x - t.x * 45, p.y - 3 - t.y * 45, p.z - t.z * 45, Math.atan2(t.x, t.z), 34); this.rider.pitch = Math.asin(clamp(t.y, -0.9, 0.9)); }

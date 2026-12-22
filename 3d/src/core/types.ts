@@ -76,6 +76,8 @@ export interface GameMode {
   update(dt: number, alpha: number): void;
   /** A nudge from the app, e.g. 'play' when the title screen is closed. */
   signal?(name: string): void;
+  /** Coins picked up in a round that is still going. The app pays them when the player leaves halfway. */
+  earned?(): number;
   /** Small JSON for automated checks: positions, score, phase. Exposed as window.__game.state(). */
   debugState?(): Record<string, unknown>;
   /** Remove listeners, timers, DOM and GPU objects the scene traversal cannot reach. */

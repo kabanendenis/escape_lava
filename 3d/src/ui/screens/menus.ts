@@ -15,13 +15,13 @@ import { fit, type Ui } from '../ui';
 import { head, type ScreenHandle } from './host';
 import { btn, crystals, hints, nextTab, panel, picker, slider, stepper, tabs, toggle } from './kit';
 
-export function openPause(ui: Ui, o: { title?: string; save?: Save; onSettings?: (s: Settings) => void; restart?: boolean } = {}): ScreenHandle<'resume' | 'restart' | 'island'> {
+export function openPause(ui: Ui, o: { title?: string; save?: Save; onSettings?: (s: Settings) => void; restart?: boolean; /** Off on the island itself. */ island?: boolean } = {}): ScreenHandle<'resume' | 'restart' | 'island'> {
   return ui.screens.show<'resume' | 'restart' | 'island'>({ name: 'pause', back: (c) => c.close('resume'), build: (c) => [panel('fit left p-pause', head(c, t('pause'), o.title, null, false), div('stack',
     btn(ui, t('resume'), () => c.close('resume'), { primary: true, icon: 'play', first: true, k: 'resume' }),
     o.restart === false ? null : btn(ui, t('again'), () => c.close('restart'), { icon: 'restart', k: 'again' }),
     o.save ? btn(ui, t('settings'), () => { openSettings(ui, { save: o.save!, onChange: o.onSettings }); }, { icon: 'gear', k: 'settings' }) : null,
     btn(ui, t('controls'), () => { openControls(ui); }, { icon: 'gamepad', k: 'controls' }),
-    o.restart === false ? null : btn(ui, t('island'), () => c.close('island'), { icon: 'island', k: 'island' })), hints('ok', 'back'))] });
+    o.island === false ? null : btn(ui, t('island'), () => c.close('island'), { icon: 'island', k: 'island' })), hints('ok', 'back'))] });
 }
 
 export interface ResultProps { result: ModeResult; /** Coins before this run, for the count-up. */ coinsBefore: number; isRecord?: boolean }

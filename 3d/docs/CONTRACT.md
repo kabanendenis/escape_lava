@@ -147,7 +147,7 @@ App-level screens (title, loading, pause, result, mode setup, shop, wardrobe, se
 | `game/loadout.ts` | `weaponFor(save.data.equipped.weapon)`, `shieldFor(save)` |
 | `game/bots.ts` | `SKILL[1..5]`, `rankName`, `botCast` |
 | `game/kit.ts` | level pieces with colliders: `put`, `moving`, `turning`, `crumble`, `pad`, `hammer`, `roller`, `saw`, `spikes`, coins; machines are pure functions of `kit.time`, so a bot can look into the future; call `finish()` once |
-| `core/app.ts` | builds a mode in a fresh world, loading, pause, results. `ctx.finish(result)` pays coins, records, stars |
+| `core/app.ts` | builds a mode in a fresh world, loading, pause, results. `ctx.finish(result)` pays coins, records, stars. `ctx.again` is true when the same mode and level were on the screen just before: cut fly-overs and speeches to a glance. `mode.earned?()` = coins picked up in a round that is still going; they are paid when the player leaves halfway |
 | `modes/lab/index.ts` | **the example to copy**: a complete tiny mode with a hero, bots, machines, split screen |
 
 Order inside `fixedUpdate`: `kit.step(dt)` and your own movers → `combat.step` → for every hero: intent → `combat.control` → `motor.step` → `separate(motors)` → `kit.touch(dt)`. Inside `update`: cameras → `hero.draw` → `kit.update` → HUD.

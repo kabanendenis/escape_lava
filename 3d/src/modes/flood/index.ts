@@ -151,6 +151,8 @@ class Flood implements GameMode {
   }
   /** Light of the sky on people and things: it fades in caves. */
   private envI: number | undefined; private hemi: THREE.HemisphereLight | null = null; private hemiI = 1;
+  /** Free building pays nothing: gold blocks come out of the bag there. */
+  earned(): number { return this.level instanceof Free ? 0 : (this.g?.coins ?? 0); }
   debugState(): Record<string, unknown> {
     const { g, world } = this, m = g.miners[0]; return { level: this.spec.id, t: +g.time.toFixed(1), pos: m.motor.pos.toArray().map((v) => +v.toFixed(2)), yaw: +this.views[0].yaw.toFixed(2), hearts: m.hearts, slot: m.slot?.id, aim: m.aiming ? [m.hit.x, m.hit.y, m.hit.z, m.hit.id] : null, spot: m.spot.on ? [m.spot.x, m.spot.y, m.spot.z, m.spot.ok] : null, dug: m.dug, built: m.built, goal: g.goalKey, tide: { sea: +world.seaLevel.toFixed(2), left: Math.round(g.tide.left), next: g.tide.next }, folk: g.folk.map((f) => f.state), at: g.folk.map((f) => f.motor.pos.toArray().map(Math.round).join()), raiders: g.raiders.filter((r) => r.active).length, over: g.over ? { won: g.over.won, stars: g.over.stars } : null, coins: g.coins, bar: g.bar?.value, clock: g.clock && Math.round(g.clock.left), stats: { main: +world.stats.mainMs.toFixed(2), worst: +world.stats.mainWorst.toFixed(2), quads: world.stats.quads } };
   }

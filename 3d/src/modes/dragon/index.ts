@@ -12,6 +12,7 @@ class Dragon implements GameMode {
   start(): void { this.v.start(); }
   fixedUpdate(dt: number): void { this.v.fixedUpdate(dt); }
   update(dt: number, alpha: number): void { this.v.update(dt, alpha); }
+  earned(): number { return this.v?.earned?.() ?? 0; }
   debugState(): Record<string, unknown> { return this.v.debugState(); }
   dispose(): void { this.v?.dispose(); }
 }

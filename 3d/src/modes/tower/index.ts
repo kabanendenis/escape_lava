@@ -17,7 +17,7 @@ import { shieldFor, weaponFor } from '../../game/loadout';
 import type { Lava } from '../../fx/lava';
 import type { Glows } from '../../fx/glows';
 import type { IconName } from '../../ui/icons';
-import type { CounterWidget, GaugeWidget, HeartsWidget, PlaceWidget, PlateWidget, RingWidget, TimerWidget } from '../../ui/hud';
+import type { ArrowWidget, CounterWidget, GaugeWidget, HeartsWidget, PlaceWidget, PlateWidget, RingWidget, TimerWidget } from '../../ui/hud';
 import { today } from '../../ui/screens/setup';
 import type { PowerKind } from './build';
 import { Brain } from './bot';
@@ -25,6 +25,7 @@ import { Escape } from './escape';
 import { giant, loadGiant } from './giant';
 import type { Magnus } from '../../creatures/magnus';
 import { daily, ENDLESS_LAVA, Endless, level as levelPlan, LEVELS, type LevelPlan } from './levels';
+import { topOf, type NavNode } from './nav';
 import { Race, Runner } from './race';
 import { s, chapterName, levelName } from './strings';
 import { THEMES, type Theme } from './theme';
@@ -41,8 +42,10 @@ const HEAL = 30, MAX_HEARTS = 5;
 /** The first levels forgive more; whoever loses a level gets one more heart for the next try. The other climbs are the same for everybody. */
 const heartsFor = (level: number, lost: number): number => Math.min(MAX_HEARTS, (level <= 3 ? 4 : 3) + lost);
 const TILTS = [-1, 0.16, 0.55, 0.75, 0.98];
+/** Seconds without progress until the way is shown. */
+const LOST = 6;
 type Phase = 'wait' | 'fly' | 'count' | 'race' | 'escape' | 'over';
-interface Hud { hearts: HeartsWidget; place: PlaceWidget; coins: CounterWidget; gems: CounterWidget | null; gauge: GaugeWidget; rings: Map<PowerKind, RingWidget>; plates: { w: PlateWidget; r: Runner }[]; me: PlateWidget }
+interface Hud { hearts: HeartsWidget; place: PlaceWidget; coins: CounterWidget; gems: CounterWidget | null; gauge: GaugeWidget; rings: Map<PowerKind, RingWidget>; plates: { w: PlateWidget; r: Runner }[]; me: PlateWidget; way: ArrowWidget; /** Seconds without a step forward, and the best place so far. */ lost: number; best: number; top: number }
 
 class TowerMode implements GameMode {
   readonly id = 'tower' as const;
@@ -106,7 +109,7 @@ class TowerMode implements GameMode {
       this.hud.push({
         hearts: hud.hearts({ view, max: this.hearts }), coins: hud.counter({ view, zone: 'tl', icon: 'coin', tone: 'gold', value: 0 }), gems: this.race.crystals.length ? hud.counter({ view, zone: 'tl', icon: 'crystal', tone: 'ice', value: 0, of: this.race.crystals.length }) : null,
         place: hud.place({ view, total }), gauge: hud.minimapLine({ view, rivals: rivals.map((r) => ({ color: COLORS[r.i], portrait: this.skins[r.i] })), unit: getLang() === 'ru' ? 'м' : 'm', color: COLORS[p.i] }), rings,
-        plates: rivals.map((r) => ({ r, w: hud.plate({ view, name: r.name, color: COLORS[r.i] }) })), me: hud.plate({ view, name: '', hp: false, me: true }),
+        plates: rivals.map((r) => ({ r, w: hud.plate({ view, name: r.name, color: COLORS[r.i] }) })), me: hud.plate({ view, name: '', hp: false, me: true }), way: hud.arrow({ view, icon: 'flag', tone: 'gold', pin: true }), lost: 0, best: Infinity, top: -99,
       });
       if (alone) this.hud[k].place.remove();
     });
@@ -297,18 +300,26 @@ class TowerMode implements GameMode {
         this.marks[i] = f(r.state === 'home' ? H : r.motor.pos.y); const at = this.heroes[r.i].character.root.position; _v.set(at.x, at.y + 3, at.z); const d = _v.distanceTo(cam.position); _v.project(cam); w.at(_v.x, _v.y, d < 34 && _v.z < 1 && r.active && this.phase === 'race' && this.heroes[r.i].character.visible, clamp(11 / d, 0.45, 1));
       });
       const own = this.heroes[p.i].character; _v.copy(own.root.position); _v.y += 2.9; _v.project(cam); h.me.at(_v.x, _v.y, crowd && p.active && this.phase === 'race' && own.visible && _v.z < 1);
+      this.guide(p, h, cam);
       h.gauge.set({ you: f(p.motor.pos.y), lava: f(race.lava), rivals: this.marks, gap: p.motor.pos.y - race.lava });
       this.power(p, h, 'boots', p.boots / 10); this.power(p, h, 'magnet', p.magnet / 14); this.power(p, h, 'shield', p.shield / 14); this.power(p, h, 'jetpack', p.jet / 3); this.power(p, h, 'ice', race.frozen / 7);
       const hint = this.hints[k]; this.ctx.ui.prompt(this.t < hint.until && this.phase !== 'over' ? hint.text : null, k as 0 | 1);
     });
   }
   private readonly marks: number[] = [];
+  /** Somebody who gets no further for a while sees a flag over the next step. */
+  private guide(p: Runner, h: Hud, cam: THREE.Camera): void {
+    const now = this.race.time, playing = this.phase === 'race' && p.state === 'run'; if (!playing || p.best < h.best - 0.01 || p.highest > h.top + 1) { h.best = p.best; h.top = p.highest; h.lost = now; }
+    let to: NavNode | null = null; if (playing && now - h.lost > LOST) for (const l of p.node.links) if (l.brave < 0.5 && (!to || l.to.left < to.left)) to = l.to;
+    if (!to) { h.way.hide(); return; } topOf(to, now, _v); _v.y += 1.1; _v.project(cam); h.way.at(_v.x, _v.y, _v.z > 1);
+  }
   private power(p: Runner, h: Hud, kind: PowerKind, v: number): void { let w = h.rings.get(kind); if (v <= 0) { if (w) { w.remove(); h.rings.delete(kind); } return; } if (!w) { w = this.ctx.ui.hud.ring({ view: p.i as 0 | 1, icon: POWER[kind].icon, tone: POWER[kind].tone }); h.rings.set(kind, w); } w.set(Math.min(0.99, v)); }
   private sound(dt: number): void {
     if (!this.loops.length) return; let gap = 99; for (const p of this.people) if (p.active) gap = Math.min(gap, p.motor.pos.y - this.race.lava); const near = clamp(1 - gap / 26);
     this.loops[0].volume(this.phase === 'escape' ? 0.7 : near * near); this.loops[1].volume(this.phase === 'escape' ? 0.9 : this.race.surge > 0 ? 0.75 : near * near * 0.35); this.ctx.engine.post.heat = damp(this.ctx.engine.post.heat, this.race.frozen > 0 ? 0 : clamp(1.15 - gap / 12), 3, dt);
   }
 
+  earned(): number { return this.people.reduce((n, p) => n + p.coins, 0); }
   debugState(): Record<string, unknown> {
     const { race } = this; return { phase: this.phase, t: +race.time.toFixed(1), lava: +race.lava.toFixed(1), height: this.tower.height, frozen: +race.frozen.toFixed(1), crystals: race.crystals.map((c) => ({ got: c.got, p: c.p.toArray() })), eye: this.eyes[0]?.toArray().map((v) => +v.toFixed(1)),
       runners: race.runners.map((r) => ({ name: r.name, human: r.human, rank: r.rank, state: r.state, motor: r.motor.state, p: r.motor.pos.toArray().map((v) => +v.toFixed(2)), chunk: `${r.node.chunk}:${this.tower.section(r.node.chunk)?.def.id ?? 'top'}`, node: `${this.tower.section(r.node.chunk)?.b.nodes.indexOf(r.node)}`, left: +r.node.left.toFixed(1), hearts: r.hearts, coins: r.coins, place: r.place, burns: r.burns, falls: r.falls, home: +r.finishedAt.toFixed(1) })) };

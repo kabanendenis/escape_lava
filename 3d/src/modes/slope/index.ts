@@ -178,6 +178,7 @@ class Slope implements GameMode {
     const last = this.n === 3, tougher = Math.min(5, this.level + 1) as SkillLevel, next: ModeResult['next'] = !last ? { label: s('next', { name: s(`t${this.n + 1}` as Key) }), mode: 'slope', setup: { ...base, track: this.n + 1, level: this.n + 1, seed: undefined } } : this.level < 5 ? { label: s('again', { rank: rankName(tougher) }), mode: 'slope', setup: { ...base, track: 1, level: 1, difficulty: tougher, seed: undefined } } : undefined;
     return { mode: 'slope', setup: base, won: p <= 3, title: p === 1 ? s('winT') : p <= 3 ? s('podT') : s('endT'), subtitle: two && p === 1 ? s('p2win', { name: best.init.name }) : `${p <= 3 ? s(`place${p}` as Key) : s('placeN', { n: p })} · ${s(`t${this.n}` as Key)}`, coins: coins + prize, stars: p === 1 ? 3 : p <= 3 ? 2 : 1, rows, record: { board: `slope.t${this.n}`, value: ms, better: 'low', format: 'time' }, next };
   }
+  earned(): number { return this.seats.reduce((n, x) => n + x.me.coins, 0); }
   debugState(): Record<string, unknown> {
     const { sim } = this, r = this.seats[0].me, f = (x: number): number => +x.toFixed(1);
     return { phase: this.phase, t: f(sim.t), path: r.path, s: f(r.s), of: Math.round(this.track.finish), x: f(r.air ? r.X : r.x), v: f(r.v), air: r.air, mode: r.mode, stun: r.stun, trick: r.trick, drift: r.driftLv, boost: f(r.boostT), item: r.item, place: r.place, coins: r.coins, lava: f(r.prog - sim.ava), order: sim.order.map((o) => `${o.init.name}:${Math.round(o.prog)}${o.done ? '*' : ''}`).join(' '), wide: f(lipR(r.q)) };

@@ -37,7 +37,7 @@ export function guessTier(renderer: THREE.WebGLRenderer): QualityTier {
   if (/swiftshader|llvmpipe|software|basic render/i.test(gpu)) return 'low';
   if (phone) return /apple|adreno \(tm\) [78]|mali-g7[1-9]|immortalis/i.test(gpu) ? 'medium' : 'low';
   if (/hd graphics|uhd graphics|gma|mali-[4t]|adreno \(tm\) [3-5]|geforce (gt|gts|9|8)\d{0,3}m?\b/i.test(gpu)) return 'low';
-  if (/rtx|radeon rx [67-9]\d{3}|apple m[2-9]/i.test(gpu)) return 'high';
+  if (/rtx|gtx 1\d{3}|radeon rx [4-9]\d{2,3}|apple m[1-9]/i.test(gpu)) return 'high';
   return (navigator.hardwareConcurrency ?? 4) >= 6 ? 'high' : 'medium';
 }
 
@@ -158,6 +158,8 @@ export class App {
   /** Throw the current world away. */
   private drop(): void {
     const s = this.session; if (!s) return;
+    // Whatever was picked up stays with the player, also when the round is left or started again halfway.
+    if (s.started && !s.finished) { const n = Math.round(s.mode.earned?.() ?? 0); if (n > 0) { this.save.addCoins(n); this.save.commit(); } }
     this.session = null; this.engine.scene = null; this.engine.views = []; this.overlay = null; this.worldViews = null;
     try { s.mode.dispose(); } catch (e) { console.error(e); }
     this.ui.clear();

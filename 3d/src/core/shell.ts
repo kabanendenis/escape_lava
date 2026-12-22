@@ -97,7 +97,7 @@ export function createShell(app: App): Shell & { begin(): Promise<void> } {
       return { progress: (p) => l.progress(p), done: async () => { ui.play(true); await l.done(); } };
     },
     async pause(mode, setup) {
-      const r = await openPause(ui, { title: s(mode), save, restart: mode !== 'hub' }).result;
+      const r = await openPause(ui, { title: s(mode), save, restart: mode !== 'hub' && setup.variant !== 'free', island: mode !== 'hub' }).result;
       if (r === 'resume') app.resume(); else if (r === 'restart') void app.start(mode, setup); else void app.start('hub');
     },
     async result(o: Outcome) {
