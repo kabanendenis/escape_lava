@@ -156,3 +156,14 @@ Weapon ids, skins, boards and prices are in `core/catalog.ts`; the save in `core
 ### Growing in parallel
 The branch `feat/escape-lava-3d` is where everything comes together. `src/fx/*`, `src/ui/ui.ts`, `src/core/audio.ts`, `src/core/shell.ts` and `index.html` there may still be **stand-ins** (plain light, flat orange lava, silent audio, no UI). Never edit them and do not judge the final look by them. When you are told the real ones have landed, commit and run `git merge feat/escape-lava-3d`, then tune light, effects, sound and HUD with the real thing. Code against the APIs in this file from the start, so nothing has to change.
 Run a mode directly: `/?mode=<id>&level=1&difficulty=3&players=1&seed=1`. `window.__game.app` is the App; `__game.ff(seconds)` simulates without drawing, thousands of times faster than playing.
+
+### Setup options, records, results (fixed names)
+| Mode | `setup` the mode receives | record boards |
+|---|---|---|
+| tower | `variant` levels / endless / daily, `level` 1–12, `difficulty`, `players`, `seed` | `tower.l1`…, `tower.endless` (metres), `tower.daily.<yyyy-m-d>` (use `today()` from `ui/screens/setup`) |
+| slope | `variant` race / endless, `track` 1–3 (= `level`), `difficulty`, `players` | `slope.t1`…, `slope.endless` (metres) |
+| arena | `variant` match / cup / duel, `allies` 0–3 (bots beside the people), `enemies` 1–4, `difficulty`, `cup` 1–3, `versus`, `players` | `arena.cup` |
+| flood | `variant` levels / endless / free, `level` 1–8, `players` | `flood.l1`…, `flood.endless` (ms survived) |
+| dragon | `variant` hunt / fly / magnus, `difficulty`, `players` | `dragon.hunt`, `dragon.fly`, `dragon.magnus` (ms); taming sets `save.data.flags.dragon = true` |
+
+`stars` are kept per mode and `setup.level` (slope: put the track number into `level` as well). Times are milliseconds. Packs `heroes`, `skeletons`, `weapons` are always loaded before `init`.

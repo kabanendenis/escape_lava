@@ -12,7 +12,7 @@ import { Ui } from '../ui/ui';
 import { Fx } from '../fx/fx';
 import { patchMaterial } from '../fx/materials';
 import { loadMode } from '../modes/registry';
-import type { Ctx, GameMode, MenuKind, ModeId, ModeResult, ModeSetup, QualityTier } from './types';
+import type { Ctx, GameMode, MenuKind, ModeId, ModeResult, ModeSetup, QualityTier, View } from './types';
 
 export interface Outcome extends ModeResult { newRecord: boolean; newStars: number }
 export interface Shell {
@@ -46,6 +46,9 @@ export class App {
   private session: Session | null = null;
   private busy: Promise<void> | null = null;
   private queued: { mode: ModeId; setup: ModeSetup } | null = null;
+  /** Another scene shown instead of the world in a part of the window: the shop's stage. The world stands still behind it. */
+  overlay: { scene: THREE.Scene; camera: THREE.PerspectiveCamera; rect: { x: number; y: number; w: number; h: number }; update(dt: number): void } | null = null;
+  private worldViews: View[] | null = null;
   private readonly ear = new THREE.Vector3(); private readonly look = new THREE.Vector3();
 
   constructor(canvas: HTMLCanvasElement) {
@@ -73,6 +76,7 @@ export class App {
     setLang(s.lang);
     this.input.sensitivity = s.sensitivity; this.input.invertY = s.invertY;
     this.engine.shakeEnabled = s.shake > 0 && !s.calm;
+    this.ui.apply(s);
     this.audio.setVolumes({ music: s.music, sfx: s.sfx });
     const tier = s.quality === 'auto' ? guessTier(this.engine.renderer) : s.quality;
     if (tier !== this.engine.quality.tier) this.engine.setQuality(tier);
@@ -83,11 +87,14 @@ export class App {
     this.engine.run({
       poll: (dt) => { this.input.poll(dt); if (this.input.player(0).pressed('pause') || this.input.player(1).pressed('pause')) this.pause(); this.shell.update?.(dt); },
       fixed: (dt) => {
-        const s = this.session; if (!s?.started) return;
+        const s = this.session; if (!s?.started || this.overlay) return;
         s.ctx.physics.beginStep(); s.mode.fixedUpdate(dt); s.ctx.physics.step();
       },
       frame: (dt, alpha) => {
         const s = this.session; if (!s) return;
+        const o = this.overlay;
+        if (o) { if (!this.worldViews) this.worldViews = this.engine.views; this.engine.scene = o.scene; this.engine.views = [{ camera: o.camera, ...o.rect }]; this.engine.fitViews(); o.update(dt); return; }
+        if (this.worldViews) { this.engine.scene = s.ctx.scene; this.engine.views = this.worldViews; this.worldViews = null; this.engine.fitViews(); }
         s.ctx.physics.interpolate(alpha); s.mode.update(dt, alpha); this.input.clearLook();
         const cam = this.engine.views[0]?.camera; if (!cam) return;
         s.ctx.fx.update(dt, cam);
@@ -145,9 +152,9 @@ export class App {
   /** Throw the current world away. */
   private drop(): void {
     const s = this.session; if (!s) return;
-    this.session = null; this.engine.scene = null; this.engine.views = [];
+    this.session = null; this.engine.scene = null; this.engine.views = []; this.overlay = null; this.worldViews = null;
     try { s.mode.dispose(); } catch (e) { console.error(e); }
-    this.ui.reset();
+    this.ui.clear();
     this.wipe(s.ctx.scene, s.ctx.physics, s.ctx.fx);
   }
   private wipe(scene: THREE.Scene, physics: Physics, fx: Fx): void {

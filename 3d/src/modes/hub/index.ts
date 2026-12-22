@@ -142,7 +142,10 @@ class Hub implements GameMode {
   }
 
   start(): void { this.live = true; this.ctx.audio.music('hub'); this.portalWait = 0.6; }
-  signal(name: string): void { if (name === 'play') this.farGoal = 0; }
+  signal(name: string): void {
+    if (name === 'play') this.farGoal = 0;
+    if (name === 'dressed') { const e = this.ctx.save.data.equipped, f = this.me.fighter!; f.weapon = weaponFor(e.weapon); this.me.redress({ skin: e.skin, decorations: this.worn() }); this.me.character.anim.once('Cheering', { seconds: 1.4 }); this.ctx.fx.burst('level_up', this.me.motor.pos); }
+  }
   private circle(dt: number, camera: THREE.PerspectiveCamera): void {
     this.farT += dt * 0.055; this.far = this.farGoal > this.far ? 1 : Math.max(0, this.far - dt / 2.4); if (this.far <= 0) return;
     const a = Math.PI + Math.sin(this.farT) * 0.95, r = 96, k = 1 - Math.pow(1 - this.far, 3) * (this.far < 1 ? 1 : 0), e = this.far * this.far * (3 - 2 * this.far); void k;
@@ -196,7 +199,7 @@ class Hub implements GameMode {
     if (this.live && !this.open && !this.flight && this.far <= 0) {
       for (const g of this.gates) if (this.portalWait <= 0 && Math.abs(m.pos.y - g.pos.y) < 4) { const dx = m.pos.x - g.pos.x, dz = m.pos.z - g.pos.z, along = dx * Math.sin(g.yaw) + dz * Math.cos(g.yaw), side = dx * Math.cos(g.yaw) - dz * Math.sin(g.yaw); if (Math.abs(along) < 0.75 && Math.abs(side) < 2.3) { void this.enter(g); break; } }
       let best: Spot | null = null, bd = 1e9; for (const p of this.spots) { const d = Math.hypot(m.pos.x - p.x, m.pos.z - p.z); if (d < p.r && d < bd && Math.abs(m.pos.y - p.y) < 3.5) { best = p; bd = d; } }
-      if (best !== this.current && !this.open) { this.current = best; this.ctx.ui.prompt(best ? s(best.prompt) : null); }
+      if (best !== this.current && !this.open) { this.current = best; this.ctx.ui.prompt(best ? `${this.ctx.ui.device === 'gamepad' ? 'Y' : 'E'} — ${s(best.prompt)}` : null); }
     }
   }
   private npc(n: Npc, dt: number): void {
@@ -234,7 +237,7 @@ class Hub implements GameMode {
     this.me.draw(dt, alpha, this.eye); for (const n of this.npcs) n.hero.draw(dt, alpha, this.eye);
     this.kit.update(dt); tickDiscs(now); fx.followShadow(this.me.character.root.position);
     for (const g of this.gates) { g.near = damp(g.near, clamp(1 - (this.me.motor.pos.distanceTo(g.pos) - 3) / 9), 5, dt); g.disc.material.uniforms.power.value = g.near; const k = 1 + g.near * 0.05 + Math.sin(now * 2 + g.pos.x) * 0.012; g.disc.scale.set(k, k, 1); }
-    for (const l of this.signs) { const d = l.sprite.position.distanceTo(this.eye); l.sprite.position.y = l.at.y + Math.sin(now * 1.3 + l.at.x) * 0.18; l.sprite.scale.set(l.width, l.sprite.scale.y * (l.width / l.sprite.scale.x), 1).multiplyScalar(clamp(d / 34, 0.72, 1.7)); (l.sprite.material as THREE.SpriteMaterial).opacity = clamp((d - 4) / 5); }
+    for (const l of this.signs) { const d = l.sprite.position.distanceTo(this.eye); l.sprite.position.y = l.at.y + Math.sin(now * 1.3 + l.at.x) * 0.18; l.sprite.scale.set(l.width, l.sprite.scale.y * (l.width / l.sprite.scale.x), 1).multiplyScalar(clamp(d / 34, 0.72, 1.7)); (l.sprite.material as THREE.SpriteMaterial).opacity = clamp((d - 4) / 5) * (1 - this.far); }
     for (const c of this.cookies) if (!c.got) { c.o.rotation.y = now * 1.8 + c.i; c.o.children[0].position.y = Math.sin(now * 2.4 + c.i) * 0.14; }
     this.smoke -= dt; if (this.smoke <= 0) { this.smoke = 0.22; fx.burst('smoke_puff', this.train.chimney, { count: 1, scale: 0.8 }); }
     if (this.flight && this.flight.t > 0) fx.burst('dash', this.me.character.root.position, { count: 2 });

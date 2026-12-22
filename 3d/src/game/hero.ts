@@ -12,7 +12,7 @@ export interface HeroOptions extends CharacterOptions { at: THREE.Vector3Like; y
 const STEP: Record<string, SfxName> = { stone: 'step_stone', metal: 'step_stone', ice: 'step_snow', snow: 'step_snow', grass: 'step_grass', sand: 'step_grass', wood: 'step_wood' };
 
 export class Hero {
-  readonly motor: CharacterMotor; readonly character: Character; readonly camera: FollowCamera | null;
+  readonly motor: CharacterMotor; character: Character; readonly camera: FollowCamera | null;
   readonly intent: MoveIntent = emptyIntent();
   fighter: Fighter | null = null;
   /** Called after the built-in sounds and dust. */
@@ -34,6 +34,11 @@ export class Hero {
       else if (e === 'climb') audio.sfx('grab_ledge', { at, volume: vol * 0.7 });
       this.onMotor?.(e, p);
     };
+  }
+  /** Another skin or hat without leaving the spot. */
+  redress(o: CharacterOptions): void {
+    const old = this.character; this.character = new Character(this.ctx, o); old.dispose();
+    if (this.fighter) { this.fighter.character = this.character; this.fighter.equip(this.fighter.weapon); }
   }
   draw(dt: number, alpha: number, eye?: THREE.Vector3): void { this.character.update(dt, alpha, this.motor, eye); }
   dispose(): void { this.character.dispose(); this.motor.dispose(); }
