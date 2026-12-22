@@ -3,7 +3,7 @@ import { createShell } from './core/shell';
 import type { ModeId, ModeSetup } from './core/types';
 
 declare global {
-  interface Window { __ready?: boolean; __game?: Record<string, unknown> }
+  interface Window { __ready?: boolean; __failed?: string; __game?: Record<string, unknown> }
 }
 /** ?mode=tower&level=3&difficulty=5&players=2&seed=1 starts a mode at once: for checks, and for a link straight to a level. */
 function fromUrl(): { mode: ModeId; setup: ModeSetup } | null {
