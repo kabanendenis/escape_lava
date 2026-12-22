@@ -76,7 +76,7 @@ export class Endless extends Level {
       if (q.on || (i < CRATES ? left <= 0 : h <= 0)) return; const m = g.miners[i % g.miners.length].motor.pos; let ok = false;
       for (let k = 0; k < 14 && !ok; k++) { const a = g.rng.next() * 6.283, d = 5 + g.rng.next() * 13, x = Math.floor(clamp(m.x + Math.cos(a) * d, 3, N - 4)), z = Math.floor(clamp(m.z + Math.sin(a) * d, 3, N - 4)), y = w.heightAt(x, z); if (y > w.seaLevel + 1 && y < m.y + 9 && y > m.y - 14) { q.p.set(x + 0.5, Math.min(y + 26, 110), z + 0.5); ok = true; } }
       if (!ok) q.p.set(m.x, Math.min(m.y + 24, 112), m.z); q.on = true; if (i < CRATES) left--; else h--;
-    }); g.sfx('sleigh_bells' as 'bell', null, 0.6);
+    }); g.sfx('chest', null, 0.6);
   }
   private loot(m: Miner): void {
     const g = this.g, k = g.rng.next(), give = (id: number, n: number, name: Key): void => { m.give(id, n); g.ctx.ui.toast(g.text('giftItems', { what: g.text(name), n }), { icon: 'gift', tone: 'good' }); }; m.give(B.cobble, 12);

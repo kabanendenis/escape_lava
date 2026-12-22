@@ -89,12 +89,12 @@ export class Miner {
     }
     return false;
   }
-  /** Two on one keyboard: nobody has a mouse. The block in front at chest, foot, head height is meant; standing still, the one below. */
+  /** Two on one keyboard: nobody has a mouse. The block in front at chest, foot, head height is meant; standing still, the floor in front: steps, never a shaft under the own feet. */
   private assistAim(fx: number, fy: number, fz: number, still: boolean): void {
     const { motor: m, hit: h, spot: p, game: g } = this, w = g.world, sx = Math.sin(m.yaw), sz = Math.cos(m.yaw), up = this.intent.jumpHeld;
     const look = (x: number, y: number, z: number): boolean => { const id = w.get(x, y, z); if (!id || (!SOLID[id] && !isTorch(id) && !isLadder(id)) || HARDNESS[id] === Infinity) return false; h.hit = true; h.id = id; h.x = x; h.y = y; h.z = z; h.nx = h.nz = 0; h.ny = 1; h.px = x + 0.5; h.py = y + 0.5; h.pz = z + 0.5; this.aiming = true; return true; };
     h.hit = false; const ax = Math.floor(m.pos.x + sx * 0.95), az = Math.floor(m.pos.z + sz * 0.95), bx = Math.floor(m.pos.x + sx * 1.9), bz = Math.floor(m.pos.z + sz * 1.9), wait = still && this.intent.attackHeld;
-    if (up && (look(fx, fy + 2, fz) || look(fx, fy + 3, fz))) { /* digging up */ } else if (!look(ax, fy + 1, az) && !look(ax, fy, az) && !look(bx, fy + 1, bz) && !look(bx, fy, bz)) { if (wait || still) look(ax, fy - 1, az) || look(fx, fy - 1, fz); }
+    if (up && (look(fx, fy + 2, fz) || look(fx, fy + 3, fz))) { /* digging up */ } else if (!look(ax, fy + 1, az) && !look(ax, fy, az) && !look(bx, fy + 1, bz) && !look(bx, fy, bz)) { if (wait || still) look(ax, fy - 1, az); }
     const item = this.slot; if (!item || !isBlock(item.id)) return;
     if (up || !m.grounded) { this.pillar(fx, fz); if (p.on) return; }
     if (this.bridge(sx, sz)) return;

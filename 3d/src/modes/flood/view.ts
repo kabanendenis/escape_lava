@@ -22,6 +22,8 @@ export class ShoulderView {
     const m = miner.motor; m.at(alpha, _p); const duo = this.auto;
     if (input) { const { x, y } = input.look; this.yaw = wrapAngle(this.yaw - x); this.pitch = clamp(this.pitch + y, -1.5, 1.5); this.idle = x || y ? 0 : this.idle + dt; input.look.x = input.look.y = 0; }
     if (duo && this.idle > 0.8 && m.pace > 0.2) { const diff = wrapAngle(m.yaw - this.yaw), side = Math.abs(Math.sin(diff)); if (Math.abs(diff) < 2.6) this.yaw = dampAngle(this.yaw, m.yaw, 0.6 + side * 1.6, dt); this.pitch = damp(this.pitch, 0.5, 1, dt); }
+    // No room behind the back: look from above. In a pit that shows everything, in a tunnel the eyes take over.
+    if (duo && this.idle > 0.8 && this.dist < 4.2) this.pitch = damp(this.pitch, 1.15, 2.4, dt);
     // Steps and small hops are eased, falls are followed.
     this.y = Math.abs(_p.y - this.y) > 6 ? _p.y : damp(this.y, _p.y, m.grounded || m.climbing ? 15 : 34, dt);
     const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch), sx = Math.sin(this.yaw), sz = Math.cos(this.yaw); _d.set(sx * cp, -sp, sz * cp); _r.set(-sz, 0, sx);

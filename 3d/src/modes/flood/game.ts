@@ -103,6 +103,7 @@ export class Game {
   placed(m: Miner, x: number, y: number, z: number, id: number): void { _v.set(x + 0.5, y + 0.5, z + 0.5); this.sfx('place_block', _v, 0.8, FALLS[id] ? 0.85 : 1); if (Number.isFinite(m.slot?.n)) this.hudDirty = true; this.onPlaced?.(m, x, y, z, id); }
 
   // ---- things in the hand ------------------------------------------------------------------------------------------
+  private ouch = -99;
   useItem(m: Miner, item: Slot): void {
     if (this.onItem?.(m, item.id)) { this.hudDirty = true; return; }
     if (item.id === BOOM) { if (this.detonate()) this.sfx('ui_click', null); else this.sfx('ui_denied', null, 0.6); m.swing(0.3); return; }
@@ -160,7 +161,7 @@ export class Game {
     if (this.level.fallen(m)) return;
     m.falls++; this.respawns++; const at = m.lastSafe() ?? this.level.haven?.(m) ?? (this.level.deep ? null : this.highest(m.motor.pos)); this.sfx('ko', m.motor.pos, 0.8);
     if (!at) { this.level.drowned?.(m); return; }
-    this.ctx.fx.burst('smoke_puff', m.motor.pos); m.motor.teleport(at); m.hearts = m.maxHearts; m.invuln = 3; this.ctx.fx.burst('portal', at as THREE.Vector3); this.hudDirty = true; this.ctx.ui.toast(s('again'), { icon: 'heart', tone: 'bad' });
+    this.ctx.fx.burst('smoke_puff', m.motor.pos); m.motor.teleport(at); m.hearts = m.maxHearts; m.invuln = 3; this.ctx.fx.burst('portal', at as THREE.Vector3); this.hudDirty = true; if (this.time - this.ouch > 9) { this.ouch = this.time; this.ctx.ui.toast(s('again'), { icon: 'heart', tone: 'bad' }); }
   }
   /** Highest dry ground around a point. */
   highest(p: THREE.Vector3, r = 26): THREE.Vector3 | null {

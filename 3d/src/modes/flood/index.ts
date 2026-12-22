@@ -26,7 +26,7 @@ import { s } from './strings';
 /** Light of the sky and from the ground for the block shader, matched by eye to the presets of fx/sky.ts. */
 const AMBIENT: Record<string, { sky: string; bounce: string; k: number }> = {
   islandDay: { sky: '#7fa9d8', bounce: '#a08562', k: 0.62 }, sunset: { sky: '#8a8fc0', bounce: '#a06a52', k: 0.95 }, volcano: { sky: '#9a94b8', bounce: '#b0603c', k: 0.92 },
-  night: { sky: '#6f8cc8', bounce: '#54688c', k: 0.8 }, snow: { sky: '#8fb4e6', bounce: '#9fb2cc', k: 0.62 }, crater: { sky: '#8a94b8', bounce: '#b06040', k: 0.8 },
+  night: { sky: '#6f8cc8', bounce: '#54688c', k: 1.05 }, snow: { sky: '#8fb4e6', bounce: '#9fb2cc', k: 0.62 }, crater: { sky: '#8a94b8', bounce: '#b06040', k: 0.8 },
 };
 const _v = new THREE.Vector3(), _e = new THREE.Vector3();
 
@@ -61,8 +61,8 @@ class Flood implements GameMode {
   /** Shadows only have to be sharp around the hero; a small box also keeps the triangles down. */
   private shadowBox(): void { const c = this.ctx.fx.sun.shadow; void c; }
   start(): void {
-    const { ctx, spec } = this; ctx.audio.music('flood'); ctx.audio.intensity(0); this.lavaLoop = ctx.audio.loop('lava_loop', { volume: 0 }); this.rumble = ctx.audio.loop('rumble_loop', { volume: 0 });
-    ctx.ui.banner(s(spec.name).toUpperCase(), { sub: s(spec.line), tone: 'gold', seconds: 3.4 }); if (spec.id <= 2) this.hud.help(this.level instanceof Free); if (!HEADLESS) ctx.ui.touch.setIcon('attack', 'pickaxe'); if (!HEADLESS) ctx.ui.touch.setIcon('use', 'block');
+    const { ctx, spec, g } = this; ctx.audio.music('flood'); ctx.audio.intensity(0); this.lavaLoop = ctx.audio.loop('lava_loop', { volume: 0 }); this.rumble = ctx.audio.loop('rumble_loop', { volume: 0 });
+    ctx.ui.banner(s(spec.name).toUpperCase(), { sub: s(spec.line), tone: 'gold', seconds: 3.4 }); if (spec.id <= 2 || g.miners.length > 1) this.hud.help(this.level instanceof Free); if (!HEADLESS) ctx.ui.touch.setIcon('attack', 'pickaxe'); if (!HEADLESS) ctx.ui.touch.setIcon('use', 'block');
   }
 
   // ---- sixty times a second ----------------------------------------------------------------------------------------
@@ -77,7 +77,7 @@ class Flood implements GameMode {
       if (this.pilot) continue;
       const keysOnly = g.miners.length > 1 && p.device === 'keys'; m.assist = keysOnly; v.auto = keysOnly; readIntent(p, v.yaw, w); if (p.device === 'touch') { w.block = p.held('use'); w.use = false; }
       if (p.pressed('next')) m.select(m.at + 1); if (p.pressed('prev')) m.select(m.at - 1);
-      if (p.peek('recenter') && !keysOnly && p.pressed('recenter')) { if (p.device === 'pad') v.first = !v.first; else m.pick(); }
+      if (p.pressed('recenter')) { if (keysOnly) m.select(m.at + 1); else if (p.device === 'pad') v.first = !v.first; else m.pick(); }
       this.level.input(m, p, dt); if (p.pressed('item') && !g.over) this.level.item(m);
     }
     if (this.pilot) this.pilot(g, dt);
@@ -115,7 +115,7 @@ class Flood implements GameMode {
     const { g, ctx, world } = this; if (!this.ready) return;
     if (this.endT > 0) this.flight(); else for (const v of this.views) { const m = g.miners[this.views.indexOf(v)]; if (this.pilot && dt) v.follow(m.look, dt); v.update(dt, alpha, m, ctx.input.player(m.index as 0 | 1)); }
     const cam = this.views[0].camera; if (this.spy) { const q = this.spy; cam.position.set(q[0], q[1], q[2]); cam.lookAt(q[3], q[4], q[5]); this.hud.finale(true); }
-    for (let i = 0; i < g.miners.length; i++) { const m = g.miners[i]; m.body.update(dt, alpha, m.motor.asMotor, cam.position); m.body.root.visible = !this.level.gone(m) && (this.endT > 0 || this.views[i].inside < 0.6 || this.views.length > 1); m.body.ghost = m.invuln > 0 && m.invuln < 50 && Math.floor(g.time * 12) % 2 === 0; }
+    for (let i = 0; i < g.miners.length; i++) { const m = g.miners[i]; m.body.update(dt, alpha, m.motor.asMotor, cam.position); const inside = this.endT <= 0 && this.views[i].inside >= 0.6; m.body.root.visible = !this.level.gone(m) && (!inside || this.views.length > 1); if (this.views.length > 1 && inside !== this.within[i]) this.hideFromSelf(i, inside); m.body.ghost = m.invuln > 0 && m.invuln < 50 && Math.floor(g.time * 12) % 2 === 0; }
     for (const f of g.folk) f.body.update(dt, alpha, f.motor.asMotor, cam.position);
     for (const r of g.rivals) if (r.away < 9) r.m.body.update(dt, alpha, r.m.motor.asMotor, cam.position); else r.m.body.visible = false;
     for (const r of g.raiders) if (r.active) r.body.update(dt, alpha, r.motor.asMotor, cam.position);
@@ -123,6 +123,9 @@ class Flood implements GameMode {
     const a = g.tide.alarm, u = world.uniforms.uTide.value; u.set(g.tide.next + 0.02, damp(u.y, a > 0.05 && !g.over ? Math.min(1, a * 1.25) : 0, 3, dt));
     g.miners[0]?.motor.at(alpha, _v); world.update(dt, alpha, cam, _v); ctx.fx.followShadow(_v, 34); this.mood(dt, cam); this.hud.draw(this.cams, dt);
   }
+  private within = [false, false];
+  /** Looking through the own eyes: the friend still sees the body, the owner does not. */
+  private hideFromSelf(i: number, on: boolean): void { this.within[i] = on; const l = on ? i + 1 : 0; this.g.miners[i].body.root.traverse((o) => o.layers.set(l)); this.views[1 - i].camera.layers.enable(i + 1); }
   private flight(): void {
     const f = this.level.focus, t = this.endT, k = smooth(Math.min(1, t / 2.2)), a = Math.atan2(this.from.x - f.x, this.from.z - f.z) + t * 0.14 * (this.g.over?.won ? 1 : 0.5), r = this.level.view, c = this.views[0].camera; let y = f.y + r * 0.42; const x = f.x + Math.sin(a) * r, z = f.z + Math.cos(a) * r; y = Math.max(y, this.world.heightAt(x, z) + 3);
     c.position.lerpVectors(this.from, _v.set(x, y, z), k); _e.lerpVectors(this.fromLook, f, k); c.lookAt(_e);
