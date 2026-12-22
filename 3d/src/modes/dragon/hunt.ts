@@ -65,8 +65,8 @@ export class Hunt implements Variant {
   }
   private widgets(): void {
     const { hud } = this.ctx.ui; this.hud?.remove(); for (const a of this.arrows) a.remove(); this.arrows = [];
-    this.hud = hud.boss({ name: s('iskra'), portrait: 'dragon_wild', phases: 3, view: this.n > 1 ? 'both' : 0 }); this.hud.set(this.boss.hp / 100, this.phase - 1);
-    for (const p of this.players) { p.hud(); this.arrows.push(hud.arrow({ view: p.id, portrait: 'dragon_wild', tone: 'lava' })); }
+    this.hud = hud.boss({ name: s('iskra'), portrait: 'dragon', phases: 3, view: this.n > 1 ? 'both' : 0 }); this.hud.set(this.boss.hp / 100, this.phase - 1);
+    for (const p of this.players) { p.hud(); this.arrows.push(hud.arrow({ view: p.id, portrait: 'dragon', tone: 'lava' })); }
   }
   private views(): void { this.ctx.engine.setViews(this.players.map((p) => p.cam.camera)); this.ctx.ui.hud.layout(this.n > 1 ? this.ctx.engine.views : null); }
   /** A word at the right moment, not more often than needed. */
