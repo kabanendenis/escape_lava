@@ -66,7 +66,7 @@ export const TIPS: { ru: string; en: string }[] = [
   { ru: 'Легенды почти не ошибаются. Но почти.', en: 'Legends almost never slip up. Almost.' },
   { ru: 'Упал? Самое время попробовать другой путь.', en: 'Fell down? A good moment to try another way.' },
   { ru: 'Монеты блестят там, куда страшно прыгать.', en: 'Coins shine where it is scary to jump.' },
-  { ru: 'Три кристалла получает тот, кто почти не падал.', en: 'Three crystals go to those who hardly fell.' },
+  { ru: 'В башне спрятаны тайники. Смотри по сторонам!', en: 'The tower hides secrets. Look around!' },
   { ru: 'Играть вдвоём веселее. Проигрывать тоже.', en: 'Playing together is more fun. So is losing.' },
   { ru: 'Дракон не злой. Он просто не завтракал.', en: 'The dragon is not angry. It just missed breakfast.' },
   { ru: 'Блок вовремя, и удар вернётся сопернику.', en: 'Block at the right moment and the hit goes back.' },

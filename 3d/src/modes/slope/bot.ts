@@ -8,6 +8,8 @@ export interface Brain { seed: number; think: number; aim: number; dodge: number
 export const newBrain = (): Brain => ({ seed: 0, think: 0, aim: 0, dodge: 0, dodgeT: 0, pace: 1, start: 0, fork: -1, trickPlan: 0, hold: 0, oops: 0, oopsX: 0, hop: 0, driftFor: 0, boxLane: 0 });
 
 const PACE = [0.75, 0.77, 0.86, 0.93, 1];
+/** Metres of lead for the full discount, and the discount. */
+const EASY = [[900, 0.03], [250, 0.15], [900, 0.08]];
 const q1 = new Spot(), _d: Danger = { ds: 0, x: 0, y: 0, on: 0, spin: 0 };
 
 export function drive(sim: Sim, r: Rider, dt: number): void {
@@ -20,7 +22,8 @@ export function drive(sim: Sim, r: Rider, dt: number): void {
 
   // --- pace: a Noob does not press on. Nobody ever gets more push than a person has.
   let pace = PACE[lv - 1];
-  if (lv <= 2) { const h = human(sim); if (h) pace *= 1 + clamp((h.prog - r.prog) / 900, -0.03, 0.03); }
+  // Up to Pros they look back: whoever fell behind keeps rivals in sight, and sometimes wins against Fighters.
+  if (lv <= 3) { const h = human(sim); if (h) pace *= 1 + clamp((h.prog - r.prog) / EASY[lv - 1][0], -EASY[lv - 1][1], lv === 3 ? 0 : 0.03); }
   b.pace = pace;
 
   const see = 8 + r.v * (0.38 + 0.1 * k.predict), rx = r.air ? r.X : r.x;
@@ -113,7 +116,8 @@ export function drive(sim: Sim, r: Rider, dt: number): void {
   if (r.item && !r.helpless && r.path >= 0) { if (useNow(sim, r, near)) { c.use = rng.chance(0.05 + k.items * k.items * 0.5); c.back = r.item === 'snowball' && r.place === 1; } }
 }
 
-function human(sim: Sim): Rider | null { for (const r of sim.riders) if (r.human) return r; return null; }
+/** The person who is furthest down the slope. */
+function human(sim: Sim): Rider | null { let best: Rider | null = null; for (const r of sim.riders) if (r.human && (!best || r.prog > best.prog)) best = r; return best; }
 function slipperNear(sim: Sim, r: Rider): boolean { for (const s of sim.shots) if (s.on && s.kind === 'slipper' && s.target === r.id && s.path === r.path && !s.back) { const d = (r.s - s.s) / Math.max(5, s.v - r.v); if (d > 0 && d < 0.42) return true; } return false; }
 
 function useNow(sim: Sim, r: Rider, near: number): boolean {

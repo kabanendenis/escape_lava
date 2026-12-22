@@ -23,7 +23,7 @@ const s = defineStrings({
     failTitle: 'Something went wrong', failText: 'This world did not load. Back to the island.', giftHint: 'There is something for you under the tree', giftCoins: '+100 coins! Enough for your first skin', level: 'Level {n}',
     floodS: 'Dig, build and hold back the lava', f1: 'Challenges', f2: 'Survival', f2h: 'Lava comes in waves. How long can you last?', f3: 'Free building', f3h: 'Build whatever you like. Switch the lava on when you are ready.',
     dragonS: 'Beat it, tame it, fly', d1: 'Fight the dragon', d1h: 'Spark guards the mountain. Win fairly and she becomes a friend.', d2: 'Flight', d2h: 'Ride Spark through the rings above the volcano.', d3: 'Battle with Magnus', d3h: 'The lava giant is awake. Get on the dragon!',
-    t1: 'Ash Run', t2: 'Ice Ridge', t3: 'Gold Mine', daily: 'Run of the day', endless: 'Endless', track: 'Track {n}', cup: 'Championship', m: 'm', best: 'Best result',
+    t1: 'Ash Descent', t2: 'Ice Ridge', t3: 'Gold Mine', daily: 'Run of the day', endless: 'Endless', track: 'Track {n}', cup: 'Championship', m: 'm', best: 'Best result',
   },
 });
 /** The shop's stage. Written separately; the shop works without it. */

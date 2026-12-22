@@ -21,7 +21,7 @@ export class View {
     for (const m of humans) {
       const view = m.spec.human as ViewId, e: Eye = { man: m, view, bar: hud.bar({ view, zone: 'bl', label: m.spec.name, max: m.f.maxHp, icon: 'heart', portrait: m.spec.skin, tone: 'lava' }), dash: hud.ring({ view, zone: 'br' }), combo: hud.combo({ view, zone: 'r' }), hits: 0, hitAt: -9, plates: new Map(), arrows: new Map(), still: 9, watching: null, watchAt: -9 };
       for (const o of fight.men) if (o !== m) { e.plates.set(o, hud.plate({ view, name: o.spec.name, color: this.color(o, m) })); if (o.team !== m.team) e.arrows.set(o, hud.arrow({ view, portrait: o.spec.skin || 'basalt_guardian', color: this.color(o, m) })); }
-      const cam = m.hero.camera!; cam.auto = 0; cam.pitch = 0.42; cam.distance = split ? fight.arena.view + 1 : fight.arena.view; cam.height = 1.7; this.eyes.push(e);
+      const cam = m.hero.camera!; cam.auto = 0; cam.pitch = 0.42; cam.distance = split ? fight.arena.view + 1 : fight.arena.view; cam.height = 1.7; cam.air = fight.arena.air; this.eyes.push(e);
     }
     this.play();
   }

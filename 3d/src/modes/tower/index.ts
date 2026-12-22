@@ -155,7 +155,7 @@ class TowerMode implements GameMode {
   private goals = ''; private get par(): string { const p = this.plan.par; return `${Math.floor(p / 60)}:${String(p % 60).padStart(2, '0')}`; }
   private go(): void {
     if (this.phase === 'race') return; this.phase = 'race'; this.race.running = true; this.startAt = this.race.time; this.ctx.ui.hud.show(true);
-    if (this.goals) this.ctx.ui.toast(this.goals, { icon: 'trophy', tone: 'info' });
+    if (this.variant === 'levels' && this.hearts > heartsFor(this.level, 0)) this.ctx.ui.toast(s('mercy'), { icon: 'heart', tone: 'good' }); else if (this.goals) this.ctx.ui.toast(this.goals, { icon: 'trophy', tone: 'info' });
   }
   private flight(dt: number): void {
     // One look at the whole tower on the way down to the hero.

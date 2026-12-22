@@ -47,6 +47,7 @@ export abstract class Arena {
   /** Lava surface: base, now and where it goes. */ protected base = -5; level = -5;
   /** Beyond this radius the spring walls stand. */ radius = 14;
   /** Camera distance that shows this place well. */ view = 10.4;
+  /** Free air round the middle: beyond it stand trees, walls and the audience. */ air = 0;
   protected time = 0;
   constructor(protected readonly d: ArenaDeps, half = 18) { this.nav = new Nav(d.ctx.physics, half); d.ctx.scene.add(this.group); }
   abstract build(): void;

@@ -20,6 +20,8 @@ export class FollowCamera {
   focus: THREE.Vector3 | null = null;
   /** Extra FOV from speed, set by the mode, 0..1. */
   rush = 0;
+  /** Radius of free air round the world's middle (0 = no limit). Where the scenery begins, the camera climbs over it instead of backing into it. */
+  air = 0;
   private readonly at = new THREE.Vector3();
   private readonly slide = new THREE.Vector3();
   private dist = 9.5; private idle = 9; private groundY = 0; private rushNow = 0; private seed = Math.random() * 100;
@@ -58,7 +60,11 @@ export class FollowCamera {
     else { const lag = Math.min(3.2, this.dist * 0.32); if (_t.y > this.groundY + lag) this.groundY = damp(this.groundY, _t.y - lag, 9, dt); } // a near camera must not lose the hero over the top edge
     this.at.x = damp(this.at.x, _t.x, 20, dt); this.at.z = damp(this.at.z, _t.z, 20, dt); this.at.y = damp(this.at.y, this.groundY, 14, dt);
 
-    const heroY = _t.y, cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
+    const heroY = _t.y; let cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
+    if (this.air > 0) {
+      const ux = -Math.sin(this.yaw), uz = -Math.cos(this.yaw), b = this.at.x * ux + this.at.z * uz, c = this.at.x * this.at.x + this.at.z * this.at.z - this.air * this.air, room = c < 0 ? Math.sqrt(b * b - c) - b : 0;
+      if (this.distance * cp > room) { cp = Math.min(cp, Math.max(room / this.distance, 0.5)); sp = Math.sqrt(1 - cp * cp); }
+    }
     _d.set(-Math.sin(this.yaw) * cp, sp, -Math.cos(this.yaw) * cp);
     _t.copy(this.at); _t.y += this.height;
     let want = this.distance * (1 + Math.max(0, this.pitch - 0.5) * 0.25);

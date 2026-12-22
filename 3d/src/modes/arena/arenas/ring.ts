@@ -17,7 +17,7 @@ export class Ring extends Arena {
   readonly id = 'ring' as const; readonly env = 'sunset'; static override packs: PackId[] = ['heroes', 'skeletons', 'weapons', 'platformer', 'dungeon', 'nature'];
   private inner!: Slabs; private outer!: Slabs; private crowd: Crowd | null = null; private king!: Character; private readonly order: number[] = []; private readonly orderA: number[] = [];
   private spinner!: THREE.Group; private spin!: Hazard; private spinAngle = 0; private spinUp = 0; private readonly fires: { stop?(): void }[] = [];
-  constructor(d: ArenaDeps) { super(d, 16.8); this.radius = R2; }
+  constructor(d: ArenaDeps) { super(d, 16.8); this.radius = R2; this.air = 21.5; }
 
   build(): void {
     const { ctx, kit, rng } = this.d; this.base = -4.6;
