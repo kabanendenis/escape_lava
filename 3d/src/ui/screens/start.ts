@@ -35,13 +35,16 @@ export function openLoading(ui: Ui, o: { title?: string; tip?: string } = {}): L
   return { el: scr.el, progress: (v) => { p = Math.max(p, Math.min(1, v)); draw(); }, done: async () => { p = 1; draw(); clearInterval(spin); await new Promise((ok) => setTimeout(ok, ui.instant ? 0 : 260)); scr.close(); } };
 }
 
+/** Children type without the shift key, and the letter greets them by this name. */
+const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+
 export function openName(ui: Ui, o: { name?: string; lang?: Lang } = {}): ScreenHandle<{ name: string; lang: Lang }> {
   let name = o.name || DEFAULT_NAME; if (o.lang) setLang(o.lang);
   return ui.screens.show<{ name: string; lang: Lang }>({ name: 'name', build: (c) => {
     const input = h('input', { type: 'text', maxlength: 14, value: name, 'data-f': true, 'data-k': 'name', 'data-first': true, 'data-enter': 'go', enterkeyhint: 'go', spellcheck: 'false', autocomplete: 'off', 'aria-label': t('whoAreYou'), oninput: () => { name = input.value; } });
     return [panel('fit center p-name', h('h1', null, t('hello')), h('label', { class: 'field' }, span('', t('whoAreYou')), input), h('p', { class: 'dim' }, t('nameHint')),
       picker<Lang>(ui, t('language'), [{ v: 'ru', label: 'Русский' }, { v: 'en', label: 'English' }], getLang(), (l) => setLang(l), { k: 'lang' }),
-      btn(ui, t('letsGo'), () => c.close({ name: cleanName(name) || DEFAULT_NAME, lang: getLang() }), { primary: true, icon: 'play', k: 'go' }))];
+      btn(ui, t('letsGo'), () => c.close({ name: capital(cleanName(name)) || DEFAULT_NAME, lang: getLang() }), { primary: true, icon: 'play', k: 'go' }))];
   }, opened: (c) => { if (ui.device === 'keyboard') c.el.querySelector('input')?.select(); } });
 }
 
