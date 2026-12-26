@@ -3,6 +3,7 @@
 //   openLoading(ui, { title }).progress(0..1)     then await .done()
 //   openName(ui, { name, lang }).result           Promise<{ name, lang }>: first start only
 //   openGift(ui, { name }).result                 Promise<void>: the present and dad's letter (text in ui/gift.ts)
+import { version } from '../../../package.json';
 import { getLang, setLang } from '../../core/i18n';
 import { cleanName, DEFAULT_NAME } from '../../core/save';
 import type { Lang } from '../../core/types';
@@ -14,7 +15,9 @@ import { fit, type Ui } from '../ui';
 import type { ScreenHandle } from './host';
 import { btn, panel, picker } from './kit';
 
-export const logo = (): HTMLElement => h('div', { class: 'logo', 'aria-label': 'Escape Lava' }, h('b', { class: 'logo-a', 'data-t': 'ESCAPE' }, 'ESCAPE'), h('b', { class: 'logo-b', 'data-t': 'LAVA' }, 'LAVA'));
+/** From package.json: 1.1.0 is shown as 1.1, a small repair as 1.1.1. Also change <title> in index.html. */
+export const VERSION = version.replace(/\.0$/, '');
+export const logo = (): HTMLElement => h('div', { class: 'logo', 'aria-label': `Escape Lava 3D ${VERSION}` }, h('b', { class: 'logo-a', 'data-t': 'ESCAPE' }, 'ESCAPE'), div('logo-r', h('b', { class: 'logo-b', 'data-t': 'LAVA' }, 'LAVA'), div('logo-3', h('b', { class: 'logo-c', 'data-t': '3D' }, '3D'), span('logo-v', VERSION))));
 
 export function openTitle(ui: Ui): ScreenHandle<void> {
   return ui.screens.show<void>({ name: 'title', any: (c) => { ui.sound('ok'); c.close(); },
