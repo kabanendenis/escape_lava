@@ -45,11 +45,11 @@ vec3 sway(vec3 p, float k) {
 }
 `;
 const DECODE = /* glsl */`
-attribute uvec2 data;
+attribute uvec3 data;
 const vec3 NORMALS[8] = vec3[8](vec3(1,0,0), vec3(-1,0,0), vec3(0,1,0), vec3(0,-1,0), vec3(0,0,1), vec3(0,0,-1), vec3(0,1,0), vec3(0,1,0));
 #ifdef USE_BATCHING
 uniform sampler2D tSections;
-vec4 section() { int p = gl_VertexID >> 7; return texelFetch(tSections, ivec2(p & 63, p >> 6), 0); }
+vec4 section() { return texelFetch(tSections, ivec2(int(data.z), 0), 0); }
 #endif
 vec3 toWorld(vec3 p) {
   #ifdef USE_BATCHING
@@ -326,7 +326,7 @@ ${COMMON_VERT}
 attribute uvec3 data; uniform float uGlideRate;
 #ifdef USE_BATCHING
 uniform sampler2D tSections;
-vec4 section() { int p = gl_VertexID >> 7; return texelFetch(tSections, ivec2(p & 63, p >> 6), 0); }
+vec4 section() { return texelFetch(tSections, ivec2(int(data.x >> 22), 0), 0); }
 #else
 vec4 section() { return vec4(0.0); }
 #endif
@@ -335,7 +335,7 @@ void main() {
   #ifdef PLANE
     vec3 p = (modelMatrix * vec4(position, 1.0)).xyz; p.y = uSea; vFlow = vec2(0.0); vNrm = vec3(0.0, 1.0, 0.0); vHeat = 0.0; vRim = 0.0; vKind = 2.0; vDepth = 1.0;
   #else
-    float to = float(data.x >> 12) / 31.0, from = float(data.z >> 16) / 31.0; uint b = data.y;
+    float to = float((data.x >> 12) & 1023u) / 31.0, from = float(data.z >> 16) / 31.0; uint b = data.y;
     vec4 sec = section(); vKind = float((b >> 12) & 3u); // the surface glides from its last height to the new one
     vec3 p = vec3(float(data.x & 63u), mix(from, to, clamp((uTime - sec.w) * uGlideRate, 0.0, 1.0)), float((data.x >> 6) & 63u)) + sec.xyz;
     if (vKind == 2.0) p.y = uSea;
@@ -394,7 +394,7 @@ void main() {
 export class VoxelMaterials {
   readonly opaque: THREE.ShaderMaterial; readonly cutout: THREE.ShaderMaterial; readonly translucent: THREE.ShaderMaterial; readonly cubes: THREE.ShaderMaterial; readonly ghost: THREE.ShaderMaterial;
   readonly lava: THREE.ShaderMaterial; readonly lavaPlane: THREE.ShaderMaterial;
-  /** Section tables, one per batch: opaque, cutout, translucent, lava. */
+  /** Section tables (origin, stamp), one per batch: opaque, cutout, translucent, lava. */
   readonly tables: THREE.IUniform<THREE.Texture | null>[] = [{ value: null }, { value: null }, { value: null }, { value: null }];
   readonly depth: THREE.ShaderMaterial; readonly depthCutout: THREE.ShaderMaterial; readonly depthCubes: THREE.ShaderMaterial;
   constructor(readonly uniforms: VoxelUniforms, tile: number) {

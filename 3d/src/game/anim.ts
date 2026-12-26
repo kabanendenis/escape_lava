@@ -47,7 +47,8 @@ class Layer {
     for (const s of this.slots.values()) {
       if (s.w === s.to) { if (s.w === 0 && s.action.isRunning()) s.action.stop(); continue; }
       s.w = approach(s.w, s.to, s.rate * dt);
-      if (s.w === 0) s.action.stop(); else s.action.setEffectiveWeight(s.w);
+      // A first frame without any time (dt 0) leaves the weight at 0: that clip is on its way in, not out.
+      if (s.w === 0 && s.to === 0) s.action.stop(); else s.action.setEffectiveWeight(s.w);
     }
   }
 }

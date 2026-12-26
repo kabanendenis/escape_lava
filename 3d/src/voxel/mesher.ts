@@ -1,12 +1,13 @@
 // Turns one padded 34³ block of the world into packed triangles. Pure: runs in the mesh workers and in tests.
 //
-// Solid vertex, 8 bytes:
+// Solid vertex, 12 bytes:
 //   a: x10 y10 z10 (1/16 block, +64)  ao2
 //   b: layer8 normal3 corner2 w5 h5 edges4 (which of the quad's sides are convex edges: they catch the sun)
+//   c: section number, filled in by the batch
 // Lava vertex, 12 bytes:
-//   a: x6 z6 yTo10 (1/32 block) yFrom10
+//   a: x6 z6 yTo10 (1/32 block) section10, filled in by the batch
 //   b: flowX6 flowZ6 kind2 (0 finite top, 1 side, 2 sea top) dir2 heat4 rim4 depth4
-//   c: normalX8 normalZ8
+//   c: normalX8 normalZ8 yFrom10
 // Four vertices per quad; all quads share one index buffer. A quad whose ambient occlusion would crease the wrong way
 // starts at its second corner, which flips the diagonal.
 import { B, FACE_LAYER, OPAQUE, PASSES, PASS, SHAPES, SHAPE, FLOODABLE } from './blocks';
@@ -39,7 +40,7 @@ const occ = new Uint8Array(PADDED); // casts ambient occlusion
 const c3 = [0, 0, 0];
 
 function quad(f: number, slice: number, u: number, v: number, w: number, h: number, key: number, edges: number): void {
-  need(8);
+  need(12);
   const F = FACES[f], layer = key & 255, ao = key >> 8, plane = slice + (F.s > 0 ? 1 : 0);
   const a00 = ao & 3, a10 = (ao >> 2) & 3, a11 = (ao >> 4) & 3, a01 = (ao >> 6) & 3;
   const b = (layer | (f << 8) | ((w - 1) << 13) | ((h - 1) << 18) | (edges << 23)) >>> 0;
@@ -49,7 +50,7 @@ function quad(f: number, slice: number, u: number, v: number, w: number, h: numb
     let c = (k + start) & 3; if (F.flip) c = (4 - c) & 3; // reversed order keeps corner 0/2 on the crease
     c3[F.n] = plane; c3[F.u] = u + (c === 1 || c === 2 ? w : 0); c3[F.v] = v + (c >= 2 ? h : 0);
     buf[len++] = enc(c3[0], c3[1], c3[2], c === 0 ? a00 : c === 1 ? a10 : c === 2 ? a11 : a01);
-    buf[len++] = (b | (c << 11)) >>> 0;
+    buf[len++] = (b | (c << 11)) >>> 0; buf[len++] = 0;
   }
 }
 
@@ -119,7 +120,7 @@ function faces(blocks: Uint8Array, f: number, pass: number): void {
 
 /** Free-form quad for plants, torches, ladders and loose leaves. Corners in block units. n: shading normal 0..5, 6 = up-lit foliage. */
 function free(p: ArrayLike<number>, layer: number, n: number, ao: number): void {
-  need(8); for (let k = 0; k < 4; k++) { buf[len++] = enc(p[k * 3], p[k * 3 + 1], p[k * 3 + 2], ao); buf[len++] = (layer | (n << 8) | (k << 11)) >>> 0; }
+  need(12); for (let k = 0; k < 4; k++) { buf[len++] = enc(p[k * 3], p[k * 3 + 1], p[k * 3 + 2], ao); buf[len++] = (layer | (n << 8) | (k << 11)) >>> 0; buf[len++] = 0; }
 }
 const Q = new Float32Array(12);
 const setQ = (...v: number[]): Float32Array => { Q.set(v); return Q; };

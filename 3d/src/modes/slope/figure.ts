@@ -33,6 +33,8 @@ export class Figure {
   private readonly legs: [Limb, Limb]; private readonly arms: [Limb, Limb]; private readonly hips: THREE.Object3D; private readonly spine: THREE.Object3D; private readonly chest: THREE.Object3D; private readonly head: THREE.Object3D; private readonly hipY: number;
   private readonly motor = { at: (_a: number, o: THREE.Vector3): THREE.Vector3 => o.set(0, 0, 0), stepLift: 0, prevYaw: STANCE, yaw: STANCE, grounded: true, pace: 0, state: 'walk' };
   private lean = 0; private sink = 0.3; private sinkV = 0; private pitch = 0; private up = 0; private tuck = 0; private size = 1; private t = Math.random() * 9; private flail = 0; private look = 0; private cheer = 0; private grab = 0; private wasAir = false; private boardYaw = 0; private flat = 1;
+  /** Every bone the pose touches, with the turn the clip gave it. The mixer only writes what changed, so without this the pose would be added to itself frame after frame. */
+  private readonly clean: { o: THREE.Object3D; q: THREE.Quaternion }[];
   /** Tail of the board, both corners, for ribbons and spray. */
   readonly tailL = V(); readonly tailR = V(); readonly top = V(); readonly at = V(); readonly fwd = V(0, 0, 1);
   constructor(ctx: Ctx, readonly r: Rider, decorations: string[], armour = 0) {
@@ -41,6 +43,7 @@ export class Figure {
     const g = (n: string): THREE.Object3D => this.char.model.getObjectByName(n) ?? this.char.model;
     this.hips = g('hips'); this.spine = g('spine'); this.chest = g('chest'); this.head = g('head'); this.hipY = this.hips.position.y;
     this.legs = [[g('upperlegl'), g('lowerlegl'), g('footl')], [g('upperlegr'), g('lowerlegr'), g('footr')]]; this.arms = [[g('upperarml'), g('lowerarml'), g('wristl')], [g('upperarmr'), g('lowerarmr'), g('wristr')]];
+    this.clean = [this.hips, this.spine, this.chest, this.head, ...this.legs.flat(), ...this.arms.flat()].map((o) => ({ o, q: o.quaternion.clone() }));
   }
   /** Springs fed by what just happened. */
   bump(k: number): void { this.sinkV += k; }
@@ -71,7 +74,9 @@ export class Figure {
 
     // --- the clip underneath only breathes
     if (!o.far || ((this.t * 60) | 0) % 3 === 0) {
-      this.char.update(dt, alpha, this.motor as unknown as CharacterMotor); this.char.root.position.y = hover - 0.02; this.char.root.rotation.y = STANCE; this.pose(o.back ? 1 : 0, dt);
+      for (const b of this.clean) b.o.quaternion.copy(b.q);
+      this.char.update(dt, alpha, this.motor as unknown as CharacterMotor); for (const b of this.clean) b.q.copy(b.o.quaternion);
+      this.char.root.position.y = hover - 0.02; this.char.root.rotation.y = STANCE; this.pose(o.back ? 1 : 0, dt);
     }
     // --- places other things ask for
     this.rig.updateWorldMatrix(false, false); this.board.updateWorldMatrix(true, false); const m = this.board.matrixWorld;

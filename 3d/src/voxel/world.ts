@@ -162,8 +162,8 @@ export class VoxelWorld {
   }
   private makeBatches(): void {
     const m = this.materials, o = this.sections.map((s) => new THREE.Vector3(s.x, s.y, s.z)), n = o.length; this.order = Int32Array.from(o.keys());
-    const add = (k: number, mat: THREE.Material, stride: number, quads: number, name: string, depth?: THREE.Material, order = 0): void => { const b = new SectionBatch(mat, stride, o, this.order, m.tables[k], quads); b.name = name; b.renderOrder = order; if (depth) { b.castShadow = true; b.customDepthMaterial = depth; } this.batches.push(b); this.group.add(b); };
-    add(0, m.opaque, 2, n * 1000, 'voxel', m.depth); add(1, m.cutout, 2, n * 500, 'voxel-cutout', m.depthCutout); add(2, m.translucent, 2, n * 20, 'voxel-glass', undefined, 3); add(3, m.lava, 3, n * 250, 'voxel-lava');
+    const add = (k: number, mat: THREE.Material, lava: boolean, quads: number, name: string, depth?: THREE.Material, order = 0): void => { const b = new SectionBatch(mat, lava, o, this.order, m.tables[k], quads); b.name = name; b.renderOrder = order; if (depth) { b.castShadow = true; b.customDepthMaterial = depth; } this.batches.push(b); this.group.add(b); };
+    add(0, m.opaque, false, n * 1000, 'voxel', m.depth); add(1, m.cutout, false, n * 500, 'voxel-cutout', m.depthCutout); add(2, m.translucent, false, n * 20, 'voxel-glass', undefined, 3); add(3, m.lava, true, n * 250, 'voxel-lava');
     m.lava.uniforms.uGlideRate.value = this.simRate * 0.8;
   }
   private quadCount(): void { let q = 0; for (const b of this.batches) q += b.quads; this.stats.quads = q; }

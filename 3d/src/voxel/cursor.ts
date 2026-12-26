@@ -61,7 +61,7 @@ export class BlockCursor {
 }
 /** Geometry of one single block in terrain format, for ghosts and icons. */
 export function blockGeometry(id: number): THREE.BufferGeometry {
-  const b = new Uint8Array(PADDED); b[1 + P + P * P] = id; const m = meshSolid(b, false), data = m.opaque.length ? m.opaque : m.cutout.length ? m.cutout : m.translucent, q = data.length / 8, ix: number[] = [];
+  const b = new Uint8Array(PADDED); b[1 + P + P * P] = id; const m = meshSolid(b, false), data = m.opaque.length ? m.opaque : m.cutout.length ? m.cutout : m.translucent, q = data.length / 12, ix: number[] = [];
   for (let i = 0; i < q; i++) ix.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3);
-  const g = new THREE.BufferGeometry(); g.setAttribute('data', new THREE.BufferAttribute(data, 2)); g.setIndex(ix); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0.5, 0.5, 0.5), 1); return g;
+  const g = new THREE.BufferGeometry(); g.setAttribute('data', new THREE.BufferAttribute(data, 3)); g.setIndex(ix); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0.5, 0.5, 0.5), 1); return g;
 }

@@ -20,6 +20,7 @@ const HELP = `node tools/shot.mjs [url-or-query] [options]
   --out <dir>          where screenshots go (default: $TMPDIR or /tmp/el3d)
   --size WxH           default 1280x720        --touch   emulate a phone
   --ready <ms>         max wait for window.__ready (default 25000; pages that never set it wait 2500)
+  EL3D_CHROME=<path> EL3D_ANGLE=d3d11-warp EL3D_LIMIT=<ms>   another browser, graphics layer (Windows), time limit
 Prints console errors last and exits 1 if there were any.`;
 
 const args = process.argv.slice(2);
@@ -35,10 +36,10 @@ const out = resolve(opt('--out', `${process.env.TMPDIR ?? '/tmp'}/el3d`));
 mkdirSync(out, { recursive: true });
 
 const browser = await chromium.launch({
-  executablePath: '/usr/bin/google-chrome-stable', headless: true,
-  args: ['--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=gles-egl', '--ozone-platform=headless', '--autoplay-policy=no-user-gesture-required', '--mute-audio', '--enable-precise-memory-info'],
+  executablePath: process.env.EL3D_CHROME ?? '/usr/bin/google-chrome-stable', headless: true,
+  args: ['--ignore-gpu-blocklist', '--enable-gpu', ...(process.env.EL3D_ANGLE ? [`--use-angle=${process.env.EL3D_ANGLE}`] : ['--use-angle=gles-egl', '--ozone-platform=headless']), '--autoplay-policy=no-user-gesture-required', '--mute-audio', '--enable-precise-memory-info'],
 });
-const hard = setTimeout(() => { console.error('error: run took over 110 s, stopped'); browser.close().finally(() => process.exit(3)); }, 110000);
+const hard = setTimeout(() => { console.error('error: run took too long, stopped'); browser.close().finally(() => process.exit(3)); }, Number(process.env.EL3D_LIMIT ?? 110000));
 const errors = [];
 let n = 0;
 try {
@@ -46,6 +47,7 @@ try {
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); else if (/^\[(shot|warn)\]/.test(m.text())) console.log(m.text()); });
   page.on('pageerror', (e) => errors.push(e.stack ?? e.message));
   page.on('requestfailed', (r) => errors.push(`request failed: ${r.url()}`));
+  if (process.env.EL3D_LIMIT) page.setDefaultTimeout(Number(process.env.EL3D_LIMIT));
   await page.route('**/favicon.ico', (r) => r.fulfill({ status: 204 }));
   await page.goto(url, { waitUntil: 'load' });
   const max = Number(opt('--ready', '25000'));
